@@ -19,6 +19,9 @@ they state the choice and the reason, and the text stands on its own.
 - **Why:** if the generated code diverges from the specification, the specification stops
   saying what the application does. Code that the specification does not describe lives
   in `native/` (D28).
+- **Partly replaced by D52:** there is no generated code. The backend is project code,
+  which the AI changes with the specification and `sic verify` checks against it; the
+  specification stays the source of truth.
 
 ## D3 · Format: Markdown with blocks in constrained YAML (02–03/12/2026)
 - **Choice:** a specification file is Markdown, free prose with ` ```yaml sic ` blocks
@@ -35,6 +38,8 @@ they state the choice and the reason, and the text stands on its own.
   are written with the YAML structure.
 - **Why:** with the rules in a formal language almost everything is generated from
   templates; only free logic is left to the AI, inside a gate.
+- **Partly replaced by D52:** nothing is generated from templates; the rules in CEL are
+  what the interpreter runs and what `sic verify` checks the backend against.
 
 ## D5 · Formal blocks in English, prose in any language (02/12/2026)
 - **Choice:** keywords and formal blocks in English only; prose in the team's language,
@@ -46,23 +51,30 @@ they state the choice and the reason, and the text stands on its own.
   answer goes into the specification, never only into the code.
 - **Examples:** E0412 (a logic's guarantees admit more than one result), E0521 (a
   migration that would have to guess a rename).
+- **Partly replaced by D52:** E0521 left with `sic migrate`; E0412 stays.
 
 ## D7 · The stack is chosen per project (02/12/2026)
 - **Choice:** the domain is independent of the stack; frontend, backend and database are
   chosen per project with the target packs named in the manifest.
 - **Why:** Angular or Next, Node or Rust are chosen by need, not by the team's skills.
+- **Partly replaced by D52:** the stack is still chosen per project, by writing the
+  backend in it; there are no target packs.
 
 ## D8 · A suite of tools; a project's repository contains only the specification (02/12/2026)
 - **Choice:** compiler, gates, auto-fix, upgrades and reader are tools adopted one at a
   time. A project's repository contains specifications, manifest, lockfile, `native/`,
   `ui/` and migrations; generated code is not versioned, like `node_modules`. The
   compiler and the packs are packages with a pinned version.
+- **Partly replaced by D52:** there is no generated code, no lockfile, no packs and no
+  migrations written by `sic`; a project's repository contains specifications, manifest,
+  `native/` (the backend included) and `ui/`, and the toolchain is the only package.
 
 ## D9 · Deterministic build (02/12/2026)
 - **Choice:** the build never calls a model and stops if the lockfile does not match the
   specification (E0501).
 - **At the time:** only `generate`, locally, could call a model. **Superseded by D33:**
   `sic` never calls a model.
+- **Replaced by D52:** there is no build and no lockfile.
 
 ## D10 · Free logic lives in the versioned lockfile (02–03/12/2026)
 - **Choice:** the code the AI writes for free logic lives in the project's lockfile,
@@ -70,6 +82,8 @@ they state the choice and the reason, and the text stands on its own.
   Orphan fragments are removed.
 - **Why:** the build stays deterministic and reuses code already verified; merge conflicts
   arise only on the same logic.
+- **Replaced by D52:** the code of a `logic` is part of the backend, and `sic verify`
+  checks it on cases made from the IR, through the driver's `logic` request.
 
 ## D11 · One source, several views (02/12/2026)
 - **Choice:** the functional view is generated from the formal blocks and cannot diverge
@@ -101,11 +115,15 @@ they state the choice and the reason, and the text stands on its own.
 - **Choice:** the first target packs are TypeScript and Rust.
 - **Why:** two very different languages prove that the specification does not depend on
   the target and that the gate really compares behavior, not code.
+- **Replaced by D52:** there are no target packs; the examples have backends written by
+  the AI, in TypeScript and in Python.
 
 ## D18 · Reads on Postgres go through a neutral layer (03/12/2026)
 - **Choice:** `targets/postgres/plan.py` decides once what the database evaluates and what
   stays in the app; each library writes it its own way: Drizzle in TypeScript, SQL in Rust.
 - **Why:** another ORM (Prisma, SeaORM) is just another rendering of the same plans.
+- **Replaced by D52:** the Postgres layer left with the packs; how a backend reads its
+  store is its own choice.
 
 ## D19 · Unchecking merges the items (04/12/2026)
 - **Context:** buying the milk, putting it back on the list and unchecking the first one
@@ -125,6 +143,9 @@ they state the choice and the reason, and the text stands on its own.
   - the specification is never touched: a person approves every change;
   - if the fix does not pass the gate, the lockfile goes back to how it was;
   - SPEC and PACK stay with a person, with the reproduction as the starting point.
+- **Partly replaced by D52:** the code the AI fixes on its own is the project's backend
+  (`LOGIC` and `BACKEND`), checked by `sic fix --check`; there is no lockfile to put back
+  and no `PACK` verdict. A person still decides every change to the specification.
 
 ## D22 · Pagination: `page<E>` with the cursor on the record (04/12/2026)
 - **Choice:** a query with output `page<E>` takes `after` (the last record of the previous
@@ -139,6 +160,9 @@ they state the choice and the reason, and the text stands on its own.
   project, and the gates check them.
 - **Consequence:** login leaves the roadmap; SicLang offers only the hook, and the access
   rules go in the specification.
+- **Partly replaced by D52:** the mechanical translation is gone; SicLang contains the
+  language, the checks, the language's semantics as the reference interpreter defines it,
+  and the contracts.
 
 ## D24 · The user interface is project code; SicLang asks for the `ui@0.1` contract (04/12/2026)
 - **Choice:** the AI writes the user interface with the project's stack (in the examples
@@ -158,24 +182,32 @@ they state the choice and the reason, and the text stands on its own.
 - **Choice:** phase 6 goes first because it is smaller and has no syntax choices. Each
   target pack has versions side by side, each with its own toolchain; `sic upgrade` moves
   the project only if every gate passes.
+- **Replaced by D52:** there are no packs to upgrade; the project upgrades its own stack,
+  and `sic verify` says whether it still does what the specification says.
 
 ## D27 · No registry of our own: `sic` and the packs are Python packages via uv (04/12/2026)
 - **Choice:** only `sic` is installed; each version of a pack is a package
   `sic-pack-<name>`, pinned with its hash in `sic.lock/packs.txt`. Index, download, cache
   and verification are uv's; provenance will come from PyPI's Sigstore attestations.
 - **Why:** established tools already do it (D23).
+- **Replaced by D52:** only `sic` is a package; there are no packs and no
+  `sic.lock/packs.txt`.
 
 ## D28 · Project code lives in `native/` (04/12/2026)
 - **Choice:** what the specification does not say and the application needs is written by
   the AI in `native/<target>/`; `sic build` copies it and never writes inside it. A file
   with the path of a generated file stops the build (E0510); dependencies are merged with
   the pack's (E0511).
+- **Partly replaced by D52:** `native/` holds the whole backend; `sic` copies nothing and
+  builds nothing, so E0510 and E0511 are gone.
 
 ## D29 · Migrations: nothing is guessed, the deploy applies them (04–05/12/2026)
 - **Choice:** `sic migrate` writes the next migration in the project; renames and drops
   are stated by whoever changes the specification (`--rename`, `--drop`), otherwise
   E0521. Migrations are applied by the project's deploy with established libraries
   (drizzle-kit, refinery, Flyway), not by the servers at startup.
+- **Replaced by D52:** `sic migrate` left with the packs; the project migrates its stores
+  with the tools it chooses.
 
 ## D30 · Binding rule: SicLang never becomes a library or a framework (05/12/2026)
 - **Choice:** SicLang says *what* an application does and proves that what was built does
@@ -195,6 +227,8 @@ they state the choice and the reason, and the text stands on its own.
 - **Rejected:** a task engine of our own inside the generated servers.
 - **Also:** how many requests to serve at once is a choice of the project, not of the
   specification.
+- **Partly replaced by D52:** there is no generated code: the IR gives each task's cron
+  expression, and the backend runs a task by name.
 
 ## D32 · Service and driver: transport, login and telemetry belong to the project (05/12/2026)
 - **Choice:** the packs generate the application as a service without a transport (calls
@@ -205,6 +239,9 @@ they state the choice and the reason, and the text stands on its own.
 - **Rejected:** the generated HTTP server (`http@0.1`), the entry point, the development
   mode, `sic serve`, `sic openapi`, OpenTelemetry spans in the packs. The service gives
   only the `observe` hook with the names and lines of the specification.
+- **Partly replaced by D52:** the packs no longer generate the service and the driver: the
+  driver is project code, declared in `project.yaml`; `sic lock` is gone, and so are the
+  `observe` hook and the other telemetry hooks.
 
 ## D33 · `sic` never calls a model (05/12/2026)
 - **Choice:** the session's AI writes, `sic` checks. The AI writes free logic and
@@ -213,6 +250,8 @@ they state the choice and the reason, and the text stands on its own.
 - **Why:** which model to use, and how and when to call it, is not written in the
   specification.
 - **Replaces:** D9 in the part about `generate`.
+- **Partly replaced by D52:** `sic lock` is gone: `sic verify` checks the code of a
+  `logic` against its guarantees.
 
 ## D34 · Ids are opaque (05/12/2026)
 - **Choice:** `sic verify` compares ids up to a one-to-one correspondence with the
@@ -225,6 +264,8 @@ they state the choice and the reason, and the text stands on its own.
   `sic fix` reads and delivers it to the `report` hook; the project decides where to keep
   it.
 - **Rejected:** servers that write incident files.
+- **Partly replaced by D52:** whether and how the backend prepares incidents and where it
+  keeps them is project code; `sic fix` still reads `sic-incident/0.1`.
 
 ## D36 · Integrations have no `timeout` (05/12/2026)
 - **Choice:** `timeout` leaves the integration syntax.
@@ -266,6 +307,8 @@ they state the choice and the reason, and the text stands on its own.
   visible: the ids in the responses and the incidents.
 - **Out of scope:** the physical order of rows in the database and what the project's
   logs write belong to the project (`native/`).
+- **Partly replaced by D52:** there is no `observe`; each backend, not each pack, chooses
+  how to keep the promise.
 
 ## D41 · `sic build` describes the calls in JSON Schema (05/12/2026)
 - **Choice:** the build writes a JSON Schema description of the inputs, responses and
@@ -273,6 +316,7 @@ they state the choice and the reason, and the text stands on its own.
   whether to derive the user interface's types from it, and with which tool, is up to the
   project.
 - **Rejected:** a generated client, functions or hooks for a user interface framework.
+- **Replaced by D52:** there is no build, and the JSON Schema of the calls was dropped.
 
 ## D42 · The license: Apache-2.0, and 0BSD for what goes into the project (06/12/2026)
 - **Choice:** `sic`, the packs and the rest of the repository are under Apache-2.0
@@ -338,6 +382,8 @@ they state the choice and the reason, and the text stands on its own.
   have to carry all of them along. An automatic rewrite, like
   `cargo fix --edition`: one more engine, for a job the AI does starting from the
   errors.
+- **Partly replaced by D52:** `sic upgrade` is gone: `language` in the manifest changes
+  when the check, the examples and the gates pass.
 
 ## D48 · Maps in expressions have the type the context expects (06/12/2026)
 - **Choice:** a map written in an expression (`{"aisle": 1, "shelf": 2}`) is a value of

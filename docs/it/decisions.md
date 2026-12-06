@@ -17,6 +17,9 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   rigenera.
 - **Perché:** se il generato diverge dalla specifica, la specifica smette di dire cosa fa
   l'applicazione. Il codice che la specifica non dice sta in `native/` (D28).
+- **Sostituita in parte da D52:** non c'è codice generato. Il backend è codice del
+  progetto, che l'AI cambia insieme alla specifica e che `sic verify` controlla su di
+  essa; la specifica resta la fonte di verità.
 
 ## D3 · Formato: Markdown con blocchi in YAML vincolato (02–03/12/2026)
 - **Scelta:** un file di specifica è Markdown, prosa libera con dentro blocchi
@@ -33,6 +36,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   interrogazioni sulle entità si scrivono con la struttura YAML.
 - **Perché:** con le regole in un linguaggio formale quasi tutto si genera con i template;
   all'AI resta solo la logica libera, dentro un gate.
+- **Sostituita in parte da D52:** non si genera niente da template; le regole in CEL sono
+  quello che l'interprete esegue e quello su cui `sic verify` controlla il backend.
 
 ## D5 · Blocchi formali in inglese, prosa in qualsiasi lingua (02/12/2026)
 - **Scelta:** parole chiave e blocchi formali solo in inglese; la prosa nella lingua del
@@ -44,24 +49,31 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   La risposta finisce nella specifica, mai solo nel codice.
 - **Esempi:** E0412 (le garanzie di una logica ammettono più risultati), E0521 (una
   migrazione che dovrebbe indovinare un rinomino).
+- **Sostituita in parte da D52:** E0521 se n'è andato con `sic migrate`; E0412 resta.
 
 ## D7 · Lo stack si sceglie per progetto (02/12/2026)
 - **Scelta:** il dominio è indipendente dallo stack; frontend, backend e database si
   scelgono per progetto con i target pack nominati nel manifest.
 - **Perché:** Angular o Next, Node o Rust si decidono in base alle esigenze, non alle
   competenze del team.
+- **Sostituita in parte da D52:** lo stack si sceglie ancora per il progetto, scrivendoci
+  il backend; non ci sono target pack.
 
 ## D8 · Una suite di strumenti; il repository di un progetto contiene solo la specifica (02/12/2026)
 - **Scelta:** compilatore, gate, auto-fix, aggiornamenti e lettore sono strumenti che si
   adottano uno per volta. Il repository di un progetto contiene specifiche, manifest,
   lockfile, `native/`, `ui/` e migrazioni; il codice generato non si versiona, come
   `node_modules`. Il compilatore e i pack sono pacchetti con la versione fissata.
+- **Sostituita in parte da D52:** non ci sono codice generato, lockfile, pack né
+  migrazioni scritte da `sic`; il repository di un progetto contiene specifiche, manifest,
+  `native/` (backend compreso) e `ui/`, e la toolchain è l'unico pacchetto.
 
 ## D9 · Build deterministico (02/12/2026)
 - **Scelta:** il build non chiama mai un modello e si ferma se il lockfile non corrisponde
   alla specifica (E0501).
 - **Allora:** solo `generate`, in locale, poteva chiamare un modello. **Superata da D33:**
   `sic` non chiama mai un modello.
+- **Sostituita da D52:** non ci sono né build né lockfile.
 
 ## D10 · La logica libera sta nel lockfile versionato (02–03/12/2026)
 - **Scelta:** il codice scritto dall'AI per la logica libera sta nel lockfile del progetto,
@@ -69,6 +81,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   frammenti orfani si tolgono.
 - **Perché:** il build resta deterministico e riusa il codice già verificato; i conflitti di
   merge nascono solo sulla stessa logica.
+- **Sostituita da D52:** il codice di una `logic` fa parte del backend, e `sic verify` lo
+  controlla su casi fatti dalla IR, con la richiesta `logic` del driver.
 
 ## D11 · Una sola fonte, più viste (02/12/2026)
 - **Scelta:** la vista funzionale si genera dai blocchi formali e non può divergere da
@@ -100,11 +114,15 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scelta:** i primi target pack sono TypeScript e Rust.
 - **Perché:** due linguaggi molto diversi provano che la specifica non dipende dal target
   e che il gate confronta davvero comportamenti, non codice.
+- **Sostituita da D52:** non ci sono target pack; gli esempi hanno backend scritti
+  dall'AI, in TypeScript e in Python.
 
 ## D18 · Le letture su Postgres passano da uno strato neutro (03/12/2026)
 - **Scelta:** `targets/postgres/plan.py` decide una volta cosa valuta il database e cosa
   resta all'app; ogni libreria lo scrive a modo suo: Drizzle in TypeScript, SQL in Rust.
 - **Perché:** un altro ORM (Prisma, SeaORM) è solo un altro rendering degli stessi piani.
+- **Sostituita da D52:** lo strato Postgres se n'è andato con i pack; come un backend
+  legge il suo store è una sua scelta.
 
 ## D19 · Togliere la spunta unisce i prodotti (04/12/2026)
 - **Contesto:** comprare il latte, rimetterlo in lista e togliere la spunta al primo
@@ -125,6 +143,10 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   - la specifica non si tocca mai: ogni modifica la approva una persona;
   - se la correzione non passa il gate, il lockfile torna com'era;
   - SPEC e PACK restano a una persona, con la riproduzione come punto di partenza.
+- **Sostituita in parte da D52:** il codice che l'AI corregge da sola è il backend del
+  progetto (`LOGIC` e `BACKEND`), controllato da `sic fix --check`; non c'è un lockfile da
+  rimettere a posto e non c'è il verdetto `PACK`. Ogni cambiamento della specifica lo
+  decide ancora una persona.
 
 ## D22 · Paginazione: `page<E>` con il cursore sul record (04/12/2026)
 - **Scelta:** una query con output `page<E>` prende `after` (l'ultimo record della pagina
@@ -139,6 +161,9 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   controllano.
 - **Conseguenza:** il login esce dalla roadmap; SicLang offre solo l'aggancio, e le regole
   d'ingresso vanno nella specifica.
+- **Sostituita in parte da D52:** la traduzione meccanica non c'è più; SicLang contiene il
+  linguaggio, i controlli, la semantica del linguaggio come la definisce l'interprete di
+  riferimento e i contratti.
 
 ## D24 · L'interfaccia è codice del progetto; SicLang chiede il contratto `ui@0.1` (04/12/2026)
 - **Scelta:** l'interfaccia la scrive l'AI con lo stack del progetto (negli esempi React,
@@ -156,6 +181,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scelta:** la fase 6 passa prima perché più piccola e senza scelte di sintassi. Ogni
   target pack ha versioni affiancate, ognuna con la sua toolchain; `sic upgrade` sposta il
   progetto solo se tutti i gate passano.
+- **Sostituita da D52:** non ci sono pack da aggiornare; il progetto aggiorna il suo
+  stack, e `sic verify` dice se fa ancora quello che la specifica dice.
 
 ## D27 · Nessun registro nostro: `sic` e i pack sono pacchetti Python via uv (04/12/2026)
 - **Scelta:** si installa solo `sic`; ogni versione di un pack è un pacchetto
@@ -163,18 +190,24 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   cache e verifica sono quelli di uv; la provenienza la daranno le attestazioni Sigstore di
   PyPI.
 - **Perché:** esistono già strumenti affermati che lo fanno (D23).
+- **Sostituita da D52:** solo `sic` è un pacchetto; non ci sono pack né
+  `sic.lock/packs.txt`.
 
 ## D28 · Il codice del progetto sta in `native/` (04/12/2026)
 - **Scelta:** quello che la specifica non dice e l'applicazione richiede lo scrive l'AI in
   `native/<target>/`; `sic build` lo copia e non scrive mai lì dentro. Un file con il
   percorso di un file generato ferma il build (E0510); le dipendenze si uniscono a quelle
   del pack (E0511).
+- **Sostituita in parte da D52:** `native/` contiene tutto il backend; `sic` non copia e
+  non costruisce niente, quindi E0510 ed E0511 non ci sono più.
 
 ## D29 · Le migrazioni: niente si indovina, le applica il deploy (04–05/12/2026)
 - **Scelta:** `sic migrate` scrive la migrazione successiva nel progetto; rinomini ed
   eliminazioni li dice chi cambia la specifica (`--rename`, `--drop`), altrimenti E0521.
   Le migrazioni le applica il deploy del progetto con librerie affermate (drizzle-kit,
   refinery, Flyway), non i server all'avvio.
+- **Sostituita da D52:** `sic migrate` se n'è andato con i pack; il progetto migra i suoi
+  store con gli strumenti che sceglie.
 
 ## D30 · Regola vincolante: SicLang non diventa mai una libreria né un framework (05/12/2026)
 - **Scelta:** SicLang dice *cosa* fa un'applicazione e prova che quello che è stato
@@ -194,6 +227,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scartato:** un motore delle attività scritto da noi dentro i server generati.
 - **Anche:** quante richieste servire insieme è una scelta del progetto, non della
   specifica.
+- **Sostituita in parte da D52:** non c'è codice generato: la IR dà l'espressione cron di
+  ogni attività, e il backend esegue un'attività per nome.
 
 ## D32 · Servizio e driver: trasporto, login e telemetria sono del progetto (05/12/2026)
 - **Scelta:** i pack generano l'applicazione come un servizio senza trasporto (chiamate per
@@ -204,6 +239,9 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scartati:** il server HTTP generato (`http@0.1`), il punto d'ingresso, la modalità di
   sviluppo, `sic serve`, `sic openapi`, gli span OpenTelemetry nei pack. Il servizio dà
   solo l'aggancio `observe` con i nomi e le righe della specifica.
+- **Sostituita in parte da D52:** i pack non generano più il servizio e il driver: il
+  driver è codice del progetto, dichiarato in `project.yaml`; `sic lock` non c'è più, e
+  nemmeno l'aggancio `observe` e gli altri agganci della telemetria.
 
 ## D33 · `sic` non chiama mai un modello (05/12/2026)
 - **Scelta:** scrive l'AI della sessione, `sic` controlla. La logica libera la scrive l'AI
@@ -211,6 +249,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   prova con il gate; `sic fix --check` riprova un frammento contro l'incidente.
 - **Perché:** quale modello usare, come e quando chiamarlo non è scritto nella specifica.
 - **Sostituisce:** D9 nella parte su `generate`.
+- **Sostituita in parte da D52:** `sic lock` non c'è più: `sic verify` controlla il codice
+  di una `logic` sulle sue garanzie.
 
 ## D34 · Gli id sono opachi (05/12/2026)
 - **Scelta:** `sic verify` confronta gli id a meno di una corrispondenza uno a uno con
@@ -222,6 +262,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scelta:** il servizio prepara l'incidente nel formato `sic-incident/0.1` che `sic fix`
   legge e lo consegna all'aggancio `report`; dove tenerlo lo decide il progetto.
 - **Scartato:** i server che scrivono file di incidenti.
+- **Sostituita in parte da D52:** se e come il backend prepara gli incidenti e dove li
+  tiene è codice del progetto; `sic fix` legge ancora `sic-incident/0.1`.
 
 ## D36 · Le integrazioni non hanno `timeout` (05/12/2026)
 - **Scelta:** il `timeout` esce dalla sintassi delle integrazioni.
@@ -263,12 +305,15 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   incidenti.
 - **Fuori:** l'ordine fisico delle righe nel database e cosa scrivono i log del progetto
   sono del progetto (`native/`).
+- **Sostituita in parte da D52:** non c'è `observe`; ogni backend, non ogni pack, sceglie
+  come mantenere la promessa.
 
 ## D41 · `sic build` descrive le chiamate in JSON Schema (05/12/2026)
 - **Scelta:** il build scrive una descrizione JSON Schema degli input, delle risposte e
   degli errori di ogni chiamata del driver. È traduzione meccanica della specifica; se e
   con che strumento ricavarne i tipi dell'interfaccia lo decide il progetto.
 - **Scartato:** un client generato, funzioni o hook per un framework dell'interfaccia.
+- **Sostituita da D52:** non c'è build, e il JSON Schema delle chiamate è stato tolto.
 
 ## D42 · La licenza: Apache-2.0, e 0BSD per quello che va nel progetto (06/12/2026)
 - **Scelta:** `sic`, i pack e il resto del repository sono sotto Apache-2.0
@@ -335,6 +380,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   dovrebbe portarsele dietro tutte. Una riscrittura automatica, come
   `cargo fix --edition`: un motore in più, per un lavoro che l'AI fa partendo dagli
   errori.
+- **Sostituita in parte da D52:** `sic upgrade` non c'è più: `language` nel manifest
+  cambia quando il controllo, gli esempi e i gate passano.
 
 ## D48 · Le mappe nelle espressioni hanno il tipo che il contesto aspetta (06/12/2026)
 - **Scelta:** una mappa scritta in un'espressione (`{"aisle": 1, "shelf": 2}`) è un
