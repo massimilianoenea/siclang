@@ -184,6 +184,7 @@ class Driver:
         self.it = run.Interpreter(ir, sequence)
         self.calls = {c["name"]: c for c in contract.calls(ir)}
         self.allowed = {c["name"]: c for c in contract.allowed(ir)}
+        self.logics = {c["name"]: c for c in contract.logics(ir)}
         self.ents = contract.entities(ir)
         self.enc = Encoder(self.it, self.ents)
         self.pinned: tuple | None = None  # (user id or None, time or None)
@@ -226,6 +227,10 @@ class Driver:
                 raise SpecError("no_such_call", f"no schedule {m['schedule']}")
             self.it.run_schedule(m["schedule"], now)
             return None
+        if text("logic") is not None:
+            return self.logic(m["logic"], m.get("input"))
+        if "together" in m:
+            return self.together(m["together"])
         if "pin" in m:
             p = m["pin"]
             if p is None:
@@ -303,3 +308,80 @@ class Driver:
 
     def dump(self) -> dict:
         return {e: [self.enc.record(ref) for ref in self.it.store.all(e)] for e in self.ents}
+
+    def together(self, calls) -> list:
+        """The calls one after the other, in the order given: a serial order, which the
+        contract admits for calls run at the same time."""
+        if not isinstance(calls, list) or not all(isinstance(c, dict) and isinstance(c.get("call"), str)
+                                                  for c in calls):
+            raise bad("together", "a list of call requests")
+        return [self.handle(c) for c in calls]
+
+    def logic(self, name: str, raw):
+        """A logic block on its own, on the records its input carries whole: they are the
+        only data it sees (an interpreter of its own, which the driver's data never
+        meets)."""
+        c = self.logics.get(name)
+        if c is None:
+            raise SpecError("no_such_call", f"no logic {name}")
+        it = Given(self.ir)
+        raw = {} if raw is None else raw
+        if not isinstance(raw, dict):
+            raise bad("input", "an object")
+        taken = {p: self.take(it, c["input"][p], v, f"input.{p}") if p in c["input"] else v for p, v in raw.items()}
+        values = decode_object({p: as_refs(w) for p, w in c["input"].items()}, taken, "input")
+        decl = self.ir["logic"][name]
+        out = it.logic(name, [values.get(p) for p in decl["input"]], {})
+        return Encoder(it, self.ents).value(c["output"], out)
+
+    def take(self, it: run.Interpreter, w: dict, v, where: str):
+        """v with each whole record of the wire type w written into it's store under its id,
+        and replaced by that id."""
+        if v is None:
+            return v
+        k = w["k"]
+        if k == "record":
+            entity = w["entity"]
+            e = self.ents[entity]
+            shape = {**{f: {**fw, "default": False} for f, fw in e["fields"].items()}, "id": {"k": "int"},
+                     "state": {"k": "enum", "values": e["states"]} if e["states"] else {"k": "text", "opt": True}}
+            if not e["states"] and isinstance(v, dict) and "state" in v:
+                raise SpecError("invalid_input", f"{where}.state: {entity} has no states")
+            values = decode_object(shape, v, where)
+            row = {f: it.coerce(s["type"], values.get(f), s.get("constraints"), f"{where}.{f}")
+                   for f, s in self.ir["entities"][entity]["fields"].items()}
+            if e["states"]:
+                row["state"] = values["state"]
+            rows = it.store.rows.setdefault(entity, {})
+            if rows.get(values["id"], row) != row:
+                raise SpecError("invalid_input", f"{where}: {entity}#{values['id']} is not the record given before "
+                                                 f"with the same id")
+            rows[values["id"]] = row
+            return values["id"]
+        if k == "list" and isinstance(v, list):
+            return [self.take(it, w["of"], x, f"{where}[{i}]") for i, x in enumerate(v)]
+        if k == "struct" and isinstance(v, dict):
+            return {f: self.take(it, w["fields"][f], x, f"{where}.{f}") if f in w["fields"] else x for f, x in v.items()}
+        return v
+
+
+def as_refs(w: dict) -> dict:
+    """The wire type with references where it has whole records."""
+    if w["k"] == "record":
+        return {**w, "k": "ref"}
+    if w["k"] == "list":
+        return {**w, "of": as_refs(w["of"])}
+    if w["k"] == "struct":
+        return {**w, "fields": {f: as_refs(x) for f, x in w["fields"].items()}}
+    return w
+
+
+class Given(run.Interpreter):
+    """The interpreter of a `logic` request: its data are the records the request gives,
+    and a reference among their fields may point to a record it was not given (the logic
+    reads it only if its guarantees do: then it is not_found)."""
+
+    def coerce(self, tref: dict, value, constraints: dict | None = None, where: str = "value"):
+        if tref["kind"] == "entity" and isinstance(value, run.Ref) and value.entity == tref["name"]:
+            return value
+        return super().coerce(tref, value, constraints, where)

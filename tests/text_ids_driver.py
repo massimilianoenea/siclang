@@ -22,6 +22,7 @@ _, ir = sic.load(project)
 ids = V.Ids(ir)
 calls = {c["name"]: c for c in V.contract.calls(ir)}
 allowed = {c["name"]: c for c in V.contract.allowed(ir)}
+logics = {c["name"]: c for c in V.contract.logics(ir)}
 FAR = 10**13  # an integer the inner driver has not given: where a text id it has not got goes
 far: dict[str, int] = {}
 
@@ -58,12 +59,28 @@ def request(m: dict) -> dict:
         if c and isinstance(m.get("input"), dict):
             m["input"] = {n: ids.walk(c["input"][n], x, inner_id) if n in c["input"] else x
                           for n, x in m["input"].items()}
+    c = logics.get(m.get("logic")) if "logic" in m else None
+    if c and isinstance(m.get("input"), dict):
+        m["input"] = {n: ids.walk(c["input"][n], x, inner_id) if n in c["input"] else x for n, x in m["input"].items()}
+    if isinstance(m.get("together"), list):
+        m["together"] = [request(c) if isinstance(c, dict) else c for c in m["together"]]
     return m
+
+
+def outer_id(entity, v):
+    """An answer's id -> text: back to the one the request gave, if it was one nobody has."""
+    back = {i: t for t, i in far.items()}
+    return back.get(v, text_id(entity, v))
 
 
 def answer(m: dict, a: dict) -> dict:
     if "ok" not in a or a["ok"] is None:
         return a
+    if isinstance(m.get("together"), list) and isinstance(a["ok"], list):
+        return {**a, "ok": [answer(c, x) if isinstance(c, dict) and isinstance(x, dict) else x
+                            for c, x in zip(m["together"], a["ok"])]}
+    if m.get("logic") in logics:
+        return {**a, "ok": ids.walk(logics[m["logic"]]["output"], a["ok"], outer_id)}
     if "seed" in m:
         return {**a, "ok": text_id(m["seed"], a["ok"])}
     if "dump" in m and isinstance(a["ok"], dict):

@@ -36,6 +36,22 @@ Requests, one per line, each answered by one line in order:
                           screens' gate plays an example's actor this way. null unpins.
   {"serve": {"port": n}}  starts the project's own transport on the same service, through
                           its serve hook (docs/native.md): the address it listens on
+  {"logic": Name, "input": v}
+                          a logic block run on its own, as the interpreter runs it for an
+                          example whose `when` calls it: its output. It reads and writes
+                          no data: the records it takes come whole in the input (the
+                          logic's input types, a record instead of a reference), and the
+                          records of its output are whole too.
+  {"together": [call, ...]}
+                          call requests run at the same time, each in its own transaction:
+                          their answers, in the order of the requests. A call may answer
+                          retry (the store gave it up for another: it wrote nothing). The
+                          answers and the data must be those of some serial order of the
+                          calls not retried: a service that runs them one after the other
+                          passes.
+When sic starts the driver of a project's backend (project.yaml, `backend:`), SIC_IR is
+the absolute path of the IR, as JSON, that sic wrote for this run: the backend may read
+the spec's lines (`at`) and anything else from it, or keep its own copy.
 `user` is null (nobody), the id of a User (which must exist), or {"email": e} (the User
 with that email, as a login library would say). `now` is null (the clock) or a time.
 
@@ -197,6 +213,21 @@ def allowed(ir: dict) -> list[dict]:
 
 
 ALLOWED_ERRORS = ["invalid_input", "not_found"]
+
+
+def logics(ir: dict) -> list[dict]:
+    """The logic blocks, for the `logic` request: their input and output as wire types,
+    with whole records on both sides (the request carries the data the logic reads)."""
+    out = []
+    for name, decl in ir["logic"].items():
+        ins = {}
+        for p, s in decl["input"].items():
+            w = wire(ir, s["type"], output=True)
+            if "default" in s:
+                w["opt"] = True
+            ins[p] = w
+        out.append({"name": name, "input": ins, "output": wire(ir, decl["output"], output=True)})
+    return out
 
 
 def entities(ir: dict) -> dict:

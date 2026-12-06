@@ -48,13 +48,18 @@
                                      locked ones go through the gate too. --brief: what
                                      the AI needs to write one. See tools/sic_lock.py
   sic.py verify <project> [--target T]... [--sessions N] [--steps N] [--seed S]
-                       [--shrink-seconds N]
+                       [--shrink-seconds N] [--driver NAME]... [--cases N]
                                      the verification gate: every target built with its
                                      driver (sic-driver@0.1), the examples in each, and
                                      random sessions against the reference interpreter, with the
                                      properties of the rules; a failure is shrunk to an
                                      example for the spec. Postgres too with
-                                     SIC_DATABASE_URL. See tools/sic_verify.py
+                                     SIC_DATABASE_URL. With `backend:` in project.yaml
+                                     (the project's own code, tools/sic_backend.py): its
+                                     build, then for each of its drivers (--driver: only
+                                     those) every example of the spec, the logic's cases
+                                     (--cases each) and the random sessions, with calls
+                                     run together. See tools/sic_verify.py
   sic.py explain <project> [target] [--build DIR] [FILE]
                                      the spec lines behind the generated code a stack
                                      trace, a panic or a log names (FILE, or stdin),
@@ -159,9 +164,9 @@ def cmd_ir(project: Path, out: Path | None) -> int:
     if ir is None:
         validate_spec.print_report(a)
         return 1
-    out = out or project / ".sic" / "ir.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(ir, indent=2, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
+    import sic_backend
+
+    out = sic_backend.write_ir(ir, out or project / sic_backend.IR_FILE)
     print(f"IR written to {out} ({len(ir['operations'])} operations, {len(ir['examples'])} examples)")
     return 0
 
@@ -501,11 +506,20 @@ def cmd_verify(project: Path, args: list[str]) -> int:
     p.add_argument("--steps", type=int, default=300)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--shrink-seconds", type=float, default=120)
+    p.add_argument("--driver", action="append", help="with backend: only this driver (one or more)")
+    p.add_argument("--cases", type=int, default=40, help="with backend: the cases of each logic block")
     o = p.parse_args(args)
     a, ir = load(project)
     if ir is None:
         validate_spec.print_report(a)
         return 1
+    import sic_backend
+
+    backend = sic_backend.read(project)
+    if backend is not None:
+        return sic_verify.verify_backend(project, ir, backend, drivers=o.driver, sessions=o.sessions, steps=o.steps,
+                                         seed=o.seed, shrink_seconds=o.shrink_seconds, cases=o.cases,
+                                         out=lambda line: print(line, flush=True))
     return sic_verify.verify(project, ir, o.target or default_targets(project, ir)[::-1], sessions=o.sessions,
                              steps=o.steps, seed=o.seed, database=os.environ.get("SIC_DATABASE_URL"),
                              shrink_seconds=o.shrink_seconds, out=lambda line: print(line, flush=True))

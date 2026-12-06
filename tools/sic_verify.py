@@ -29,11 +29,20 @@ test in every target.
 The generator knows nothing of the project: values come from the types and constraints
 in the IR (with their edges: min - 1, max + 1, length + 1, case and spaces), texts from
 the literals of the spec's examples, records from those already created.
+
+A project whose backend is its own code (project.yaml, `backend:`, tools/sic_backend.py)
+is checked by verify_backend, only through the drivers it declares: the build, once;
+then for each driver every example of the spec sent as requests (its given as seeds, its
+call, schedule or logic), each on a fresh driver and compared with the interpreter; the
+cases of each logic block (sic_lock.cases) through `logic`, whose output must meet the
+guarantees; and the random sessions, where now and then a few calls run `together` and
+must give the answers and data of some serial order of them.
 """
 
 from __future__ import annotations
 
 import copy
+import itertools
 import json
 import math
 import os
@@ -97,7 +106,7 @@ def compiler_errors(tool: str, out: str, where: Path, again: str, blocks: list[s
 class Step:
     """One request to the driver, as sent: replaying the steps replays the session. msg is
     the request (None for an odd line that is not one); kind: call, allowed, seed,
-    schedule, dump or odd."""
+    schedule, dump, logic, together or odd."""
 
     def __init__(self, kind: str, msg, line: str | None = None):
         self.kind, self.msg = kind, msg
@@ -244,8 +253,9 @@ class Values:
 class Requests:
     """The next random request, from what the reference holds now."""
 
-    def __init__(self, ir: dict, rnd: random.Random, reference: "Reference"):
-        self.ir, self.rnd, self.ref = ir, rnd, reference
+    def __init__(self, ir: dict, rnd: random.Random, reference: "Reference", together: bool = False):
+        """together: now and then a few calls run at the same time (a project's backend)."""
+        self.ir, self.rnd, self.ref, self.together = ir, rnd, reference, together
         self.calls = contract.calls(ir)
         self.allowed = contract.allowed(ir)
         self.ents = contract.entities(ir)
@@ -410,8 +420,14 @@ class Requests:
                                 for t, i in typed_ids(self.ir, op["input"][p]["type"], v)])
         return Step("allowed", {"allowed": r["name"], "input": body, **self.who(near)})
 
+    def batch(self) -> Step:
+        """Two or three calls run at the same time, each drawn as call() draws one."""
+        return Step("together", {"together": [self.call().msg for _ in range(self.rnd.choice([2, 2, 3]))]})
+
     def next(self) -> Step:
         rnd = self.rnd
+        if self.together and rnd.random() < 0.05:
+            return self.batch()
         x = rnd.random()
         if x < 0.72:
             return self.call()
@@ -699,8 +715,23 @@ class Ids:
         self.ents = contract.entities(ir)
         self.calls = {c["name"]: c for c in contract.calls(ir)}
         self.allowed = {c["name"]: c for c in contract.allowed(ir)}
+        self.logics = {c["name"]: c for c in contract.logics(ir)}
         self.srv: dict[str, dict[int, int]] = {}  # entity -> interpreter id -> server id
         self.ref: dict[str, dict[int, int]] = {}  # entity -> server id -> interpreter id
+
+    def copy(self) -> "Ids":
+        """The same pairs, to learn on without changing these."""
+        new = copy.copy(self)
+        new.srv = {e: dict(m) for e, m in self.srv.items()}
+        new.ref = {e: dict(m) for e, m in self.ref.items()}
+        return new
+
+    def logic_id(self, entity: str, i, back: bool = False):
+        """A `logic` request carries its records whole, with the interpreter's ids, which
+        no store has given: to a server with text ids they go as text, and back."""
+        if back:
+            return int(i) if isinstance(i, str) and re.fullmatch(r"-?\d+", i) else i
+        return str(i) if self._id(i) else i
 
     @staticmethod
     def _id(v) -> bool:
@@ -709,6 +740,9 @@ class Ids:
     def to_server(self, entity: str, i):
         if self.text:
             return self._to_text(entity, i)
+        if isinstance(i, float) and math.isfinite(i) and i.is_integer() and abs(i) <= contract.MAX_INT:
+            # 1.0 is the id 1 to the interpreter (an integer may be written so): paired the same
+            return float(self.to_server(entity, int(i)))
         if not self._id(i):
             return i
         if i in self.srv.get(entity, {}):
@@ -779,6 +813,12 @@ class Ids:
             if c:
                 new["input"] = {n: self.walk(c["input"][n], x, self.to_server) if n in c["input"] else x
                                 for n, x in m["input"].items()}
+        elif step.kind == "together" and isinstance(m.get("together"), list):
+            new["together"] = [self.step(Step("call", c)).msg if isinstance(c, dict) else c for c in m["together"]]
+        elif step.kind == "logic" and self.text and isinstance(m.get("input"), dict) and step.name in self.logics:
+            c = self.logics[step.name]
+            new["input"] = {n: self.walk(c["input"][n], x, self.logic_id) if n in c["input"] else x
+                            for n, x in m["input"].items()}
         line = json.dumps(new, ensure_ascii=False)
         return step if line == step.line else Step(step.kind, new, line)
 
@@ -788,6 +828,12 @@ class Ids:
             return answer
         if step.kind == "seed" and isinstance(step.msg, dict) and step.msg.get("seed") in self.ents:
             return {**answer, "ok": self.to_ref(step.msg["seed"], answer["ok"])}
+        if step.kind == "together" and isinstance(answer["ok"], list) and isinstance(step.msg.get("together"), list):
+            return {**answer, "ok": [self.answer(Step("call", c), a) if isinstance(c, dict) and isinstance(a, dict) else a
+                                     for c, a in zip(step.msg["together"], answer["ok"])]}
+        if step.kind == "logic" and self.text and step.name in self.logics:
+            return {**answer, "ok": self.walk(self.logics[step.name]["output"], answer["ok"],
+                                              lambda e, i: self.logic_id(e, i, back=True))}
         c = self.calls.get(step.name) if step.kind == "call" else None
         if c and c["output"]:
             return {**answer, "ok": self.walk(c["output"], answer["ok"], self.to_ref)}
@@ -912,6 +958,14 @@ class Properties:
             return f"it answered {fmt(answer)}, neither ok nor an error"
         if code == "internal":
             return f"it failed with internal ({answer.get('detail')})"
+        if step.kind == "together" and isinstance(answer.get("ok"), list) and isinstance(step.msg, dict):
+            # each call as if alone; a retried one wrote nothing, and says nothing more
+            for k, (c, a) in enumerate(zip(step.msg.get("together") or [], answer["ok"])):
+                if isinstance(c, dict) and (not isinstance(a, dict) or a.get("error") != "retry"):
+                    problem = self.answer(Step("call", c), a if isinstance(a, dict) else {"ok?": a})
+                    if problem:
+                        return f"call {k + 1} of those run together: {problem}"
+            return None
         if step.kind == "allowed" and step.name in self.ir["operations"]:
             if code is not None:
                 if code not in set(contract.ALLOWED_ERRORS) | DRIVER:
@@ -1045,14 +1099,98 @@ class Failure:
         self.who, self.step, self.kind, self.message = who, step, kind, message
 
 
-def play(steps: list[Step], reference, server, props: Properties, stop_at_first: bool = True):
+def count(stats: dict | None, step: Step, answer: dict, compared: bool) -> None:
+    """What a session sent and got, for the summary line."""
+    if stats is None:
+        return
+    failed = "error" in answer
+    stats["sent"] = stats.get("sent", 0) + 1
+    stats["errors"] = stats.get("errors", 0) + failed
+    stats["ruled"] = stats.get("ruled", 0) + (failed and bool(answer.get("at")))
+    stats["compared"] = stats.get("compared", 0) + compared
+    key = f"{step.kind}:" + (str(answer["error"]) if failed else "ok")
+    codes = stats.setdefault("codes", {})
+    codes[key] = codes.get(key, 0) + 1
+
+
+def together(i: int, step: Step, reference, server, ids: Ids, props: Properties):
+    """Calls run at the same time on the server: its answers and its data must be those of
+    some serial order of the calls it did not give up (retry) on the interpreter. Each
+    order is tried (there are at most 3 calls: 6 orders); the reference is left in the one
+    that matches. (failure or None, the reference's data, the server's data)."""
+    calls = step.msg["together"]
+    inner = [Step("call", c) for c in calls]
+    raw = server.send(ids.step(step))
+    s_dump = server.send(DUMP)
+    answers = raw.get("ok")
+    if not (isinstance(answers, list) and len(answers) == len(calls) and all(isinstance(a, dict) for a in answers)):
+        expected = reference.send(step)
+        return (Failure(server.name, i, "differs", f"answered {fmt(raw)} to {len(calls)} calls run together "
+                                                   f"(a list of {len(calls)} answers expected); the interpreter, "
+                                                   f"one after the other: {fmt(expected)}"),
+                reference.send(DUMP)["ok"], None)
+    it = reference.driver.it
+    snap = it.store.snapshot()
+    rest = [k for k, a in enumerate(answers) if a.get("error") != "retry"]
+    first = None
+    for order in itertools.permutations(rest):
+        trial = ids.copy()
+        expected: list = [{"error": "retry"}] * len(calls)
+        for k in order:
+            expected[k] = reference.driver.handle(calls[k])
+        e_dump = reference.driver.dump()
+        got_dump = s_dump
+        if isinstance(s_dump.get("ok"), dict):
+            trial.learn(e_dump, s_dump["ok"])
+            got_dump = {"ok": trial.dump(s_dump["ok"])}
+        got = [trial.answer(s, a) for s, a in zip(inner, answers)]
+        wrong = next((k for k in rest if not agree(expected[k], got[k], loose_for(props.ir, inner[k]))), None)
+        if wrong is None and got_dump == {"ok": by_id(e_dump)}:
+            ids.srv, ids.ref = trial.srv, trial.ref
+            problem = props.answer(step, {"ok": expected}) or props.data(e_dump)
+            if problem:
+                return Failure(reference.name, i, "property", problem), e_dump, got_dump["ok"]
+            problem = props.answer(step, {"ok": got})
+            if problem:
+                return Failure(server.name, i, "property", problem), e_dump, got_dump["ok"]
+            return None, e_dump, got_dump["ok"]
+        if first is None:
+            first = (wrong, expected, got, e_dump, got_dump)
+        it.store.restore(snap)
+    wrong, expected, got, e_dump, got_dump = first
+    why = (f"in the order of the requests, call {wrong + 1} ({calls[wrong].get('call')}) answered {fmt(got[wrong])}, "
+           f"the interpreter {fmt(expected[wrong])}" if wrong is not None else
+           "in the order of the requests, its data after them differs from the interpreter's: "
+           + (diff(e_dump, got_dump["ok"]) if isinstance(got_dump.get("ok"), dict) else fmt(got_dump)))
+    retried = len(calls) - len(rest)
+    return (Failure(server.name, i, "differs",
+                    f"{len(calls)} calls run together ({retried} retried): no serial order of the "
+                    f"{len(rest)} not retried gives its answers and its data; {why}"), e_dump, None)
+
+
+def play(steps, reference, server, props: Properties, stop_at_first: bool = True, *,
+         done: list | None = None, stats: dict | None = None, linked: bool = False):
     """Sends the steps to the reference and to the server (None: the reference alone).
-    Returns the first failure, or None. kind: 'differs' or 'property'."""
+    Returns the first failure, or None. kind: 'differs' or 'property'. steps may be any
+    iterable, drawn one by one after the one before is played (a session's generator,
+    which reads the reference); done collects the steps played; stats counts them;
+    linked: the ids of an unlinkable entity must not follow the interpreter's (D40)."""
     before = {"ref": None, "srv": None}
     ids = Ids(props.ir, text=getattr(server, "text_ids", False))
     for i, step in enumerate(steps):
+        if done is not None:
+            done.append(step)
+        if (server and step.kind == "together" and isinstance(step.msg.get("together"), list)
+                and all(isinstance(c, dict) for c in step.msg["together"])):
+            f, e_dump, s_dump = together(i, step, reference, server, ids, props)
+            count(stats, step, {"ok": None}, True)
+            if f:
+                return f
+            before = {"ref": e_dump, "srv": s_dump}
+            continue
         expected = reference.send(step)
         e_dump = reference.send(DUMP)["ok"]
+        count(stats, step, expected, bool(server))
         for who, ans, dump, key in [(reference.name, expected, e_dump, "ref")] + (
                 [(server.name, None, None, "srv")] if server else []):
             if key == "srv":
@@ -1064,6 +1202,8 @@ def play(steps: list[Step], reference, server, props: Properties, stop_at_first:
                     return Failure(server.name, i, "differs",
                                    f"its data after the request differs from the interpreter's: "
                                    f"{diff(e_dump, dump['ok']) if isinstance(dump.get('ok'), dict) else fmt(dump)}")
+                if linked and ids.linked(props.ir):
+                    return Failure(server.name, i, "differs", ids.linked(props.ir))
                 dump = dump["ok"]
             problem = (props.answer(step, ans) or props.change(step, ans, before[key], dump)
                        or (props.data(dump) if step.kind != "dump" else None))
@@ -1077,16 +1217,16 @@ def fmt(answer: dict) -> str:
     return json.dumps(answer, ensure_ascii=False)[:300]
 
 
-def shrink(steps: list[Step], failure: Failure, make, props: Properties, seconds: float) -> list[Step]:
+def shrink(steps: list[Step], failure: Failure, make, props: Properties, seconds: float, **opts) -> list[Step]:
     """The shortest sublist of steps that still fails the same way at its last step
     (ddmin on the steps before the failing one), within the time budget. make() gives
-    a fresh (reference, server) pair."""
+    a fresh (reference, server) pair; opts go to play."""
     deadline = time.monotonic() + seconds
 
     def fails(candidate: list[Step]) -> bool:
         reference, server = make()
         try:
-            f = play(candidate, reference, server, props)
+            f = play(candidate, reference, server, props, **opts)
         finally:
             if server:
                 server.stop()
@@ -1461,3 +1601,310 @@ def verify(project: Path, ir: dict, targets: list[str], sessions: int = 3, steps
         if ex:
             out("\nas an example for the spec (what the interpreter does):\n\n```yaml sic\n" + ex + "\n```")
     return 1 if bad or failures else 0
+
+
+# A project's own backend (project.yaml, backend:), checked only through its drivers.
+
+def given(ir: dict, ex: dict) -> tuple[run.Interpreter, dict]:
+    """An example's given on a fresh interpreter: (the interpreter, its records by alias)."""
+    it = run.Interpreter(ir)
+    names: dict = {}
+    for g in ex["given"]:
+        fields = it.entity_fields(g["create"])
+        values = {k: it.data(fields[k]["type"], v, names) for k, v in g["set"].items() if k != "state"}
+        names[g["as"]] = it.create(g["create"], values, g["at"], state=g["set"].get("state"))
+    return it, names
+
+
+def logic_input(ir: dict, it: run.Interpreter, name: str, args: dict) -> dict:
+    """A `logic` request's input: the values, records whole (contract.logics)."""
+    wires = next(c for c in contract.logics(ir) if c["name"] == name)["input"]
+    enc = R.Encoder(it, contract.entities(ir))
+    return {p: enc.value(wires[p], v) for p, v in args.items() if v is not None}
+
+
+def logic_args(ir: dict, it: run.Interpreter, name: str, with_: dict, names: dict) -> dict:
+    """A logic's input from an example's data, as the interpreter takes it."""
+    decl = ir["logic"][name]
+    return {p: it.coerce(s["type"], it.data(s["type"], with_.get(p), names), s.get("constraints"), f"input.{p}")
+            for p, s in decl["input"].items()}
+
+
+def example_steps(ir: dict, ex: dict) -> list[Step]:
+    """An example as requests to a driver: a seed for each record of its given (as the
+    interpreter holds it), then its call, its schedule, or its logic. A logic carries
+    its records in its input, and needs no seed."""
+    when = ex["when"]
+    it, names = given(ir, ex)
+    now = ex.get("now", run.DEFAULT_NOW)
+    if when.get("kind") == "logic":
+        try:
+            args = logic_args(ir, it, when["call"], when.get("with") or {}, names)
+        except run.SpecError:
+            # a value the logic's types reject: as written, records whole
+            decl = ir["logic"][when["call"]]
+            args = {p: it.data(s["type"], (when.get("with") or {}).get(p), names) for p, s in decl["input"].items()}
+        return [Step("logic", {"logic": when["call"], "input": logic_input(ir, it, when["call"], args)})]
+    enc = R.Encoder(it, contract.entities(ir))
+    steps = []
+    for g in ex["given"]:
+        me = names[g["as"]]
+        rec = enc.record(me)
+        msg = {"seed": me.entity, "values": {k: v for k, v in rec.items() if k not in ("id", "state")}}
+        if "state" in rec:
+            msg["state"] = rec["state"]
+        steps.append(Step("seed", msg))
+    if "schedule" in when:
+        return steps + [Step("schedule", {"schedule": when["schedule"], "now": now})]
+    op = ir["operations"][when["call"]]
+    actor = names[ex["actor"]].id if ex.get("actor") in names else None
+    body = {k: example_wire(ir, op["input"][k]["type"], v, names) for k, v in (when.get("with") or {}).items()}
+    return steps + [Step("call", {"call": when["call"], "input": body, "user": actor, "now": now})]
+
+
+def example_wire(ir: dict, tref: dict, raw, names: dict):
+    """An example's value as JSON: records by their id."""
+    if raw is None:
+        return None
+    k = tref["kind"]
+    if k == "alias":
+        return example_wire(ir, ir["types"][tref["name"]]["base"], raw, names)
+    if k == "entity":
+        return names[raw].id
+    if k == "list":
+        return [example_wire(ir, tref["of"], x, names) for x in raw]
+    if k == "struct":
+        fields = ir["types"][tref["name"]]["fields"]
+        return {f: example_wire(ir, fields[f]["type"], x, names) for f, x in raw.items()}
+    return raw
+
+
+class NotStarted(Exception):
+    pass
+
+
+class Backend:
+    """A driver of the project's backend: the command project.yaml gives it, run in the
+    project's folder with SIC_IR (tools/sic_backend.py). start() gives a fresh one, or
+    raises NotStarted with why. start(lenient=True), for shrinking: None instead."""
+
+    def __init__(self, name: str, cmd: list[str], project: Path, env: dict):
+        self.name, self.cmd, self.project, self.env = name, cmd, project, env
+
+    def start(self, lenient: bool = False) -> Target | None:
+        try:
+            return Target(self.name, self.cmd, self.project, self.env, None)
+        except (SystemExit, OSError) as e:
+            if lenient:
+                return None
+            raise NotStarted(str(e).removeprefix("sic verify: ").strip()) from None
+
+
+def backend_examples(ir: dict, driver: Backend, props: Properties) -> tuple[bool, str]:
+    """Every example of the spec through the driver, each on a fresh one: its answers and
+    the whole data after each request must be the interpreter's."""
+    bad = []
+    for ex in ir["examples"]:
+        steps = example_steps(ir, ex)
+        server = driver.start()
+        try:
+            f = play(steps, Reference(ir), server, props)
+        finally:
+            server.stop()
+        if f:
+            who = "" if f.who == server.name else f" ({f.who})"
+            bad.append(f"  {ex['at']}  {ex['name']}\n     step {f.step} ({steps[f.step].kind}){who}: {f.message[:400]}")
+    if bad:
+        return False, f"{len(bad)} of {len(ir['examples'])} differ\n" + "\n".join(bad)
+    return True, f"{len(ir['examples'])} examples"
+
+
+def output_value(it: run.Interpreter, enc, w: dict, v, where: str):
+    """A logic's output from the wire to the interpreter: a record must be one the input
+    gave, unchanged. SpecError says what is wrong."""
+    if v is None:
+        return None
+    k = w["k"]
+    if k == "record":
+        rid = v.get("id") if isinstance(v, dict) else None
+        rows = it.store.rows.get(w["entity"], {})
+        if isinstance(rid, bool) or rid not in rows:
+            raise run.SpecError("invalid_output", f"{where} is {fmt(v)}, not a {w['entity']} of the input")
+        ref = run.Ref(w["entity"], rid)
+        if enc.record(ref) != v:
+            raise run.SpecError("invalid_output", f"{where} is {fmt(v)}, not {w['entity']}#{rid} as the input gave it: "
+                                                  f"{fmt(enc.record(ref))}")
+        return ref
+    if k == "list":
+        if not isinstance(v, list):
+            raise run.SpecError("invalid_output", f"{where} is not a list")
+        return [output_value(it, enc, w["of"], x, f"{where}[{i}]") for i, x in enumerate(v)]
+    if k == "struct":
+        if not isinstance(v, dict) or set(v) - set(w["fields"]):
+            raise run.SpecError("invalid_output", f"{where} is not a {w['name']}")
+        return {f: output_value(it, enc, fw, v.get(f), f"{where}.{f}") for f, fw in w["fields"].items()}
+    return R.decode(w, v, where)
+
+
+def backend_logic(ir: dict, driver: Backend, n_cases: int) -> list[tuple[bool, str]]:
+    """Each logic block through `logic`, on the cases sic lock's gate made (records and
+    inputs that meet its `requires` and the constraints): the output must meet every
+    guarantee. One driver for all: a `logic` request touches no data."""
+    import sic_lock
+
+    if not ir["logic"]:
+        return []
+    server = driver.start()
+    results = []
+    ids = Ids(ir, text=server.text_ids)
+    wires = {c["name"]: c for c in contract.logics(ir)}
+    try:
+        for name, decl in ir["logic"].items():
+            try:
+                cases = sic_lock.cases(ir, name, n_cases)
+            except run.Unsupported as e:
+                results.append((False, f"logic {name}: sic cannot make its cases: {e}"))
+                continue
+            if not cases:
+                results.append((False, f"logic {name}: no input meets requires and the constraints: nothing to check"))
+                continue
+            broken = []
+            for i, c in enumerate(cases, 1):
+                ex = c["example"]
+                it, names = given(ir, ex)
+                inputs = logic_args(ir, it, name, ex["when"]["with"], names)
+                if not all(it.eval(e, {"input": inputs}) for e in decl["requires"].values()):
+                    continue  # the gate keeps only inputs that meet requires
+                step = Step("logic", {"logic": name, "input": logic_input(ir, it, name, inputs)})
+                answer = ids.answer(step, server.send(ids.step(step)))
+                if "ok" not in answer:
+                    broken.append((i, c, f"it answered {fmt(answer)}"))
+                    continue
+                enc = R.Encoder(it, contract.entities(ir))
+                try:
+                    out = it.coerce(decl["output"], output_value(it, enc, wires[name]["output"], answer["ok"], "output"),
+                                    None, "output")
+                    unmet = [g for g, e in decl["guarantees"].items() if not it.eval(e, {"input": inputs, "output": out})]
+                except run.SpecError as e:
+                    broken.append((i, c, f"its output {fmt(answer)}: {e.detail}"))
+                    continue
+                if unmet:
+                    broken.append((i, c, f"it answered {run.show(out, it.store)}\n    guarantees not met: "
+                                         f"{', '.join(unmet)}"))
+            if not broken:
+                results.append((True, f"logic {name}: {len(cases)} cases meet its guarantees"))
+                continue
+            lines = [f"logic {name}: {len(broken)} of {len(cases)} cases break its guarantees"]
+            for i, c, why in broken[:5]:
+                lines.append(f"  case {i}: {c['shown']}\n    {why}")
+                if c["expected"]:
+                    lines.append(f"    the only result the guarantees admit: {c['expected']}")
+            results.append((False, "\n".join(lines)))
+    finally:
+        server.stop()
+    return results
+
+
+def backend_session(ir: dict, server, rnd: random.Random, steps: int, props: Properties, stats: dict):
+    """A random session on one driver: the records of the world, then steps requests,
+    now and then a few run together. (failure or None, the steps played)."""
+    ref = Reference(ir)
+    gen = Requests(ir, rnd, ref, together=True)
+
+    def stream():
+        yield from gen.world()
+        for _ in range(steps):
+            yield gen.next()
+
+    done: list[Step] = []
+    return play(stream(), ref, server, props, done=done, stats=stats, linked=True), done
+
+
+def verify_backend(project: Path, ir: dict, backend, drivers: list[str] | None = None, sessions: int = 3,
+                   steps: int = 300, seed: int = 0, shrink_seconds: float = 120, cases: int = 40, out=print) -> int:
+    """sic verify on a project whose backend is its own code (tools/sic_backend.py): the
+    build, then for each driver the spec's examples, the logic's cases and the random
+    sessions, all through sic-driver@0.1 against the reference interpreter."""
+    import shlex
+
+    import sic_backend
+
+    names = drivers or list(backend.drivers)
+    unknown = [n for n in names if n not in backend.drivers]
+    if unknown:
+        out(f"FAIL the backend has no driver {', '.join(unknown)} (project.yaml names {', '.join(backend.drivers)})")
+        return 2
+    env = sic_backend.environment(sic_backend.write_ir(ir, project / sic_backend.IR_FILE))
+    if backend.build:
+        why = sic_backend.build(project, backend.build, env)
+        if why:
+            out(f"FAIL build\n{why}")
+            return 1
+        out(f"OK   build: {shlex.join(backend.build)}")
+    props = Properties(ir)
+    bad = 0
+    shown = set()
+    stats: dict = {}
+    failures: list[tuple[Failure, list[Step], Backend | None]] = []
+    played = 0
+    for name in names:
+        driver = Backend(name, backend.drivers[name], project, env)
+        failure = None
+        try:
+            ok, msg = backend_examples(ir, driver, props)
+            bad += not ok
+            out(f"{'OK  ' if ok else 'FAIL'} {name}: the spec's examples" + (f" ({msg})" if ok else f": {msg}"))
+            for ok, msg in backend_logic(ir, driver, cases):
+                bad += not ok
+                out(f"{'OK  ' if ok else 'FAIL'} {name}: {msg}")
+            for session in range(sessions):
+                server = driver.start()
+                try:
+                    f, done = backend_session(ir, server, random.Random(f"{seed}:{session}"), steps, props, stats)
+                finally:
+                    server.stop()
+                played = max(played, session + 1)
+                if f:
+                    failure = f
+                    if f.who == name or f.message not in shown:
+                        failures.append((f, done, driver if f.who == name else None))
+                    break
+        except NotStarted as e:
+            out(f"FAIL {name}: {e}")
+            bad += 1
+            continue
+        mine = failure if failure and failure.who == name else None
+        bad += mine is not None
+        out(f"{'FAIL' if mine else 'OK  '} {name}: random sessions"
+            + (f" (step {mine.step}: {mine.message})" if mine else ""))
+        if failure and failure.who != name and failure.message not in shown:
+            # the interpreter breaks a property: the spec's problem, the same for every driver
+            shown.add(failure.message)
+            out(f"FAIL {failure.who}: a property of the spec does not hold (step {failure.step}: {failure.message})")
+            bad += 1
+    out(f"{played} sessions, seed {seed}: {stats.get('sent', 0)} requests ({stats.get('errors', 0)} answered with an "
+        f"error, {stats.get('ruled', 0)} naming the rule), {stats.get('compared', 0)} answers and as many dumps compared, "
+        f"{len(failures)} failing")
+    if os.environ.get("SIC_VERIFY_CODES"):
+        out("  " + ", ".join(f"{k} {v}" for k, v in sorted(stats.get("codes", {}).items(), key=lambda kv: -kv[1])))
+
+    for f, done, driver in failures[:2]:
+        out(f"\nshrinking the failure of {f.who} ({f.kind}: {f.message})")
+
+        def make(driver=driver):
+            return Reference(ir), (driver.start(lenient=True) if driver else None)
+
+        small = shrink(done, f, make, props, shrink_seconds, linked=True)
+        reference, srv = make()
+        try:
+            last = play(small, reference, srv, props, linked=True)
+        finally:
+            if srv:
+                srv.stop()
+        out(f"{len(small)} requests reproduce it" + (f": {last.message}" if last else " (no longer: flaky?)"))
+        for s in small:
+            out(f"  {s!r}")
+        ex = example(ir, small, seed) if f.kind == "differs" else None
+        if ex:
+            out("\nas an example for the spec (what the interpreter does):\n\n```yaml sic\n" + ex + "\n```")
+    return 1 if bad else 0

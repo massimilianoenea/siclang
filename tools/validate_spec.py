@@ -384,6 +384,15 @@ def check_manifest(project: Path, report: Report) -> None:
         line = text[: found.start()].count("\n") + 1 if found else 1
         where = "/".join(map(str, err.path)) or "project.yaml"
         report.error(f"{manifest}:{line}", f"E0270 {where}: {err.message}")
+    import sic_backend
+
+    for path, message in sic_backend.problems(data):
+        # the line of the key: each key of the path searched after the one before it
+        start = 0
+        for key in path:
+            found = re.compile(rf"^[ \t]*['\"]?{re.escape(key)}['\"]?[ \t]*:", re.M).search(text, start)
+            start = found.start() if found else start
+        report.error(f"{manifest}:{text[:start].count(chr(10)) + 1}", f"E0270 {'/'.join(path)}: {message}")
     m = re.search(r"^timezone:[ \t]*['\"]?([^'\"#\s]*)", text, re.M)
     if m is None:
         return

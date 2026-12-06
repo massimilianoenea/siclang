@@ -64,12 +64,47 @@
     "ui": {
       "description": "The folder of the project's interface (ui/screens.yaml inside it).",
       "type": "string"
+    },
+    "backend": {
+      "description": "The project's own backend, which sic verify checks through the driver: the command that builds it and those that start its drivers, by the store each runs on. Commands run in the project's folder, with SIC_IR.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "drivers"
+      ],
+      "properties": {
+        "build": {
+          "description": "Run once, before the drivers start.",
+          "$ref": "#/$defs/command"
+        },
+        "drivers": {
+          "description": "The store's name (memory, sqlite ...) -> the command that starts a driver on it.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/command"
+          }
+        }
+      }
     }
   },
   "$defs": {
     "pack": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*(@\\d+\\.\\d+)?$"
+    },
+    "command": {
+      "description": "A command: a string, split into words as a POSIX shell does (no shell runs it), or the list of its words.",
+      "type": [
+        "string",
+        "array"
+      ],
+      "items": {
+        "type": "string"
+      }
     }
   }
 }
