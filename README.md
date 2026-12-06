@@ -139,4 +139,6 @@ built from scratch.
 
 `sic` and the rest of the repository: [Apache-2.0](LICENSE). SicLang puts no code into a
 project: the specification, the screens and `native/`, the backend included, belong to
-the project.
+the project. What `sic` writes into `.sic/` or prints for the specification (the IR, the
+canvas page, the examples it suggests) is under [0BSD](LICENSE-0BSD): no conditions, not
+even a notice.

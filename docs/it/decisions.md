@@ -331,6 +331,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   l'eccezione di Bison per il codice che genera.
 - **Scartato:** MIT su tutto (niente brevetti, e la nota da tenere nel build); GPL o AGPL
   (condizioni sui progetti degli altri); restare privati (niente pubblicazione, [#3](https://github.com/massimilianoenea/siclang/issues/3)).
+- **Sostituita in parte da D54:** non ci sono più pack, runtime né codice generato;
+  quello che copre oggi 0BSD è elencato in D54.
 
 ## D43 · Il testo degli errori sta nell'interfaccia (06/12/2026)
 - **Scelta:** la specifica nomina gli errori con un codice (`require ... else: room_busy`)
@@ -465,6 +467,20 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   fornito da SicLang e richiesto da `sic`, che farebbe di SicLang una libreria e
   riporterebbe un elenco di linguaggi supportati; tenere i pack come implementazioni di
   riferimento facoltative, che lascerebbe codice da mantenere che nessun progetto usa.
+
+## D54 · 0BSD per quello che `sic` scrive o stampa per un progetto (06/12/2026)
+- **Scelta:** resta la divisione di D42: `sic` e il repository sotto Apache-2.0, quello
+  che un progetto riceve da SicLang sotto 0BSD. Senza pack (D52) è quello che `sic`
+  scrive nella cartella `.sic/` di un progetto (l'IR, la pagina del canvas con i suoi
+  script e stili, il brief di design, la riproduzione di un incidente) e gli esempi che
+  stampa perché l'AI li copi nella specifica (il caso minimo che fallisce di `sic
+  verify`, la riproduzione di `sic fix`). La specifica, le schermate e `native/` sono del
+  progetto ([#53](https://github.com/massimilianoenea/siclang/issues/53)).
+- **Perché:** questi pezzi finiscono tra i file del progetto, e la pagina del canvas si
+  può pubblicare insieme a lui; 0BSD li lascia tutti senza condizioni, come D42 voleva
+  per il codice generato.
+- **Scartato:** solo Apache-2.0, che lascerebbe un dubbio, piccolo ma reale, sul testo
+  che SicLang scrive nella specifica di un progetto e sulla pagina del canvas.
 
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
