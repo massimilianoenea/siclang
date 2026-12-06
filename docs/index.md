@@ -78,8 +78,9 @@ flowchart TB
 ## What a specification looks like
 
 A specification is Markdown: prose in any language, and `yaml sic` blocks in constrained
-YAML, with rules and conditions in [CEL](https://cel.dev). This is an operation and one
-of its examples, from `examples/shopping-list/spec/`:
+YAML, with rules and conditions in [CEL](https://cel.dev). This is a shortened version of an
+operation of `examples/shopping-list/spec/lists.md` (the real one also emits an `ItemAdded`
+event), with one of its examples:
 
 ```yaml sic
 operation: AddItem

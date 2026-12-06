@@ -78,8 +78,9 @@ flowchart TB
 ## Che aspetto ha una specifica
 
 Una specifica è Markdown: prosa in qualunque lingua e blocchi `yaml sic` in un YAML con
-regole precise, con le regole e le condizioni in [CEL](https://cel.dev). Ecco
-un'operazione e uno dei suoi esempi, da `examples/shopping-list/spec/`:
+regole precise, con le regole e le condizioni in [CEL](https://cel.dev). Ecco una versione
+accorciata di un'operazione di `examples/shopping-list/spec/lists.md` (quella vera emette
+anche l'evento `ItemAdded`), con uno dei suoi esempi:
 
 ```yaml sic
 operation: AddItem

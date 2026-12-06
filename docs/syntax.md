@@ -205,13 +205,15 @@ unique:
 me: user
 ```
 
-With `me: user`, `me.role` is the role of the caller's `Person`, wherever `me` is read:
-in `allow` (`allow: me.role == "admin"`), in rules, in steps and in reads.
-`me.email` remains the email of their `User`. The field named by `me` is a non-optional
-`User` with a `unique` constraint of its own; only one entity in the project declares `me`
-(E0217). If the caller has no such record, the operation responds `forbidden`, at the line
-of the expression that read it, and `allowed` answers no. Examples test it like any
-other permission.
+With `me: user`, `me.role` is the role of the caller's `Person`, wherever `me` is read: in
+`allow` (`allow: me.role == "admin"`), in rules, in steps and in reads. `me.email` stays the
+email of their `User`.
+
+- The field named by `me` is a non-optional `User` with a `unique` constraint of its own. Only
+  one entity in the project declares `me` (E0217).
+- If the caller has no such record, the operation responds `forbidden`, at the line of the
+  expression that read it, and `allowed` answers no. Examples test it like any other
+  permission.
 
 #### Unlinkable records
 
@@ -222,14 +224,17 @@ fields:
 unlinkable: true
 ```
 
-An `unlinkable` entity promises two things. The ids of its records do not reveal the order in
-which they were created: every backend chooses how (the examples pick them at random), and the
-specification does not name an id type. The operations that create it do not pass the caller
-to the incident, which carries neither the user nor the records ([`autofix.md`](autofix.md)).
-`sic verify` checks the ids ([`verify.md`](verify.md)).
-What the specification writes remains its own: a field with the author or a sequence number
-link the record as much as an id does. The physical order of the rows in the
-database and what its logs and its telemetry write remain up to the project.
+An `unlinkable` entity promises two things:
+
+- The ids of its records do not reveal the order in which they were created. Every backend
+  chooses how (the examples pick them at random); the specification names no id type.
+  `sic verify` checks the ids ([`verify.md`](verify.md)).
+- The operations that create it do not pass the caller to the incident, which carries neither
+  the user nor the records ([`autofix.md`](autofix.md)).
+
+What the specification writes stays its own: a field with the author, or a sequence number,
+links the record as much as an id does. The physical order of rows in the database and what the
+project's logs and telemetry write are up to the project.
 
 ### `crud`
 
@@ -378,15 +383,16 @@ The result has two fields: `items`, the list of the page's records, and `next`, 
 last record if more follow, otherwise `null`. For the next page you send
 `after: next`. Over HTTP it is `{"items": [...], "next": id or null}`.
 
-The query ends by returning an `all` read of `E` with `order_by`, and returns nothing
-else (E0263): the page is cut from that read, in its order (on equal keys,
-creation order applies). The cursor is the record itself, not its position:
-- if other records are added or removed in the meantime, the next page neither skips nor
-  repeats anything, because it restarts from the keys of `after`;
-- `after` may also no longer satisfy the `where` (an item just bought): only
-  where it falls in the order counts;
-- if `after` has been deleted, the query responds `not_found`, as for every
-  reference: you start again from the first page.
+The query ends by returning an `all` read of `E` with `order_by`, and returns nothing else
+(E0263). The page is cut from that read, in its order (on equal keys, creation order applies).
+The cursor is the record itself, not its position:
+
+- if other records are added or removed in the meantime, the next page neither skips nor repeats
+  anything, because it restarts from the keys of `after`;
+- `after` may no longer satisfy the `where` (an item just bought): only where it falls in the
+  order counts;
+- if `after` has been deleted, the query responds `not_found`, as for every reference: start
+  again from the first page.
 
 In examples, `after` is the name of a test record:
 

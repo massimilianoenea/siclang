@@ -204,13 +204,15 @@ unique:
 me: user
 ```
 
-Con `me: user`, `me.role` è il ruolo della `Person` di chi chiama, ovunque si legga `me`:
-in `allow` (`allow: me.role == "admin"`), nelle regole, nei passi e nelle letture.
-`me.email` resta l'email del suo `User`. Il campo nominato da `me` è un `User` non
-opzionale con un vincolo `unique` tutto suo; una sola entità del progetto dichiara `me`
-(E0217). Se chi chiama non ha quel record, l'operazione risponde `forbidden`, alla riga
-dell'espressione che l'ha letto, e `allowed` risponde no. Gli esempi lo provano come ogni
-altro permesso.
+Con `me: user`, `me.role` è il ruolo della `Person` di chi chiama, ovunque si legga `me`: in
+`allow` (`allow: me.role == "admin"`), nelle regole, nei passi e nelle letture. `me.email` resta
+l'email del suo `User`.
+
+- Il campo nominato da `me` è un `User` non opzionale con un vincolo `unique` tutto suo. Una
+  sola entità del progetto dichiara `me` (E0217).
+- Se chi chiama non ha quel record, l'operazione risponde `forbidden`, alla riga
+  dell'espressione che l'ha letto, e `allowed` risponde no. Gli esempi lo provano come ogni
+  altro permesso.
 
 #### Record non collegabili
 
@@ -221,14 +223,17 @@ fields:
 unlinkable: true
 ```
 
-Un'entità `unlinkable` promette due cose. Gli id dei suoi record non rivelano l'ordine in
-cui sono nati: ogni backend sceglie come (gli esempi li prendono a caso), e la
-specifica non nomina un tipo di id. Le operazioni che la creano non passano chi chiama
-all'incidente, che non porta né l'utente né i record ([`autofix.md`](autofix.md)).
-`sic verify` controlla gli id ([`verify.md`](verify.md)).
-Quello che la specifica scrive resta suo: un campo con l'autore o un numero progressivo
-collegano il record quanto un id. Restano al progetto l'ordine fisico delle righe nel
-database e quello che scrivono i suoi log e la sua telemetria.
+Un'entità `unlinkable` promette due cose:
+
+- Gli id dei suoi record non rivelano l'ordine in cui sono nati. Ogni backend sceglie come (gli
+  esempi li prendono a caso); la specifica non nomina un tipo di id. `sic verify` controlla gli
+  id ([`verify.md`](verify.md)).
+- Le operazioni che la creano non passano chi chiama all'incidente, che non porta né l'utente
+  né i record ([`autofix.md`](autofix.md)).
+
+Quello che la specifica scrive resta suo: un campo con l'autore, o un numero progressivo,
+collega il record quanto un id. L'ordine fisico delle righe nel database e quello che scrivono
+i log e la telemetria del progetto restano al progetto.
 
 ### `crud`
 
@@ -377,15 +382,16 @@ Il risultato ha due campi: `items`, la lista dei record della pagina, e `next`, 
 ultimo record se ne seguono altri, altrimenti `null`. Per la pagina dopo si manda
 `after: next`. Su HTTP è `{"items": [...], "next": id o null}`.
 
-La query finisce restituendo una lettura `all` di `E` con `order_by`, e non restituisce
-altro (E0263): la pagina si taglia da quella lettura, nel suo ordine (a parità di chiavi
-vale l'ordine di creazione). Il cursore è il record stesso, non la sua posizione:
-- se intanto si aggiungono o tolgono altri record, la pagina dopo non salta né ripete
-  niente, perché riparte dalle chiavi di `after`;
-- `after` può anche non soddisfare più il `where` (un prodotto appena comprato): conta
-  solo dove cade nell'ordine;
-- se `after` è stato cancellato, la query risponde `not_found`, come per ogni
-  riferimento: si ricomincia dalla prima pagina.
+La query finisce restituendo una lettura `all` di `E` con `order_by`, e non restituisce altro
+(E0263). La pagina si taglia da quella lettura, nel suo ordine (a parità di chiavi vale l'ordine
+di creazione). Il cursore è il record stesso, non la sua posizione:
+
+- se intanto si aggiungono o tolgono altri record, la pagina dopo non salta né ripete niente,
+  perché riparte dalle chiavi di `after`;
+- `after` può non soddisfare più il `where` (un prodotto appena comprato): conta solo dove cade
+  nell'ordine;
+- se `after` è stato cancellato, la query risponde `not_found`, come per ogni riferimento: si
+  ricomincia dalla prima pagina.
 
 Negli esempi `after` è il nome di un record di prova:
 
