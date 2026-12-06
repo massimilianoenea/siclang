@@ -13,9 +13,8 @@ code, and the oracle of the tests: every backend must behave like it on every ex
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py ir examples/shopping-list
 ```
 
-The file ends up in `<project>/.sic/ir.json` and is not committed. `sic` writes it again on
-every run and passes its path to the backend as `SIC_IR`. In production the deploy runs `sic ir`
-before starting the backend ([`driver.md`](driver.md#in-production)).
+The file ends up in `<project>/.sic/ir.json` and is not committed: `sic` writes it again on every
+run. How the backend gets it is in [`native.md`](native.md#the-backend-in-projectyaml).
 
 ## What changes compared to the specification
 
@@ -162,9 +161,8 @@ condition reads `user`, looked up by `input.email`. An error whose condition rea
 
 **Pages.** A `page<E>` query has `output: {"kind": "page", "of": E}`, `page` (the maximum size
 of the page) and, at the end of its `input`, `after` (optional `E`) and `limit` (`Integer` from 1
-to `page`, defaulting to `page`). The read of its final `return` has `"page": true`: the backend
-cuts the page there, after `input.after` in the order of the read and at most `input.limit`
-records, and returns `{items, next}`.
+to `page`, defaulting to `page`). The read of its final `return` has `"page": true`: that is where the backend cuts the page
+([`runtime.md`](runtime.md#reads-and-order)).
 
 ### An excerpt
 
@@ -192,31 +190,16 @@ records, and returns `{items, next}`.
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py test examples/shopping-list
 ```
 
-It is slow and simple on purpose. These are the choices every backend must respect (all of them,
-precisely, in [`runtime.md`](runtime.md)):
+It is slow and simple on purpose. What it does with values, transactions, reactions, ordering and
+deletion is the language's semantics, in [`runtime.md`](runtime.md). What is specific to the
+interpreter:
 
-- **Records.** Every entity is an in-memory table. A reference to a record is the pair of entity
-  and id; two references are equal if they point to the same record. Reading a field reads the
-  current value, so `milk.quantity` in a `then` sees the change.
-- **Incoming values.** When a value enters a field or an input, the type and the constraints
-  apply: `trim`, `length`, `min`, `max`. With `case: insensitive` the text stays as written but
-  is compared and sorted ignoring case: `Milk == milk`. `many<...>` removes duplicates.
-- **Transactions.** An operation works on a copy of the data. At the end it checks the `unique`
-  constraints and the `invariants` that read an entity written by the operation (`reads`); a
-  query checks none. If there is an error, the copy is thrown away and the emitted events are
-  canceled.
-- **Reactions.** They start after the operation, in order of emission, each in its own
-  transaction. A failed reaction does not change the outcome of the operation.
-- **Ordering.** An `order_by` key puts missing values last, ascending or `desc`: `desc` reverses
-  only the order of the present values (D53). On equal keys, creation order applies. An `all`
-  read without `order_by` promises no order: the interpreter uses creation order.
-- **Deletion.** It follows `on_delete`: `cascade` deletes whatever points to the record, `clear`
-  empties the reference, `restrict` gives `restricted`. The record also disappears from
-  `many<...>` lists.
+- **Records.** Every entity is an in-memory table. Reading a field reads the current value, so
+  `milk.quantity` in a `then` sees the change. An `all` read without `order_by` is in creation
+  order.
 - **Time.** `now` is fixed for the whole operation. In examples without `now` it is
   `2026-01-01T00:00:00Z`.
-- **Integrations.** The interpreter has none: every call fails and `on_failure` decides. With
-  `absent` the result is missing.
+- **Integrations.** The interpreter has none: every call fails and `on_failure` decides.
 - **Free logic.** A `logic` has no implementation: the interpreter finds the result by searching
   for it. It tries the permutations of the list named by `same_elements(output, ...)` and keeps
   those that satisfy all the guarantees. Exactly one must remain. The same search, on generated

@@ -46,19 +46,48 @@ examples/shopping-list/
 
 SicLang non genera niente, non copia niente e non scrive mai in `native/`. `sic` conosce il
 backend solo attraverso il manifest: il comando che lo costruisce e i comandi che avviano i
-suoi driver ([`driver.md`](driver.md#il-backend-in-projectyaml)). Lo controlla solo attraverso
+suoi driver ([sotto](#il-backend-in-projectyaml)). Lo controlla solo attraverso
 quei driver ([`verify.md`](verify.md)). File, nomi, linguaggio e librerie sono del progetto.
+
+## Il backend in `project.yaml`
+
+Il manifest dice come si costruisce il backend e come si avviano i suoi driver:
+
+```yaml
+backend:
+  build: npm ci --prefix native/typescript --no-audit --no-fund   # optional
+  drivers:
+    memory: node native/typescript/driver.ts
+    sqlite: node native/typescript/driver.ts --store sqlite
+```
+
+| Chiave | Cosa |
+| --- | --- |
+| `build` | facoltativa: un comando eseguito una volta prima che partano i driver (installare, compilare) |
+| `drivers` | uno o più driver, per nome: di solito uno per ogni store che il progetto ha scelto. `sic verify` li controlla tutti; il gate delle schermate e `sic fix` usano il primo, o quello che nomina `--driver` |
+
+Un comando è una stringa divisa in parole come fa una shell POSIX (virgolette e backslash;
+niente pipe, variabili o glob: niente passa per una shell), oppure la lista delle sue parole.
+Ogni comando gira nella cartella del progetto, con l'ambiente di `sic` più:
+
+| Variabile | Cosa |
+| --- | --- |
+| `SIC_IR` | il percorso assoluto della IR, in JSON, che `sic` ha scritto per questa esecuzione (`<project>/.sic/ir.json`): il backend ne legge le righe (`at`) e il resto della specifica, oppure ne tiene una copia sua ([`runtime.md`](runtime.md#la-ir-come-fonte)) |
+| `SIC_DRIVER` | `1`, per i driver: le richieste vengono da `sic`, non da persone (gli esempi, per esempio, in questo caso non tengono incidenti) |
+| `SIC_DRIVER_OUT` | per i driver: il descrittore di file su cui rispondere (vedi [il protocollo](driver.md#il-protocollo)) |
+
+Linguaggio, runtime e librerie li sceglie il progetto: `sic` si limita a eseguire i comandi.
+Gli esempi: la lista della spesa in TypeScript su Node, le sale riunioni in Python con la
+libreria standard e senza build.
 
 ## Il backend
 
 Cosa contiene lo sceglie il progetto. Gli esempi lo dividono così; un altro progetto può non
 farlo:
 
-- **il runtime della semantica del linguaggio**: tipi e vincoli, il modello degli errori con
-  la riga di ogni regola letta dalla IR, l'ordine dei controlli, le transazioni, le chiavi
-  `unique` e le invarianti, le letture e il loro ordine. Segue [`runtime.md`](runtime.md) e
-  non sa niente del dominio del progetto. SicLang non ne fornisce nessuno: lo scrive l'AI,
-  una volta per progetto, nel linguaggio del progetto;
+- **il runtime della semantica del linguaggio**: quello che descrive [`runtime.md`](runtime.md).
+  Non sa niente del dominio del progetto. SicLang non ne fornisce nessuno: lo scrive l'AI, una
+  volta per progetto, nel linguaggio del progetto;
 - **l'applicazione**: cosa fa ogni operazione, query, reazione e attività pianificata, e il
   codice di ogni `logic`, scritto dalla specifica sopra il runtime. Nessuna riga della
   specifica si scrive a mano: ogni `at` viene dalla IR;
@@ -126,23 +155,22 @@ esempi, non regole.
   con `zoneinfo` nelle sale riunioni; altrove pg-boss, cron di sistema, un CronJob di
   Kubernetes che chiama un comando del progetto. Con più istanze, lo scheduler scelto dice chi
   le esegue.
-- **Gli incidenti**: quando una chiamata fallisce in modo inatteso, il backend può preparare
-  un documento `sic-incident/0.1` con la chiamata, la riga della specifica e i record letti, e
-  tenerlo dove il progetto sceglie: un file, un bucket, una tabella, un servizio di error
-  tracking. `sic fix` ne legge uno ([`autofix.md`](autofix.md)). Gli esempi scrivono un file
-  JSON ciascuno in `INCIDENTS_DIR`, e sotto `sic` (`SIC_DRIVER`) non tengono niente.
-- **Le reazioni** girano dopo il commit della loro operazione, ognuna nella sua transazione
-  ([`runtime.md`](runtime.md#le-reazioni)). Quando farle partire (prima di rispondere, su una
-  coda, su un altro thread) lo sceglie il progetto. Sotto il driver hanno già girato quando la
-  chiamata risponde.
+- **Gli incidenti**: cosa il backend registra quando una chiamata fallisce in modo inatteso, e
+  dove lo tiene, lo sceglie il progetto ([`autofix.md`](autofix.md#gli-incidenti)).
+- **Le reazioni**: quando farle partire (prima di rispondere, su una coda, su un altro thread) lo
+  sceglie il progetto ([`runtime.md`](runtime.md#le-reazioni)).
 - **L'osservazione**: span, metriche e log, con la libreria che il progetto sceglie, o niente.
   Il backend conosce dalla IR il nome e la riga di ogni unità che esegue, e può metterli dove
   vuole.
 - **L'avvio**: `main.ts` (`npm start`) e `server.py` leggono `DATABASE_PATH`, `PORT` e la IR,
-  creano lo store e il servizio, avviano il trasporto e lo scheduler, e si fermano con SIGINT
-  o SIGTERM. In produzione la IR viene da `sic ir`, eseguito dal deploy
-  ([`driver.md`](driver.md#in-produzione)). TLS, CORS, limiti, più processi, un pool, un altro
-  listener: codice di un altro progetto.
+  creano lo store e il servizio, avviano il trasporto e lo scheduler, e si fermano con SIGINT o
+  SIGTERM. TLS, CORS, limiti, più processi, un pool, un altro listener: codice di un altro
+  progetto.
+- **La IR in produzione**: il driver è per `sic`, mai il server del progetto. In produzione parte
+  il programma del progetto, che ha bisogno della IR come i driver. Gli esempi leggono `SIC_IR` e,
+  se manca, `<project>/.sic/ir.json`. Il deploy esegue `sic ir <project>` (scrive quel file) prima
+  di avviare il programma, oppure il backend porta con sé la sua copia della IR su cui è stato
+  verificato.
 
 ## Gli esempi
 
@@ -156,9 +184,12 @@ esempi, non regole.
   (`AUTH_SECRET`, controllato con `hmac`); un thread dello scheduler per attività; record in
   memoria o in SQLite (`sqlite3`); incidenti su file; i suoi test (`python3 -m unittest`).
 
-Quello che la specifica dice lo prova `sic verify`, attraverso i driver. I test del progetto
-coprono quello che i driver non eseguono: il login, l'orologio dello scheduler, gli store
-attraverso i riavvii, i collegamenti delle integrazioni.
+Entrambi gli esempi hanno scelto HTTP, con le stesse rotte: `POST /operations/<Nome>`,
+`POST /queries/<Nome>` e `POST /allowed/<Nome>`, con l'input nel corpo. Gli errori sono
+`{"error", "detail"}` con uno stato per codice. L'interfaccia è tipata da `ui/openapi.json`, che
+descrive queste rotte ed è un file del progetto come loro.
+
+Quello che i driver non eseguono lo coprono i test del progetto ([`verify.md`](verify.md#limiti)).
 
 ## La prova
 

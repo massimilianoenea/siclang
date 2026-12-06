@@ -60,7 +60,7 @@ di `sic fix`, le schermate catturate), che si esclude da git da solo (`.sic/.git
 
 Le dipendenze del backend sono del progetto. Le installa il comando `build` del manifest
 (`npm ci` nella lista della spesa), e `sic verify` lo esegue prima dei driver
-([`driver.md`](driver.md#il-backend-in-projectyaml)). Quelle dell'interfaccia le installa il
+([`native.md`](native.md#il-backend-in-projectyaml)). Quelle dell'interfaccia le installa il
 suo comando `install` ([`screens.md`](screens.md)). Versioni, lockfile e indici sono quelli dei
 gestori di pacchetti del progetto.
 

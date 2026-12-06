@@ -13,9 +13,8 @@ lui su ogni esempio ([`runtime.md`](runtime.md)).
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py ir examples/shopping-list
 ```
 
-Il file finisce in `<progetto>/.sic/ir.json` e non si versiona. `sic` lo riscrive a ogni
-esecuzione e ne passa il percorso al backend in `SIC_IR`. In produzione il deploy esegue `sic ir`
-prima di avviare il backend ([`driver.md`](driver.md#in-produzione)).
+Il file finisce in `<progetto>/.sic/ir.json` e non si versiona: `sic` lo riscrive a ogni
+esecuzione. Come il backend lo ottiene sta in [`native.md`](native.md#il-backend-in-projectyaml).
 
 ## Cosa cambia rispetto alla specifica
 
@@ -160,9 +159,8 @@ legge `user`, cercato per `input.email`. Un errore la cui condizione non legge i
 
 **Pagine.** Una query `page<E>` ha `output: {"kind": "page", "of": E}`, `page` (la dimensione
 massima della pagina) e, alla fine del suo `input`, `after` (`E` opzionale) e `limit` (`Integer`
-da 1 a `page`, con default `page`). Nella lettura del suo `return` finale c'è `"page": true`: il
-backend taglia lì la pagina, dopo `input.after` nell'ordine della lettura e al massimo
-`input.limit` record, e restituisce `{items, next}`.
+da 1 a `page`, con default `page`). Nella lettura del suo `return` finale c'è `"page": true`: è lì che il backend taglia la pagina
+([`runtime.md`](runtime.md#letture-e-ordine)).
 
 ### Un estratto
 
@@ -190,31 +188,16 @@ backend taglia lì la pagina, dopo `input.after` nell'ordine della lettura e al 
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py test examples/shopping-list
 ```
 
-È lento e semplice di proposito. Queste sono le scelte che ogni backend deve rispettare (tutte,
-con precisione, in [`runtime.md`](runtime.md)):
+È lento e semplice di proposito. Cosa fa con valori, transazioni, reazioni, ordinamento e
+cancellazione è la semantica del linguaggio, in [`runtime.md`](runtime.md). Quello che è proprio
+dell'interprete:
 
-- **Record.** Ogni entità è una tabella in memoria. Un riferimento a un record è la coppia entità
-  e id; due riferimenti sono uguali se puntano allo stesso record. Leggere un campo legge il
-  valore attuale, quindi `milk.quantity` in un `then` vede la modifica.
-- **Valori in ingresso.** Quando un valore entra in un campo o in un input si applicano il tipo e
-  i vincoli: `trim`, `length`, `min`, `max`. Con `case: insensitive` il testo resta com'è scritto
-  ma si confronta e si ordina senza badare alle maiuscole: `Milk == milk`. `many<...>` toglie i
-  doppioni.
-- **Transazioni.** Un'operazione lavora su una copia dei dati. Alla fine controlla i vincoli
-  `unique` e gli `invariants` che leggono un'entità scritta dall'operazione (`reads`); una query
-  non ne controlla nessuno. Se c'è un errore la copia si butta e gli eventi emessi si annullano.
-- **Reazioni.** Partono dopo l'operazione, in ordine di emissione, ognuna in una sua
-  transazione. Una reazione fallita non cambia l'esito dell'operazione.
-- **Ordinamento.** Una chiave `order_by` mette i valori mancanti in fondo, crescente o `desc`:
-  `desc` rovescia solo l'ordine dei valori presenti (D53). A parità di chiave vale l'ordine di
-  creazione. Una lettura `all` senza `order_by` non promette nessun ordine: l'interprete usa
-  quello di creazione.
-- **Cancellazione.** Segue `on_delete`: `cascade` cancella chi punta al record, `clear` svuota il
-  riferimento, `restrict` dà `restricted`. Il record sparisce anche dalle liste `many<...>`.
+- **Record.** Ogni entità è una tabella in memoria. Leggere un campo legge il valore attuale,
+  quindi `milk.quantity` in un `then` vede la modifica. Una lettura `all` senza `order_by` segue
+  l'ordine di creazione.
 - **Tempo.** `now` è fisso per tutta l'operazione. Negli esempi senza `now` vale
   `2026-01-01T00:00:00Z`.
 - **Integrazioni.** L'interprete non ne ha nessuna: ogni chiamata fallisce e decide `on_failure`.
-  Con `absent` il risultato manca.
 - **Logica libera.** Una `logic` non ha un'implementazione: l'interprete trova il risultato
   cercandolo. Prova le permutazioni della lista indicata da `same_elements(output, ...)` e tiene
   quelle che soddisfano tutte le garanzie. Ne deve restare una sola. La stessa ricerca, su input

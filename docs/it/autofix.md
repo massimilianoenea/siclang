@@ -27,12 +27,10 @@ Una `logic` è l'unico codice che nessuna regola della specifica descrive passo 
 scrive l'AI, e `sic verify` la prova su casi ricavati dalla IR ([`verify.md`](verify.md)). In
 produzione può comunque arrivare un caso che quelli non hanno coperto.
 
-Se il backend controlla le `guarantees` di ogni `logic` su ogni risultato lo sceglie il
-progetto. Gli esempi lo fanno, come l'interprete. Allora:
-
-- una garanzia rotta è un errore `internal` con la riga della garanzia come `at`;
-- una logica il cui codice fallisce è un errore `internal` con la riga della `logic`
-  ([`runtime.md`](runtime.md#gli-errori-e-la-loro-riga)).
+Se il backend controlla le `guarantees` di ogni `logic` su ogni risultato lo sceglie il progetto.
+Gli esempi lo fanno, come l'interprete. Cosa risponde una garanzia rotta o una logica che fallisce
+(un errore `internal` alla riga della garanzia o della `logic`) sta in
+[`runtime.md`](runtime.md#gli-errori-e-la-loro-riga).
 
 Nella IR ogni garanzia ha la sua riga (`logic.<L>.guarantees.<g>.at`, [ir.md](ir.md)). Queste
 due righe sono quello che `sic fix` legge per dire `LOGIC`. Il controllo costa quanto le

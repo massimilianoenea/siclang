@@ -18,19 +18,14 @@ the interpreter disagree, one has a bug: open an issue.
 
 ## The IR is the source
 
-The backend reads the specification from the IR ([`ir.md`](ir.md)), the JSON that `sic ir`
-writes: types and constraints, entities (fields, states, transitions, `unique` keys,
-invariants), the inputs and errors of every operation, and the line (`at`) of every rule.
+The backend reads the specification from the IR ([`ir.md`](ir.md)): types and constraints,
+entities (fields, states, transitions, `unique` keys, invariants), the inputs and errors of every
+operation, and the line (`at`) of every rule. How it gets the IR (`SIC_IR`, and in production) is
+in [`native.md`](native.md#the-backend-in-projectyaml).
 
-- Under `sic`, `SIC_IR` is the absolute path of the IR written for that run. The backend
-  reads it, or keeps its own copy, which must be the IR of the specification being verified.
-- In production the server needs the IR too. The deploy runs `sic ir <project>` (it writes
-  `<project>/.sic/ir.json`) before starting it, or ships the backend's copy. The examples
-  read `SIC_IR` and, without it, `<project>/.sic/ir.json`.
-- **Never write a line of the specification by hand in the backend.** Read every `at` from
-  the IR, found by meaning: an operation's `require` by its error, a field by its name, a
-  transition by its name. When the specification changes, the lines move and the backend
-  follows.
+**Never write a line of the specification by hand in the backend.** Read every `at` from the IR,
+found by meaning: an operation's `require` by its error, a field by its name, a transition by its
+name. When the specification changes, the lines move and the backend follows.
 
 ## Values
 
@@ -123,12 +118,9 @@ the instant `t` in the manifest's time zone (`timezone`, UTC if missing, D38).
 ### Enumerations, states, references, lists
 
 - An enumeration or state is one of its values, as text.
-- A reference is the id of a record of that entity. The record must exist when the value
-  enters an input or field (`not_found` otherwise).
-- Ids are opaque: integers within ±(2^53 - 1), or texts if the driver's `ready` line says
-  `"ids": "text"`. An integer id may arrive as a number with no fractional part (`3.0` is
-  record 3), in inputs, fields and the request's user. An id of the wrong form or out of
-  range is `invalid_input`, not `not_found`.
+- A reference is the id of a record of that entity. The record must exist when the value enters
+  an input or field (`not_found` otherwise). The forms an id may take, and `invalid_input` for a
+  wrong one, are in [`driver.md`](driver.md#how-sic-uses-it).
 - `many<...>` removes repetitions, keeping the first.
 - A struct has exactly its fields. An unknown key is `invalid_input`. A missing optional
   field stays missing.
@@ -264,11 +256,11 @@ reactions.
 
 ### `logic`
 
-The name (`no_such_call`); the input an object. Its records are whole records with their
-`id`, checked like inputs (shape, constraints) without looking for them in the data: the
-driver's records are never read or written. Then `requires` (`invalid_input` at the
-condition's line), the logic, and its output: whole records, each one a record of the
-input, unchanged.
+The name (`no_such_call`); the input an object. Its records are whole records with their `id`, in
+place of a reference. They are checked like inputs (shape, constraints) without looking for them in
+the data: the driver's records are never read or written. Then `requires` (`invalid_input` at the
+condition's line), the logic, and its output: whole records, each one a record of the input,
+unchanged.
 
 ### `together`
 
@@ -362,17 +354,3 @@ and data, must be that of some order of the calls, one after the other. A call t
 gives up for another answers `retry` and writes nothing. `sic verify` sends batches with
 `together` and checks that some serial order of the calls not retried explains answers and
 data. A backend that runs them one at a time passes.
-
-## How `sic verify` checks it
-
-Everything on this page is exercised through the driver ([`verify.md`](verify.md)):
-
-- the specification's examples;
-- the logic's cases;
-- the language's semantics: a fixed list of requests built from the IR on these rules (the
-  trim set, lengths, case-insensitive comparison and order, order of texts, timestamps
-  accepted and refused, edges of `Integer` and `Duration`, ids written as floats, the order
-  of the checks);
-- random sessions aimed at the specification's edges: times on and around a comparison
-  with `now`, integer sums at the ends of the range, texts that collide by case, records
-  that share an ordering key.

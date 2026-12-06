@@ -14,38 +14,9 @@ l'interprete sta dietro lo stesso contratto
 ([`tools/sic_reference.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_reference.py)).
 Le regole del contratto stanno in
 [`targets/driver/contract.py`](https://github.com/massimilianoenea/siclang/blob/main/targets/driver/contract.py),
-e vengono tutte dalla IR.
+e vengono tutte dalla IR. Come il manifest dichiara e avvia i driver sta in
+[Codice del progetto](native.md#il-backend-in-projectyaml).
 
-## Il backend in `project.yaml`
-
-Il manifest dice come si costruisce il backend e come si avviano i suoi driver:
-
-```yaml
-backend:
-  build: npm ci --prefix native/typescript --no-audit --no-fund   # optional
-  drivers:
-    memory: node native/typescript/driver.ts
-    sqlite: node native/typescript/driver.ts --store sqlite
-```
-
-| Chiave | Cosa |
-| --- | --- |
-| `build` | facoltativa: un comando eseguito una volta prima che partano i driver (installare, compilare) |
-| `drivers` | uno o più driver, per nome: di solito uno per ogni store che il progetto ha scelto. `sic verify` li controlla tutti; il gate delle schermate e `sic fix` usano il primo, o quello che nomina `--driver` |
-
-Un comando è una stringa divisa in parole come fa una shell POSIX (virgolette e backslash;
-niente pipe, variabili o glob: niente passa per una shell), oppure la lista delle sue parole.
-Ogni comando gira nella cartella del progetto, con l'ambiente di `sic` più:
-
-| Variabile | Cosa |
-| --- | --- |
-| `SIC_IR` | il percorso assoluto della IR, in JSON, che `sic` ha scritto per questa esecuzione (`<project>/.sic/ir.json`): il backend ne legge le righe (`at`) e il resto della specifica, oppure ne tiene una copia sua ([`runtime.md`](runtime.md#la-ir-come-fonte)) |
-| `SIC_DRIVER` | `1`, per i driver: le richieste vengono da `sic`, non da persone (gli esempi, per esempio, in questo caso non tengono incidenti) |
-| `SIC_DRIVER_OUT` | per i driver: il descrittore di file su cui rispondere (vedi sotto) |
-
-Linguaggio, runtime e librerie li sceglie il progetto: `sic` si limita a eseguire i comandi.
-Gli esempi: la lista della spesa in TypeScript su Node, le sale riunioni in Python con la
-libreria standard e senza build.
 
 ## Il protocollo
 
@@ -90,27 +61,18 @@ Ogni risposta è `{"ok": valore}` oppure `{"error": codice, "detail": testo, "at
 - `user` è nessuno (`null`), l'id di un `User` che esiste, oppure `{"email": e}`: il `User` con
   quella email, come direbbe il login del progetto.
 - `now` è un istante; se manca, è l'orologio.
-- `allowed` valuta `permission` nella IR: l'`allow` dell'operazione e, per un'operazione del
-  `crud`, la regola sul record (`allow: is_member(record.household)` diventa
-  `is_member(input.record.household)`). Servono solo gli input che il permesso legge: si
-  controllano come li controlla l'operazione (un record deve esistere, altrimenti
-  `not_found`). Gli altri possono mancare; se ci sono, si controllano solo contro il loro
-  tipo. Un permesso che lascia passare non dice che l'operazione riuscirà: le altre regole
-  dell'operazione (`require`, le transizioni) un'interfaccia le legge dai dati.
-- `logic` esegue un blocco `logic` senza i dati. I record che prende arrivano interi
-  nell'input (i tipi di input della logica, con un record, `id` compreso, al posto di un
-  riferimento). Anche i record del suo output sono interi, ognuno un record dell'input,
-  invariato. Non legge e non scrive nessun record del driver. `sic verify` ne controlla le
-  garanzie sulle risposte.
-- `together` esegue richieste `call` insieme, ognuna nella sua transazione. Una chiamata può
-  rispondere `retry` se lo store l'ha abbandonata per un'altra (non ha scritto niente).
-  Risposte e dati devono essere quelli di un qualche ordine delle chiamate non riprovate, una
-  dopo l'altra: un backend che le esegue una alla volta passa.
-- `pin`, `serve` e `session` servono al gate delle schermate ([`screens.md`](screens.md)). Il
-  driver avvia il trasporto del progetto, scrive i record dell'esempio e fissa l'attore e
-  l'ora dell'esempio, così le schermate girano sul server vero del progetto qualunque cosa
-  dica il suo login. Un backend senza trasporto risponde `no_such_call` a `serve`, e il gate
-  lo dice.
+- `allowed` valuta `permission` ([`ir.md`](ir.md#il-crud-diventa-quattro-operazioni)): l'`allow`
+  dell'operazione, riscritto sull'input per un'operazione del `crud`. Quali input si controllano
+  sta in [`runtime.md`](runtime.md#allowed). Un permesso che lascia passare non dice che
+  l'operazione riuscirà: le altre regole dell'operazione (`require`, le transizioni)
+  un'interfaccia le legge dai dati.
+- `logic` esegue un blocco `logic` senza i dati. Cosa si controlla e cosa torna indietro sta in
+  [`runtime.md`](runtime.md#logic). `sic verify` ne controlla le garanzie sulle risposte.
+- `together` esegue richieste `call` insieme, ognuna nella sua transazione
+  ([`runtime.md`](runtime.md#chiamate-contemporanee)). Una chiamata può rispondere `retry` se lo
+  store l'ha abbandonata per un'altra (non ha scritto niente).
+- `pin`, `serve` e `session` servono al gate delle schermate:
+  [`native.md`](native.md#gli-agganci-serve-e-session).
 
 ## I valori in JSON
 
@@ -158,10 +120,8 @@ Più `retry`: quando lo store abbandona una chiamata per un'altra che toccava gl
 rieseguirla lo decide chi chiama: il trasporto del progetto, con la politica che sceglie.
 
 Quale errore viene prima quando una richiesta è sbagliata in più modi, e quale riga (`at`)
-porta ognuno, è semantica del linguaggio ([`runtime.md`](runtime.md#ordine-dei-controlli)). In
-breve: l'ora, l'utente, il nome, la forma di tutto l'input (`at: null`), poi i vincoli e i
-record di ogni input in ordine (la riga dell'input), poi il permesso (`allow`). `detail` è
-testo libero: `sic` confronta il codice e `at`.
+porta ognuno, è semantica del linguaggio ([`runtime.md`](runtime.md#ordine-dei-controlli)).
+`detail` è testo libero: `sic` confronta il codice e `at`.
 
 Un errore dichiarato dalla specifica parla di alcuni input: `bad_interval` di `starts_at` ed
 `ends_at`. La IR li elenca per ogni operazione in `error_fields`, così un'interfaccia mostra
@@ -170,32 +130,11 @@ il messaggio accanto ai campi giusti.
 I codici di stato HTTP, i messaggi per le persone e quanto dell'errore far vedere fuori sono
 scelte del trasporto del progetto.
 
-## Il trasporto del progetto
-
-Il progetto scrive in `native/` il suo trasporto e il suo avvio, con le librerie che sceglie.
-Se vuole che il gate delle schermate giri sul suo server, il suo driver risponde anche a
-`serve`: avvia il trasporto sullo stesso backend, sulla porta data, e restituisce l'indirizzo.
-
-I due esempi hanno scelto HTTP, con le stesse rotte:
-
-| | La lista della spesa (TypeScript) | Le sale riunioni (Python) |
-| --- | --- | --- |
-| Trasporto | `serve.ts`, con Hono | `serve.py`, con `http.server` |
-| Avvio | `main.ts` (`npm start`) | `server.py` (`python3 native/python/server.py`) |
-| Login | `authenticate.ts`, con jose (OIDC) | `authenticate.py`, un token HS256 controllato con `hmac` |
-| Store | memoria, SQLite con `node:sqlite` | memoria, SQLite con `sqlite3` |
-
-Le rotte sono `POST /operations/<Nome>`, `POST /queries/<Nome>` e `POST /allowed/<Nome>`, con
-l'input nel corpo. Gli errori sono `{"error", "detail"}` con uno stato per codice.
-L'interfaccia è tipata da `ui/openapi.json`, che descrive queste rotte ed è un file del
-progetto come loro.
 
 ## Come lo usa `sic`
 
-`sic verify` avvia ogni driver che il manifest dichiara, manda a lui e all'interprete le
-stesse richieste, e confronta ogni risposta (con la riga di ogni errore) e, dopo ogni
-richiesta, tutti i dati (`dump`) ([`verify.md`](verify.md)). Il gate delle schermate e `sic
-fix` fanno lo stesso su un driver.
+Cosa `sic verify` fa con i driver sta in [`verify.md`](verify.md). Il gate delle schermate e
+`sic fix` usano un driver.
 
 - `sic` avvia ogni driver con `SIC_DRIVER=1`.
 - Un driver che non risponde entro `SIC_DRIVER_TIMEOUT` secondi (120 se non è dato) viene
@@ -208,19 +147,13 @@ fix` fanno lo stesso su un driver.
 - Il contratto non promette che siano consecutivi, che vengano da un solo contatore o che
   coincidano con quelli dell'interprete. `sic` confronta a meno di una corrispondenza uno a
   uno.
-- Sono interi, oppure testo (UUID, chiavi di testo) se la riga `ready` dice `"ids": "text"`.
+- Sono interi entro ±(2^53 - 1), oppure testo (UUID, chiavi di testo) se la riga `ready` dice `"ids": "text"`.
 - Un id intero può arrivare scritto come float senza parte decimale (`3.0`), in un input, in
   un campo o nello `user` della richiesta: è lo stesso id.
 - Un id della forma giusta che il driver non ha dato è un record che non esiste
-  (`not_found`). Un riferimento dell'altra forma è `invalid_input`.
+  (`not_found`). Un riferimento dell'altra forma, o fuori intervallo, è `invalid_input`.
 - `tests/check_backend.py` controlla `sic verify` con un driver i cui id sono testi.
 
-## In produzione
-
-Il driver è per `sic`, mai il server del progetto: in produzione parte il programma del
-progetto (negli esempi `main.ts`, `server.py`). Quel programma ha bisogno della IR come i
-driver. Il deploy esegue `sic ir <project>` (scrive `<project>/.sic/ir.json`) prima di
-avviarlo, oppure il backend porta con sé la sua copia della IR su cui è stato verificato.
 
 ## Fuori da SicLang
 

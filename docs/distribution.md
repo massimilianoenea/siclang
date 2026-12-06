@@ -59,7 +59,7 @@ reproductions, the screenshots), which keeps itself out of git (`.sic/.gitignore
 
 The backend's dependencies are the project's. The manifest's `build` command installs them
 (`npm ci` in the shopping list), and `sic verify` runs it before the drivers
-([`driver.md`](driver.md#the-backend-in-projectyaml)). The user interface's dependencies are
+([`native.md`](native.md#the-backend-in-projectyaml)). The user interface's dependencies are
 installed by its `install` command ([`screens.md`](screens.md)). Versions, lockfiles and indexes
 are those of the project's package managers.
 

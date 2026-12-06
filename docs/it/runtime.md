@@ -18,20 +18,14 @@ l'interprete non sono d'accordo, uno dei due ha un bug: si apre una issue.
 
 ## La IR come fonte
 
-Il backend legge la specifica dalla IR ([`ir.md`](ir.md)), il JSON che scrive `sic ir`: i
-tipi e i vincoli, le entità (campi, stati, transizioni, chiavi `unique`, invarianti), gli
-input e gli errori di ogni operazione, e la riga (`at`) di ogni regola.
+Il backend legge la specifica dalla IR ([`ir.md`](ir.md)): i tipi e i vincoli, le entità
+(campi, stati, transizioni, chiavi `unique`, invarianti), gli input e gli errori di ogni
+operazione, e la riga (`at`) di ogni regola. Come ottiene la IR (`SIC_IR`, e in produzione) sta in
+[`native.md`](native.md#il-backend-in-projectyaml).
 
-- Sotto `sic`, `SIC_IR` è il percorso assoluto della IR scritta per quell'esecuzione. Il
-  backend la legge, oppure ne tiene una copia sua, che deve essere la IR della specifica
-  che si verifica.
-- In produzione serve la IR anche al server. Il deploy esegue `sic ir <project>` (scrive
-  `<project>/.sic/ir.json`) prima di avviarlo, oppure distribuisce la copia del backend.
-  Gli esempi leggono `SIC_IR` e, se manca, `<project>/.sic/ir.json`.
-- **Mai scrivere a mano nel backend una riga della specifica.** Ogni `at` si legge dalla
-  IR, trovato per significato: il `require` di un'operazione dal suo errore, un campo dal
-  suo nome, una transizione dal suo nome. Quando la specifica cambia, le righe si
-  spostano e il backend le segue.
+**Mai scrivere a mano nel backend una riga della specifica.** Ogni `at` si legge dalla IR, trovato
+per significato: il `require` di un'operazione dal suo errore, un campo dal suo nome, una
+transizione dal suo nome. Quando la specifica cambia, le righe si spostano e il backend le segue.
 
 ## I valori
 
@@ -126,12 +120,9 @@ dell'istante `t` nel fuso orario del manifest (`timezone`, UTC se manca, D38).
 ### Enumerazioni, stati, riferimenti, liste
 
 - Un'enumerazione o uno stato è uno dei suoi valori, come testo.
-- Un riferimento è l'id di un record di quell'entità. Il record deve esistere quando il
-  valore entra in un input o in un campo (altrimenti `not_found`).
-- Gli id sono opachi: interi entro ±(2^53 - 1), oppure testi se la riga `ready` del driver
-  dice `"ids": "text"`. Un id intero può arrivare come numero senza parte decimale (`3.0`
-  è il record 3), negli input, nei campi e nell'utente della richiesta. Un id della forma
-  sbagliata o fuori intervallo è `invalid_input`, non `not_found`.
+- Un riferimento è l'id di un record di quell'entità. Il record deve esistere quando il valore
+  entra in un input o in un campo (altrimenti `not_found`). Le forme che un id può avere, e
+  `invalid_input` per una sbagliata, stanno in [`driver.md`](driver.md#come-lo-usa-sic).
 - `many<...>` toglie le ripetizioni, tenendo la prima.
 - Una struct ha esattamente i suoi campi. Una chiave che non ha è `invalid_input`. Un campo
   facoltativo mancante resta mancante.
@@ -273,10 +264,10 @@ le sue reazioni.
 
 ### `logic`
 
-Il nome (`no_such_call`); l'input un oggetto. I suoi record sono record interi con il loro
-`id`, controllati come gli input (forma, vincoli) senza cercarli nei dati: i record del
-driver non si leggono né si scrivono mai. Poi `requires` (`invalid_input` alla riga della
-condizione), la logica, e il suo output: record interi, ognuno un record dell'input, non
+Il nome (`no_such_call`); l'input un oggetto. I suoi record sono record interi con il loro `id`,
+al posto di un riferimento. Si controllano come gli input (forma, vincoli) senza cercarli nei dati:
+i record del driver non si leggono né si scrivono mai. Poi `requires` (`invalid_input` alla riga
+della condizione), la logica, e il suo output: record interi, ognuno un record dell'input, non
 modificato.
 
 ### `together`
@@ -373,18 +364,3 @@ Una chiamata che lo store abbandona per un'altra risponde `retry` e non scrive n
 `sic verify` manda gruppi di chiamate con `together` e controlla che un qualche ordine in
 serie delle chiamate non riprovate spieghi risposte e dati. Un backend che le esegue una
 alla volta passa.
-
-## Come lo controlla `sic verify`
-
-Tutto quello che sta in questa pagina si esercita attraverso il driver
-([`verify.md`](verify.md)):
-
-- gli esempi della specifica;
-- i casi della logica;
-- la semantica del linguaggio: un elenco fisso di richieste costruite dalla IR su queste
-  regole (l'insieme del trim, le lunghezze, il confronto e l'ordine senza maiuscole, l'ordine
-  dei testi, i timestamp accettati e rifiutati, i bordi di `Integer` e `Duration`, gli id
-  scritti come float, l'ordine dei controlli);
-- sessioni casuali mirate ai bordi della specifica: orari sul bordo di un confronto con
-  `now` e intorno, somme di interi agli estremi dell'intervallo, testi che collidono per le
-  maiuscole, record che hanno la stessa chiave di ordinamento.

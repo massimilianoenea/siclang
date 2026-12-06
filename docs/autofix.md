@@ -27,11 +27,9 @@ it, and `sic verify` tests it on cases made from the IR ([`verify.md`](verify.md
 production a case those did not cover can still arrive.
 
 Whether the backend checks the `guarantees` of every `logic` on every result is the project's
-choice. The examples do, as the interpreter does. Then:
-
-- a broken guarantee is an `internal` error with the guarantee's line as `at`;
-- a logic whose code fails is an `internal` error with the `logic`'s line
-  ([`runtime.md`](runtime.md#errors-and-their-line)).
+choice. The examples do, as the interpreter does. What a broken guarantee or a failing logic
+answers (an `internal` error at the guarantee's or the `logic`'s line) is in
+[`runtime.md`](runtime.md#errors-and-their-line).
 
 In the IR every guarantee has its line (`logic.<L>.guarantees.<g>.at`, [ir.md](ir.md)). These
 two lines are what `sic fix` reads to say `LOGIC`. The check costs as much as the guarantees:
