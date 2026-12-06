@@ -6,8 +6,10 @@ SicLang è un linguaggio di specifica. Dice **cosa** fa un'applicazione (entità
 regole, permessi, errori, esempi) e **prova** che quello che è stato costruito lo fa. Su
 **come** è fatta lascia libertà totale: nessuna libreria, server, database, login o
 architettura è imposta. La specifica la scrive l'AI e la rilegge uno sviluppatore; `sic`,
-la toolchain, la controlla, ne genera il backend in TypeScript o in Rust e verifica che
-ogni target faccia esattamente quello che la specifica dice.
+la toolchain, la controlla, ne genera il backend e verifica che ogni target faccia
+esattamente quello che la specifica dice. La specifica non dipende da nessun linguaggio di
+programmazione: è un target pack a tradurla in uno. Oggi ce ne sono due, TypeScript e
+Rust; un pack per un altro linguaggio passa gli stessi test, e la specifica non cambia.
 
 SicLang non è un framework né una libreria. Contiene quattro cose: il linguaggio, i
 controlli, la traduzione meccanica della specifica e i contratti che rendono possibile la

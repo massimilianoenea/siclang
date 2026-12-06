@@ -112,7 +112,7 @@ tipi della lista della spesa passa da circa 0,85 a 0,35 secondi.
 
 ## La prova
 
-`tests/check_upgrade.py` (criterio 9 di `tests/check_targets.py`), su una copia della
+`tests/check_upgrade.py` (criterio 9 in [`targets.md`](targets.md#la-verifica)), su una copia della
 lista della spesa riportata a `typescript@0.1`; dove serve, la prova fa la parte dell'AI
 e scrive il frammento per la versione nuova:
 

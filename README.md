@@ -8,8 +8,10 @@ SicLang is a specification language. It says **what** an application does (entit
 operations, rules, permissions, errors, examples) and **proves** that what was built does
 it. It leaves **how** entirely open: no library, server, database, login or architecture
 is imposed. The AI writes the specification and a developer reviews it; `sic`, the
-toolchain, checks it, generates its backend in TypeScript or Rust, and verifies that every
-target does exactly what the specification says.
+toolchain, checks it, generates its backend, and verifies that every target does exactly
+what the specification says. The specification depends on no programming language: a
+target pack translates it into one. Today there are two, TypeScript and Rust; a pack for
+another language goes through the same tests, and the specification does not change.
 
 SicLang is not a framework or a library. It contains four things: the language, the
 checks, the mechanical translation of the specification, and the contracts that make
@@ -101,7 +103,7 @@ compared with the interpreter; on Postgres too with `SIC_DATABASE_URL`).
 
 - **The specification** becomes an intermediate representation (IR) with a reference
   interpreter, which is its semantics.
-- **The target packs** (TypeScript and Rust) generate from the IR a service without a
+- **The target packs** (today TypeScript and Rust) generate from the IR a service without a
   transport, deterministically, and a driver (`sic-driver@0.1`) through which `sic` tests
   it. How the service is reached from outside is the project's choice, in `native/`.
 - **Free logic** is written by the AI working on the project; `sic lock` tests it against

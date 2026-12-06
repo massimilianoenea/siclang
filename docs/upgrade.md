@@ -114,7 +114,7 @@ pack, `package.json` and `tsconfig.json`. The shopping list's type check goes fr
 
 ## The test
 
-`tests/check_upgrade.py` (criterion 9 of `tests/check_targets.py`), on a copy of the
+`tests/check_upgrade.py` (criterion 9 in [`targets.md`](targets.md#verification)), on a copy of the
 shopping list brought back to `typescript@0.1`; where needed, the test plays the AI's
 part and writes the fragment for the new version:
 
