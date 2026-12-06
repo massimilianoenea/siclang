@@ -25,14 +25,13 @@ UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
 PY = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python",
       "--with", "psycopg[binary]", "python"]
 
-# Minutes each takes on a laptop, to split them into groups of about the same length.
+# Minutes each takes in CI (4 cores), to split them into groups of about the same length.
 CHECKS = {
-    "check_targets": 5, "check_screens_gate": 4, "check_autofix": 2.5, "check_design": 1.5,
-    "check_upgrade": 1, "check_telemetry": 1, "check_schedules": 0.7, "check_ids": 0.6,
-    "check_mutations": 0.3, "check_distribution": 0.3, "check_native": 0.3, "check_migrations": 0.3,
-    "check_sql": 0.2, "check_drizzle": 0.4, "check_api_schema": 0.2, "check_screens": 0.1,
-    "check_concurrency": 1.5, "check_pack": 0.5, "check_maps": 1.5, "check_docs": 0.3,
-    "examples": 2,
+    "check_screens_gate": 8, "check_targets": 5.6, "check_autofix": 3.8, "check_design": 3.6,
+    "examples": 3.3, "check_native": 2.5, "check_upgrade": 2.4, "check_ids": 2, "check_telemetry": 1.9,
+    "check_schedules": 1.5, "check_maps": 0.9, "check_drizzle": 0.5, "check_mutations": 0.5,
+    "check_concurrency": 0.4, "check_migrations": 0.4, "check_distribution": 0.1, "check_pack": 0.1,
+    "check_api_schema": 0.1, "check_sql": 0.1, "check_docs": 0.1, "check_screens": 0.1,
 }
 
 

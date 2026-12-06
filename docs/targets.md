@@ -13,8 +13,10 @@ In the repository the packs are in `targets/`; whoever uses `sic` downloads them
 manifest names them, as `sic-pack-<name>` packages pinned in the lockfile
 ([`distribution.md`](distribution.md)).
 
-The two packs are `typescript` and `rust`: the same backend, in two languages. Each pack
-has side-by-side versions, each with its own toolchain (`typescript@0.2` is TypeScript 7),
+The official packs are `typescript` and `rust`: the same backend, in two languages.
+Another language needs only another pack, which goes through the same gates, and neither
+`sic` nor the specification changes ([what a pack declares to
+`sic`](#what-a-pack-declares-to-sic)). Each pack has side-by-side versions, each with its own toolchain (`typescript@0.2` is TypeScript 7),
 and the manifest says which one builds the project; a project moves to another one with
 `sic upgrade` ([`upgrade.md`](upgrade.md)). The manifest also chooses the database and,
 where needed, the library that talks to it. Not the transport: how the application is
@@ -227,7 +229,8 @@ narrow it; `--check` the locked ones too):
 
 ## Verification
 
-`tests/check_targets.py` measures the exit criteria of phases 1, 2, 3, 4 and 6:
+The exit criteria of phases 1, 2, 3, 4 and 6, measured by `tests/check_targets.py` and,
+where a criterion names one, by a check of its own; `tests/run_all.py` runs them all:
 
 1. two builds of every target give the same bytes;
 2. the TypeScript passes `tsc` in strict mode;
@@ -261,7 +264,7 @@ narrow it; `--check` the locked ones too):
    version leave the project as it was.
 
 ```bash
-python3 tests/check_targets.py
+python3 tests/run_all.py --only check_targets check_sql check_drizzle check_telemetry check_autofix check_upgrade
 ```
 
 Without Docker or `SIC_DATABASE_URL` the Postgres checks are skipped, and it says so.

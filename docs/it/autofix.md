@@ -152,7 +152,7 @@ diff da rivedere come gli altri.
 
 ## La prova
 
-`tests/check_autofix.py` (criterio 8 di `tests/check_targets.py`), su una copia della
+`tests/check_autofix.py` (criterio 8 in [`targets.md`](targets.md#la-verifica)), su una copia della
 lista della spesa, per i due target: un programma del progetto fa la produzione, il
 servizio con il `report` degli esempi (`INCIDENTS_DIR`), una famiglia con
 quattro prodotti e un'altra famiglia con la sua lista, la richiesta del percorso che

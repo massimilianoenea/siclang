@@ -1,6 +1,7 @@
 # SicLang's checks (tests/run_all.py) on every push to main and by hand, in four groups
 # of about the same length. Each group has what the checks need: uv, Node.js, Rust,
-# Chromium for the screens' gate and Postgres at SIC_DATABASE_URL.
+# Chromium for the screens' gate and Postgres at SIC_DATABASE_URL. A change to the
+# documentation's pages only runs the documentation's check: the rest cannot notice it.
 name: checks
 
 on:
@@ -17,7 +18,38 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          # code: any file that is not a page of the documentation
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '!docs/**/*.md'
+              - '!README.md'
+              - '!README.it.md'
+              - '!CLAUDE.md'
+              - '!zensical.toml'
+              - '!zensical.it.toml'
+              - '!.github/workflows/pages.yml'
+
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - name: The documentation in two languages, and its site
+        run: python3 tests/check_docs.py
+
   checks:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -35,6 +67,12 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       SIC_DATABASE_URL: postgres://postgres:sic@localhost:55432/postgres
+      # Rust: compiled crates kept across runs by sccache, in the Actions cache
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      CARGO_INCREMENTAL: "0"
+      # the screens' gate: four runs at once (dev server, service and browser each)
+      SIC_GATE_WORKERS: "4"
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
@@ -42,6 +80,7 @@ jobs:
         with:
           node-version: "26"
       - uses: dtolnay/rust-toolchain@stable
+      - uses: mozilla-actions/sccache-action@v0.0.9
       - name: Crates downloaded by earlier runs
         uses: actions/cache@v4
         with:

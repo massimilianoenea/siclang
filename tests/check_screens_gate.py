@@ -10,13 +10,18 @@ Usage: uv run --no-project --with ruamel.yaml --with jsonschema --with cel-pytho
 """
 from __future__ import annotations
 
+import os
+import queue
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# gate runs at once: each is a dev server, a service and a browser
+WORKERS = int(os.environ.get("SIC_GATE_WORKERS", max(1, min(4, (os.cpu_count() or 2) // 2))))
 LIST = "src/screens/ShoppingList.tsx"
 HOME = "src/screens/Home.tsx"
 SERVE = "../native/typescript/serve.ts"
@@ -172,39 +177,69 @@ def main() -> int:
     return 1 if missed else 0
 
 
-def run(work: Path, name: str, cases: list) -> int | None:
-    project = work / name
+def copy(work: Path, name: str, tag: str, modules: Path | None) -> Path:
+    """A copy of the example to break. Its node_modules are the same packages, linked one by
+    one, with Vite's caches of its own: two dev servers never write the same cache."""
+    project = work / f"{name}-{tag}"
     shutil.copytree(ROOT / "examples" / name, project, ignore=shutil.ignore_patterns("node_modules", ".sic"))
-    modules = ROOT / "examples" / name / "ui" / "node_modules"
-    if modules.exists():  # the same dependencies: install once
-        (project / "ui/node_modules").symlink_to(modules.resolve())
+    if modules is not None and modules.exists():
+        mine = project / "ui" / "node_modules"
+        mine.mkdir()
+        for entry in modules.iterdir():
+            if entry.name not in (".vite", ".vite-temp"):
+                (mine / entry.name).symlink_to(entry.resolve())
+    return project
+
+
+def case(project: Path, what: str, changes: list, expected: str, outcome: str) -> tuple[bool, str]:
+    """One change through the gate, in its own copy: whether the gate saw it, and the line."""
+    originals: dict[Path, str | None] = {}
+    for rel, old, new in changes:
+        f = project / "ui" / rel
+        if old == "" and not f.exists():  # a file of the project's, new
+            originals.setdefault(f, None)
+            f.write_text(new, encoding="utf-8")
+            continue
+        originals.setdefault(f, f.read_text(encoding="utf-8"))
+        assert old in f.read_text(encoding="utf-8"), (what, old)
+        f.write_text(f.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
     out = gate(project)
+    for f, text in originals.items():
+        f.unlink() if text is None else f.write_text(text, encoding="utf-8")
+    fails = [l.strip() for l in out.splitlines() if l.startswith(("     ", "FAIL", "warn"))]
+    passed = "0 failed" in out
+    hit = expected in out and (passed if outcome in ("warn", "pass") else not passed)
+    line = ("OK  " if hit else "MISS") + f" {what} | " + " ".join(f for f in fails if "not reachable" not in f)[:300]
+    if not hit and not fails:  # nothing the gate said: what it printed instead
+        line += "\n     " + out.strip()[-1500:].replace("\n", "\n     ")
+    return hit, line
+
+
+def run(work: Path, name: str, cases: list) -> int | None:
+    """The example as it is must pass; then each change, WORKERS at a time, each worker with
+    its own copy of the example (a gate run is a dev server, a service and a browser)."""
+    base = copy(work, name, "base", ROOT / "examples" / name / "ui" / "node_modules")
+    out = gate(base)  # installs the UI's packages if the example has none yet
     if "0 failed" not in out:
         print(f"the UI of {name} as it is does not pass the gate:\n" + out)
         return None
-    missed = 0
-    for what, changes, expected, outcome in cases:
-        originals: dict[Path, str | None] = {}
-        for rel, old, new in changes:
-            f = project / "ui" / rel
-            if old == "" and not f.exists():  # a file of the project's, new
-                originals.setdefault(f, None)
-                f.write_text(new, encoding="utf-8")
-                continue
-            originals.setdefault(f, f.read_text(encoding="utf-8"))
-            assert old in f.read_text(encoding="utf-8"), (what, old)
-            f.write_text(f.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
-        out = gate(project)
-        for f, text in originals.items():
-            f.unlink() if text is None else f.write_text(text, encoding="utf-8")
-        fails = [l.strip() for l in out.splitlines() if l.startswith(("     ", "FAIL", "warn"))]
-        passed = "0 failed" in out
-        hit = expected in out and (passed if outcome in ("warn", "pass") else not passed)
-        missed += not hit
-        print("OK  " if hit else "MISS", what, "|", " ".join(f for f in fails if "not reachable" not in f)[:300])
-        if not hit and not fails:  # nothing the gate said: what it printed instead
-            print("     " + out.strip()[-1500:].replace("\n", "\n     "))
-    return missed
+    modules = base / "ui" / "node_modules"
+    copies: queue.Queue[Path] = queue.Queue()
+    for i in range(min(WORKERS, len(cases))):
+        copies.put(copy(work, name, str(i), modules))
+
+    def one(c: tuple) -> tuple[bool, str]:
+        project = copies.get()
+        try:
+            return case(project, *c)
+        finally:
+            copies.put(project)
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        results = list(pool.map(one, cases))
+    for _, line in results:
+        print(line)
+    return sum(not hit for hit, _ in results)
 
 
 if __name__ == "__main__":

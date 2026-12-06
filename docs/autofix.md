@@ -151,7 +151,7 @@ diff to review like any other.
 
 ## The test
 
-`tests/check_autofix.py` (criterion 8 of `tests/check_targets.py`), on a copy of the
+`tests/check_autofix.py` (criterion 8 in [`targets.md`](targets.md#verification)), on a copy of the
 shopping list, for both targets: a project program plays production, the service with
 the examples' `report` (`INCIDENTS_DIR`), a household with four items and another
 household with its own list, the route request that fails and writes the incident

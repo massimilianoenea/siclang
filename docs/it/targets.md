@@ -13,8 +13,10 @@ Nel repository i pack stanno in `targets/`; chi usa `sic` li scarica quando il m
 li nomina, come pacchetti `sic-pack-<nome>` fissati nel lockfile
 ([`distribution.md`](distribution.md)).
 
-I due pack sono `typescript` e `rust`: lo stesso backend, in due linguaggi. Ogni pack ha
-versioni affiancate, ognuna con la sua toolchain (`typescript@0.2` è TypeScript 7), e il
+I pack ufficiali sono `typescript` e `rust`: lo stesso backend, in due linguaggi. Un altro
+linguaggio richiede solo un altro pack, che passa gli stessi gate, e né `sic` né la
+specifica cambiano ([cosa un pack dichiara a `sic`](#cosa-un-pack-dichiara-a-sic)). Ogni
+pack ha versioni affiancate, ognuna con la sua toolchain (`typescript@0.2` è TypeScript 7), e il
 manifest dice con quale si costruisce il progetto; un progetto passa a un'altra con
 `sic upgrade` ([`upgrade.md`](upgrade.md)). Il manifest sceglie anche il database e,
 dove serve, la libreria con cui parlargli. Il trasporto no: come si raggiunge
@@ -227,7 +229,8 @@ restringere; `--check` anche quelli bloccati):
 
 ## La verifica
 
-`tests/check_targets.py` misura i criteri di uscita delle fasi 1, 2, 3, 4 e 6:
+I criteri di uscita delle fasi 1, 2, 3, 4 e 6, misurati da `tests/check_targets.py` e,
+dove un criterio ne nomina uno, da un controllo a sé; `tests/run_all.py` li esegue tutti:
 
 1. due build di ogni target danno gli stessi byte;
 2. il TypeScript passa `tsc` in modalità strict;
@@ -260,7 +263,7 @@ restringere; `--check` anche quelli bloccati):
    nuova lasciano il progetto com'era.
 
 ```bash
-python3 tests/check_targets.py
+python3 tests/run_all.py --only check_targets check_sql check_drizzle check_telemetry check_autofix check_upgrade
 ```
 
 Senza Docker né `SIC_DATABASE_URL` i controlli su Postgres si saltano, e lo dice.
