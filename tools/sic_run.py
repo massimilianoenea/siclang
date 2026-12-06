@@ -168,20 +168,16 @@ def fields_read(node, out=None) -> list:
 # Store.
 
 class Store:
-    def __init__(self, sequence: bool = False):
+    def __init__(self):
         self.rows: dict[str, dict[int, dict]] = {}
-        self.next_id = 1
-        # sequence: an id taken in a transaction that fails stays taken, as with a
-        # database sequence (Postgres). By default the ids go back with the data.
-        self.sequence = sequence
+        self.next_id = 1  # the ids taken in a transaction that fails go back with the data
 
     def snapshot(self):
         return copy.deepcopy(self.rows), self.next_id
 
     def restore(self, snap):
         self.rows = copy.deepcopy(snap[0])
-        if not self.sequence:
-            self.next_id = snap[1]
+        self.next_id = snap[1]
 
     def insert(self, entity: str, values: dict) -> Ref:
         ref = Ref(entity, self.next_id)
@@ -202,9 +198,9 @@ class Store:
 # The interpreter.
 
 class Interpreter:
-    def __init__(self, ir: dict, sequence: bool = False):
+    def __init__(self, ir: dict):
         self.ir = ir
-        self.store = Store(sequence)
+        self.store = Store()
         self.events: list = []
 
     # Types and values.

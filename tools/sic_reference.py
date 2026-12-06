@@ -179,9 +179,9 @@ class Driver:
     -> its answer, {"ok": v} or {"error", "detail", "at"}. The checks come in the
     contract's order: the time, the user, the name, the input."""
 
-    def __init__(self, ir: dict, sequence: bool = False):
+    def __init__(self, ir: dict):
         self.ir = ir
-        self.it = run.Interpreter(ir, sequence)
+        self.it = run.Interpreter(ir)
         self.calls = {c["name"]: c for c in contract.calls(ir)}
         self.allowed = {c["name"]: c for c in contract.allowed(ir)}
         self.logics = {c["name"]: c for c in contract.logics(ir)}

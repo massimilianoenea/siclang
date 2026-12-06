@@ -1,15 +1,24 @@
-"""sic verify: the verification gate (phases 2 and 3). Every target pack of a project must pass
-the same tests, whatever its language:
+"""sic verify: the verification gate. A project's backend is its own code (project.yaml,
+`backend:`, tools/sic_backend.py), and sic checks it only through the drivers it declares
+(sic-driver@0.1, docs/driver.md), against the reference interpreter behind the same contract:
 
-  1. the build: each target with its driver (sic-driver@0.1, targets/driver/contract.py),
-     and tsc --strict for TypeScript;
-  2. the spec's examples, compiled into each target's own tests (node --test, cargo
-     test), on memory and, with SIC_DATABASE_URL, on Postgres;
-  3. random sessions through the drivers: the same random requests, valid and broken, to
-     every target and to the reference interpreter behind the same contract. Each answer and
-     the whole data after each request must be the interpreter's (differential test),
-     and every target, the interpreter included, must keep the properties that come
-     from the spec's rules, whatever the request (property-based test):
+  1. the build, once, if the backend declares one (with SIC_IR, the IR sic wrote);
+  2. for each driver, every example of the spec sent as requests (its given as seeds, then
+     its call, schedule or logic), each on a fresh driver: each answer and the whole data
+     after each request must be the interpreter's;
+  3. the cases of each logic block (tools/sic_cases.py: inputs that meet its `requires` and
+     the constraints) through `logic`: the output must meet every guarantee;
+  4. the language's semantics (tools/sic_semantics.py): a fixed list of requests built from
+     the IR that pins down trim, length, case, the order of texts, the forms of times,
+     Integer and Duration edges, ids written as floats and the order of the checks;
+  5. random sessions, valid and broken requests, now and then a few calls run `together`
+     (the answers and data must be those of some serial order of them). They aim at the
+     spec's edges (tools/sic_edges.py): times on and around a comparison with now, Integer
+     operands at the ends of the range, case collisions under the same parent, ties on
+     sort keys, inputs equal to the field they are compared with. Each answer and the
+     whole data after each request must be the interpreter's (differential test), and the
+     backend, the interpreter included, must keep the properties that come from the
+     spec's rules, whatever the request (property-based test):
        - an operation fails only with an error it declares, or one of the driver's;
        - nothing fails with internal;
        - a failed request and a query change no data;
@@ -17,31 +26,17 @@ the same tests, whatever its language:
          invariants, and points only to records that exist;
        - a state changes only through a declared transition;
      an error must also come from the same rule as in the interpreter (`at`), and an
-     error of the operation's own rules must name one;
-     ids are opaque: each server's are paired with the interpreter's (Ids), and the
-     comparison is in the interpreter's ids.
+     error of the operation's own rules must name one; ids are opaque: the backend's are
+     paired with the interpreter's (Ids), and the comparison is in the interpreter's ids.
 
-When a target differs or breaks a property, the sequence of requests is shrunk to the
-shortest one that still fails (delta debugging, replayed on fresh servers) and printed,
+When a driver differs or breaks a property, the sequence of requests is shrunk to the
+shortest one that still fails (delta debugging, replayed on fresh drivers) and printed,
 when it can be, as an example in the spec's own syntax: added to the spec, it becomes a
-test in every target.
+check of every backend.
 
 The generator knows nothing of the project: values come from the types and constraints
 in the IR (with their edges: min - 1, max + 1, length + 1, case and spaces), texts from
 the literals of the spec's examples, records from those already created.
-
-A project whose backend is its own code (project.yaml, `backend:`, tools/sic_backend.py)
-is checked by verify_backend, only through the drivers it declares: the build, once;
-then for each driver every example of the spec sent as requests (its given as seeds, its
-call, schedule or logic), each on a fresh driver and compared with the interpreter; the
-cases of each logic block (sic_lock.cases) through `logic`, whose output must meet the
-guarantees; the language's semantics (tools/sic_semantics.py), a fixed list of requests
-from the IR that pins down trim, length, case, the order of texts, the forms of times and
-integers, ids written as floats and the order of the checks; and the random sessions,
-where now and then a few calls run `together` and must give the answers and data of some
-serial order of them. The sessions aim at the spec's edges (tools/sic_edges.py): times on
-a comparison with now, Integer operands at the ends of the range, case collisions under
-the same parent, ties on sort keys.
 """
 
 from __future__ import annotations
@@ -101,19 +96,6 @@ def contract_time(v) -> bool:
     """A timestamp as the wire writes it."""
     return isinstance(v, str) and R.TIME.match(v) is not None
 
-
-# What the targets are given.
-
-
-def compiler_errors(tool: str, out: str, where: Path, again: str, blocks: list[str] | None = None,
-                    limit: int = 12) -> str:
-    """The compiler's errors, each one whole (the first `limit`: the pack splits its
-    compiler's output), and where to run it again for the rest: cutting the output at a
-    length showed one error in six."""
-    blocks = blocks or [out[-3000:]]
-    shown = "\n\n".join(b.rstrip() for b in blocks[:limit])
-    more = f"\n... and {len(blocks) - limit} more" if len(blocks) > limit else ""
-    return f"{tool}: {len(blocks)} error(s)\n{shown}{more}\n(the build is in {where}: `{again}` there shows them all)"
 
 class Step:
     """One request to the driver, as sent: replaying the steps replays the session. msg is
@@ -754,20 +736,19 @@ def order(ir: dict) -> list[str]:
 # Who answers.
 
 class Reference:
-    """The interpreter behind the driver contract, in this process. sequence: ids taken
-    in a failed transaction stay taken, as in Postgres (the reference of those drivers)."""
+    """The interpreter behind the driver contract, in this process."""
 
-    def __init__(self, ir: dict, sequence: bool = False):
-        self.name = "interpreter" + (" (ids as a sequence)" if sequence else "")
-        self.ir, self.sequence = ir, sequence
-        self.driver = R.Driver(ir, sequence)
+    def __init__(self, ir: dict):
+        self.name = "interpreter"
+        self.ir = ir
+        self.driver = R.Driver(ir)
         self.text_ids = False
 
     def send(self, step: Step) -> dict:
         return self.driver.line(step.line)
 
     def fresh(self) -> "Reference":
-        return Reference(self.ir, self.sequence)
+        return Reference(self.ir)
 
     def stop(self):
         pass
@@ -785,8 +766,8 @@ def program(cmd: list[str], env: dict | None = None) -> list[str]:
 
 
 def spawn(cmd: list[str], **kw) -> subprocess.Popen:
-    """A process in a group of its own: what it starts (a dev server, the server under
-    tsx) is stopped with it (end)."""
+    """A process in a group of its own: what it starts (a dev server, the program a
+    launcher runs) is stopped with it (end)."""
     if os.name == "posix":
         kw["start_new_session"] = True
     return subprocess.Popen(program(cmd, kw.get("env")), **kw)
@@ -824,18 +805,15 @@ TIMEOUT = float(os.environ.get("SIC_DRIVER_TIMEOUT") or 120)
 
 
 class Target:
-    """A target's driver in its own process: one request per line on its stdin, one
-    answer per line on its stdout (targets/driver/contract.py). It runs with SIC_DRIVER=1:
+    """A backend's driver in its own process: one request per line on its stdin, one
+    answer per line on its stdout (docs/driver.md). It runs with SIC_DRIVER=1:
     the project's code knows the requests are sic's (its incidents hook keeps none)."""
 
-    def __init__(self, name: str, cmd: list[str], cwd: Path | None, env: dict, url: str | None, ours: bool = True):
-        """ours: the driver of a build of sic's (SIC_DRIVER=1); False for a program of the
-        project that speaks the same lines (a production, in the tests)."""
-        self.name, self.cmd, self.cwd, self.base_env, self.url, self.ours = name, cmd, cwd, env, url, ours
+    def __init__(self, name: str, cmd: list[str], cwd: Path | None, env: dict, ours: bool = True):
+        """ours: a driver sic runs (SIC_DRIVER=1); False for a program of the project that
+        speaks the same lines (a production, in the tests)."""
+        self.name, self.cmd, self.cwd, self.base_env, self.ours = name, cmd, cwd, env, ours
         e = dict(env)
-        e.pop("SIC_DATABASE_URL", None)
-        if url:
-            e["SIC_DATABASE_URL"] = url
         if ours:
             e["SIC_DRIVER"] = "1"
         self.log = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")  # its stderr: the incidents and errors it reports
@@ -904,7 +882,7 @@ class Target:
         return answer if isinstance(answer, dict) else {"error": "not an answer", "detail": line[:200], "at": None}
 
     def fresh(self) -> "Target":
-        return Target(self.name, self.cmd, self.cwd, self.base_env, self.url, self.ours)
+        return Target(self.name, self.cmd, self.cwd, self.base_env, self.ours)
 
     def stop(self):
         try:
@@ -915,7 +893,7 @@ class Target:
             self.proc.wait(timeout=20)
         except subprocess.TimeoutExpired:
             pass
-        end(self.proc, 5)  # what it started, too (the server under tsx)
+        end(self.proc, 5)  # what it started, too
         self.reader.join(timeout=5)
         self.out.close()
         self.log.close()
@@ -924,7 +902,7 @@ class Target:
 DUMP = Step("dump", {"dump": None})
 
 
-# Ids are opaque (docs/driver.md): each target numbers its records as it likes.
+# Ids are opaque (docs/driver.md): each backend numbers its records as it likes.
 
 FAR = 10 ** 15  # an id no store has: where an id the other side has not got goes
 
@@ -1129,7 +1107,7 @@ class Ids:
         return n
 
     def linked(self, ir: dict) -> str | None:
-        """D40: the ids a target gives the records of an unlinkable entity must not follow
+        """D40: the ids a backend gives the records of an unlinkable entity must not follow
         the order they were made in, which the interpreter's ids follow. With 8 records
         or more, ids in that order by chance are less likely than 1 in 40000."""
         for entity, e in ir["entities"].items():
@@ -1181,7 +1159,7 @@ def by_id(dump):
 # What must hold.
 
 class Properties:
-    """The properties every target keeps, the interpreter included."""
+    """The properties every backend keeps, the interpreter included."""
 
     def __init__(self, ir: dict):
         self.ir = ir
@@ -1216,7 +1194,7 @@ class Properties:
             allowed = set(op["errors"] if op else []) | DRIVER
             if code not in allowed:
                 return f"{step.name} failed with {code!r}, which it does not declare ({', '.join(sorted(allowed))})"
-            # an error of the operation's own rules names the rule (docs/observability.md);
+            # an error of the operation's own rules names the rule (docs/runtime.md);
             # invalid_input may come from the driver, before the operation runs
             if code not in DRIVER and not answer.get("at"):
                 return f"{step.name} failed with {code!r} without naming the rule that rejected (no \"at\")"
@@ -1295,7 +1273,7 @@ def diff(before: dict, after: dict) -> str:
 
 def unordered(ir: dict) -> set[str]:
     """The calls whose list answer is a set: they return a read `all` without order_by
-    (docs/syntax.md). A target may give it in any order: its ids, and so the order of its
+    (docs/syntax.md). A backend may give it in any order: its ids, and so the order of its
     records, need not follow the interpreter's (D34, D40)."""
     def loose(steps) -> bool:
         for s in steps or []:
@@ -1641,208 +1619,6 @@ def expectation(ir: dict, entity: str, alias: str, field: str, v, names: dict) -
     return f"{alias}.{field} == {json.dumps(v, ensure_ascii=False)}"
 
 
-# Building the targets.
-
-class Build:
-    """A target with its driver, in <project>/.sic/verify/<target>. How it builds, runs
-    its examples and starts its driver, its pack says (docs/targets.md): sic does not
-    know which pack it is."""
-
-    def __init__(self, project: Path, ir: dict, target: str, env: dict):
-        import sic
-
-        self.project, self.target = project, target
-        self.ir = copy.deepcopy(ir)
-        self.mod = sic.load_pack(target, ir, project=project)
-        self.env = getattr(self.mod, "tool_env", lambda e: e)(dict(env))
-        self.fragments, self.problems = sic.read_lock(project, ir, target, self.mod.PACK)
-        self.dir = project / ".sic" / "verify" / target
-
-    def write(self):
-        import sic_native
-
-        files = sic_native.files(self.project, self.ir, self.target, self.mod, self.fragments)
-        keep = getattr(self.mod, "KEEP", set())
-        if self.dir.exists():
-            for child in self.dir.iterdir():
-                if child.name not in keep:
-                    shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
-        for rel, content in files.items():
-            sic_native.write(self.dir / rel, content)
-
-    def sh(self, cmd, env=None, timeout=900):
-        env = env or self.env
-        return subprocess.run(program(cmd, env), cwd=self.dir, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", env=env, timeout=timeout)
-
-    def errors(self, tool: str, output: str, again: str, blocks: list[str] | None = None) -> str:
-        return compiler_errors(tool, output, self.dir, again, blocks)
-
-    def compile(self) -> str | None:
-        """None, or why it does not build."""
-        if self.problems:
-            return "\n".join(self.problems)
-        for program, what in getattr(self.mod, "NEEDS", {}).items():
-            if shutil.which(program, path=self.env.get("PATH")) is None:
-                return f"{program} is not in the PATH: the {self.target} target needs {what} to build and run"
-        self.write()
-        return self.mod.compile(self)
-
-    def examples(self, url: str | None) -> tuple[bool, str]:
-        return self.mod.examples(self, {**self.env, "SIC_DATABASE_URL": url} if url else self.env)
-
-    def driver(self, store: str, url: str | None) -> Target:
-        cmd, cwd = self.mod.driver(self)
-        return Target(f"{self.target}/{store}", cmd, cwd, self.env, url)
-
-
-# The command.
-
-def verify(project: Path, ir: dict, targets: list[str], sessions: int = 3, steps: int = 300, seed: int = 0,
-           database: str | None = None, shrink_seconds: float = 120, out=print) -> int:
-    from sic_lock import toolchain_env
-
-    env = toolchain_env()
-    props = Properties(ir)
-    builds, bad = [], 0
-    for target in targets:
-        b = Build(project, ir, target, env)
-        why = b.compile()
-        if why:
-            out(f"FAIL {target}: build\n{why}")
-            bad += 1
-            continue
-        checked = getattr(b.mod, "CHECKED", "")
-        out(f"OK   {target}: build" + (f" and {checked}" if checked else ""))
-        builds.append(b)
-    if not builds:
-        return 1
-    # the database the manifest names, as its pack says (docs/targets.md): memory always
-    import sic_packs
-
-    db = sic_packs.database_pack(project, ir)
-    stores = [("memory", None)]
-    if db is not None and not database:
-        out(f"SKIP {db.NAME}: no SIC_DATABASE_URL, the examples and sessions run on memory only")
-    elif db is not None and not database.startswith(tuple(getattr(db, "URLS", ()) or ("",))):
-        out(f"FAIL {db.NAME}: SIC_DATABASE_URL is not a URL the {db.NAME} pack takes ({', '.join(db.URLS)}): "
-            f"the examples and sessions ran on memory only")
-        bad += 1
-    elif db is not None:
-        stores.append((db.NAME, database))
-    sequence = {store: store != "memory" and bool(getattr(db, "SEQUENCE", False)) for store, _ in stores}
-    for b in builds:
-        for store, url in stores:
-            ok, msg = b.examples(url)
-            bad += not ok
-            out(f"{'OK  ' if ok else 'FAIL'} {b.target}: the spec's examples on {store}" + (f" ({msg})" if ok else f"\n{msg}"))
-
-    sent = errors = ruled = compared = 0
-    codes: dict[str, int] = {}
-    failures: list[tuple[Failure, list[Step], object]] = []
-    for session in range(sessions):
-        rnd = random.Random(f"{seed}:{session}")
-        refs = {store: Reference(ir, sequence=sequence[store]) for store, _ in stores}
-        servers = []
-        try:
-            for b in builds:
-                for store, url in stores:
-                    s = b.driver(store, url)
-                    s.ref, s.store, s.failed, s.ids = refs[store], store, None, Ids(ir, text=s.text_ids)
-                    servers.append(s)
-            gen = Requests(ir, rnd, refs["memory"])
-            done: list[Step] = []
-            befores = {id(x): None for x in list(refs.values()) + servers}
-            world = gen.world()
-            left = steps
-            while True:
-                step = next(world, None)
-                if step is None:
-                    if left == 0:
-                        break
-                    left -= 1
-                    step = gen.next()
-                done.append(step)
-                i = len(done) - 1
-                answers = {store: r.send(step) for store, r in refs.items()}
-                dumps = {store: r.send(DUMP)["ok"] for store, r in refs.items()}
-                sent += 1
-                failed = "error" in answers["memory"]
-                errors += failed
-                ruled += failed and bool(answers["memory"].get("at"))
-                key = f"{step.kind}:" + (answers["memory"]["error"] if failed else "ok")
-                codes[key] = codes.get(key, 0) + 1
-                for store, r in refs.items():
-                    if getattr(r, "failed", None):
-                        continue
-                    problem = (props.answer(step, answers[store])
-                               or props.change(step, answers[store], befores[id(r)], dumps[store])
-                               or props.data(dumps[store]))
-                    if problem:
-                        r.failed = Failure(r.name, i, "property", problem)
-                        failures.append((r.failed, list(done), (r, None)))
-                    befores[id(r)] = dumps[store]
-                for s in servers:
-                    if s.failed:
-                        continue
-                    got, dump = exchange(s, s.ids, step, dumps[s.store])
-                    compared += 1
-                    if not agree(answers[s.store], got, loose_for(ir, step)):
-                        s.failed = Failure(s.name, i, "differs", f"answered {fmt(got)}, the interpreter {fmt(answers[s.store])}")
-                    elif dump != {"ok": by_id(dumps[s.store])}:
-                        s.failed = Failure(s.name, i, "differs", "its data after the request differs from the interpreter's: "
-                                           + (diff(dumps[s.store], dump["ok"]) if isinstance(dump.get("ok"), dict) else fmt(dump)))
-                    elif s.ids.linked(ir):
-                        s.failed = Failure(s.name, i, "differs", s.ids.linked(ir))
-                    else:
-                        problem = (props.answer(step, got) or props.change(step, got, befores[id(s)], dump["ok"])
-                                   or props.data(dump["ok"]))
-                        if problem:
-                            s.failed = Failure(s.name, i, "property", problem)
-                    befores[id(s)] = dump.get("ok")
-                    if s.failed:
-                        failures.append((s.failed, list(done), (s.ref, s)))
-        finally:
-            for s in servers:
-                s.stop()
-        if failures:
-            break
-
-    for b in builds:
-        for store, _ in stores:
-            name = f"{b.target}/{store}"
-            f = next((f for f, _, (_, s) in failures if s is not None and s.name == name), None)
-            out(f"{'FAIL' if f else 'OK  '} {name}: random sessions" + (f" (step {f.step}: {f.message})" if f else ""))
-    ref_failures = [f for f, _, (_, s) in failures if s is None]
-    for f in ref_failures:
-        out(f"FAIL {f.who}: a property of the spec does not hold (step {f.step}: {f.message})")
-    out(f"{sessions if not failures else session + 1} sessions, seed {seed}: {sent} requests ({errors} answered with an error, {ruled} naming the rule), "
-        f"{compared} answers and as many dumps compared, {len(failures)} failing")
-    if os.environ.get("SIC_VERIFY_CODES"):
-        out("  " + ", ".join(f"{k} {v}" for k, v in sorted(codes.items(), key=lambda kv: -kv[1])))
-
-    for f, steps_, (ref, server) in failures[:2]:
-        out(f"\nshrinking the failure of {f.who} ({f.kind}: {f.message})")
-
-        def make(ref=ref, server=server):
-            return ref.fresh(), (server.fresh() if server else None)
-
-        small = shrink(steps_, f, make, props, shrink_seconds)
-        reference, srv = make()
-        try:
-            last = play(small, reference, srv, props)
-        finally:
-            if srv:
-                srv.stop()
-        out(f"{len(small)} requests reproduce it" + (f": {last.message}" if last else " (no longer: flaky?)"))
-        for s in small:
-            out(f"  {s!r}")
-        ex = example(ir, small, seed) if f.kind == "differs" else None
-        if ex:
-            out("\nas an example for the spec (what the interpreter does):\n\n```yaml sic\n" + ex + "\n```")
-    return 1 if bad or failures else 0
-
-
 # A project's own backend (project.yaml, backend:), checked only through its drivers.
 
 def given(ir: dict, ex: dict) -> tuple[run.Interpreter, dict]:
@@ -1933,7 +1709,7 @@ class Backend:
 
     def start(self, lenient: bool = False) -> Target | None:
         try:
-            return Target(self.name, self.cmd, self.project, self.env, None)
+            return Target(self.name, self.cmd, self.project, self.env)
         except (SystemExit, OSError) as e:
             if lenient:
                 return None
@@ -1987,10 +1763,10 @@ def output_value(it: run.Interpreter, enc, w: dict, v, where: str):
 
 
 def backend_logic(ir: dict, driver: Backend, n_cases: int) -> list[tuple[bool, str]]:
-    """Each logic block through `logic`, on the cases sic lock's gate made (records and
+    """Each logic block through `logic`, on its cases (tools/sic_cases.py: records and
     inputs that meet its `requires` and the constraints): the output must meet every
     guarantee. One driver for all: a `logic` request touches no data."""
-    import sic_lock
+    import sic_cases
 
     if not ir["logic"]:
         return []
@@ -2001,7 +1777,7 @@ def backend_logic(ir: dict, driver: Backend, n_cases: int) -> list[tuple[bool, s
     try:
         for name, decl in ir["logic"].items():
             try:
-                cases = sic_lock.cases(ir, name, n_cases)
+                cases = sic_cases.cases(ir, name, n_cases)
             except run.Unsupported as e:
                 results.append((False, f"logic {name}: sic cannot make its cases: {e}"))
                 continue
@@ -2014,7 +1790,7 @@ def backend_logic(ir: dict, driver: Backend, n_cases: int) -> list[tuple[bool, s
                 it, names = given(ir, ex)
                 inputs = logic_args(ir, it, name, ex["when"]["with"], names)
                 if not all(it.eval(e, {"input": inputs}) for e in decl["requires"].values()):
-                    continue  # the gate keeps only inputs that meet requires
+                    continue  # only inputs that meet requires
                 step = Step("logic", {"logic": name, "input": logic_input(ir, it, name, inputs)})
                 answer = ids.answer(step, server.send(ids.step(step)))
                 if "ok" not in answer:

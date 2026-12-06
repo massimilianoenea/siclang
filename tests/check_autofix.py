@@ -124,7 +124,7 @@ if backend.build:
         print(json.dumps({"problem": f"build: {why}"})); sys.exit(0)
 cmd = ["node", "native/typescript/production.ts"] if which == "shopping" else backend.drivers["memory"]
 # a program of the project's, not sic's driver: no SIC_DRIVER, its hook keeps the incident
-production = V.Target("production", cmd, project, env, None, ours=False)
+production = V.Target("production", cmd, project, env, ours=False)
 if which == "shopping":
     def seed(entity, values):
         answer = production.send(V.Step("seed", {"seed": entity, "values": values}))
