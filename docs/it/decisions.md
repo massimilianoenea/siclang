@@ -498,6 +498,27 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scartato:** solo Apache-2.0, che lascerebbe un dubbio, piccolo ma reale, sul testo
   che SicLang scrive nella specifica di un progetto e sulla pagina del canvas.
 
+## D55 · `main` cambia solo con una pull request con i controlli verdi (07/12/2026)
+- **Scelta:** un ruleset sul branch principale del repository pubblico: niente
+  cancellazione e niente force push; ogni modifica passa da una pull request, senza
+  approvazioni richieste; un solo controllo obbligatorio, `all checks` del workflow
+  `checks`, verde quando ogni job è passato o è stato saltato apposta; nessun obbligo di
+  essere aggiornati con `main`; merge, squash e rebase tutti ammessi; nessuno lo
+  aggira, il proprietario compreso. Le sessioni di Claude lavorano su un branch, aprono
+  una pull request e la uniscono quando `all checks` è verde ([#43](https://github.com/massimilianoenea/siclang/issues/43)).
+- **Perché:** il repository è pubblico e niente impediva una push diretta, un force
+  push o un'unione con la CI rossa. Un solo job obbligatorio, invece dei tre gruppi per
+  nome, perché un job a matrice saltato su una modifica che tocca solo la documentazione
+  riporta un unico controllo chiamato `checks`, e una regola che nominasse i gruppi li
+  aspetterebbe per sempre. La CI gira di nuovo su `main` dopo ogni unione, quindi
+  essere aggiornati prima di unire aggiungerebbe solo esecuzioni sulle pull request in
+  pila.
+- **Scartato:** push dirette per il proprietario con la sola protezione da force push e
+  cancellazione (la CI resterebbe facoltativa); revisioni obbligatorie (un solo
+  maintainer non può approvare le proprie pull request); storia lineare (finora si sono
+  usati i merge commit); la protezione classica dei branch (i ruleset sono il meccanismo
+  più nuovo e si esportano e importano come JSON).
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.
