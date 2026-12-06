@@ -468,6 +468,22 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   riporterebbe un elenco di linguaggi supportati; tenere i pack come implementazioni di
   riferimento facoltative, che lascerebbe codice da mantenere che nessun progetto usa.
 
+## D53 · I valori mancanti in fondo in ogni ordine (06/12/2026)
+- **Scelta:** una chiave `order_by` mette i valori mancanti dopo quelli presenti, che
+  sia crescente o `desc`; `desc` rovescia solo l'ordine dei valori presenti.
+  L'interprete, `docs/runtime.md`, `docs/ir.md` e i backend degli esempi la seguono, e
+  un esempio di meeting-rooms la tiene ferma ([#49](https://github.com/massimilianoenea/siclang/issues/49)).
+- **Perché:** è la regola che la documentazione già dichiarava e quella che si aspetta
+  il testo di una specifica ("prima le confermate più di recente e poi quelle mai
+  confermate"). L'interprete rovesciava tutto il confronto, come fa Postgres di default
+  per `DESC`; senza un database generato (D52) non c'è motivo di seguire il default di
+  un database, e un backend su qualunque archivio può chiedere questo ordine (`NULLS
+  LAST`, una funzione di ordinamento).
+- **Scartato:** i valori mancanti per primi con `desc` (l'ordine dipenderebbe dalla
+  direzione in un modo che chi legge non si aspetta); `nulls: first|last` su ogni chiave
+  nella specifica (sintassi che nessuna specifica ha richiesto; può arrivare dopo senza
+  cambiare questo default).
+
 ## D54 · 0BSD per quello che `sic` scrive o stampa per un progetto (06/12/2026)
 - **Scelta:** resta la divisione di D42: `sic` e il repository sotto Apache-2.0, quello
   che un progetto riceve da SicLang sotto 0BSD. Senza pack (D52) è quello che `sic`

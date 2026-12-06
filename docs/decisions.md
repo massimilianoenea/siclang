@@ -469,6 +469,22 @@ they state the choice and the reason, and the text stands on its own.
   back a list of supported languages; keeping the packs as optional reference
   implementations, which would leave code to maintain that no project needs.
 
+## D53 · Missing values last in every order (06/12/2026)
+- **Choice:** an `order_by` key puts missing values after the present ones, whether it
+  is ascending or `desc`; `desc` reverses only the order of the present values. The
+  interpreter, `docs/runtime.md`, `docs/ir.md` and the example backends follow it, and
+  a meeting-rooms example keeps it ([#49](https://github.com/massimilianoenea/siclang/issues/49)).
+- **Why:** it is the rule the documentation already stated and the one a
+  specification's prose expects ("first the most recently confirmed, then those never
+  confirmed"). The interpreter reversed the whole comparison, as Postgres does by
+  default for `DESC`; with no generated database (D52) there is no reason to follow one
+  database's default, and a backend on any store can ask for this order (`NULLS LAST`,
+  a sort function).
+- **Rejected:** missing values first on `desc` (the order would depend on the direction
+  in a way a reader does not expect); `nulls: first|last` on each key in the
+  specification (syntax no specification has needed; it can come later without
+  changing this default).
+
 ## D54 · 0BSD for what `sic` writes or prints for a project (06/12/2026)
 - **Choice:** D42's split stays: `sic` and the repository under Apache-2.0, what a
   project receives from SicLang under 0BSD. With no packs (D52) that is what `sic`

@@ -209,9 +209,8 @@ precisely, in [`runtime.md`](runtime.md)):
   the emitted events are canceled.
 - **Reactions.** They start after the operation, in order of emission, each in its own
   transaction. A failed reaction does not change the outcome of the operation.
-- **Ordering.** An ascending `order_by` key puts missing values last; a `desc` key
-  reverses the whole comparison, so missing values come first
-  ([#49](https://github.com/massimilianoenea/siclang/issues/49)). On equal keys, creation
+- **Ordering.** An `order_by` key puts missing values last, ascending or `desc`: `desc`
+  reverses only the order of the present values (D53). On equal keys, creation
   order applies. An `all` read without `order_by` promises no order:
   the interpreter uses creation order.
 - **Deletion.** It follows `on_delete`: `cascade` deletes whatever points to the record, `clear`

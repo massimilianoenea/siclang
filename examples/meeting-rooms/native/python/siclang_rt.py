@@ -108,14 +108,15 @@ def text_key(v):
 
 # --------------------------------------------------------------------------- time
 
-_TS = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$")
-_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
-_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+$")
+# ASCII digits only, and matched whole: no other digits, no final line feed
+_TS = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,3}))?Z")
+_DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
+_EMAIL = re.compile(r"[^@\s]+@[^@\s]+")
 
 
 def parse_timestamp(s, at=None) -> int:
     """'YYYY-MM-DDTHH:MM:SS[.s|.ss|.sss]Z' -> milliseconds since 1970 (UTC)."""
-    m = _TS.match(s) if isinstance(s, str) else None
+    m = _TS.fullmatch(s) if isinstance(s, str) else None
     if not m:
         raise bad(at, f"{s!r} is not an instant")
     y, mo, d, h, mi, se, frac = m.groups()
@@ -133,7 +134,7 @@ def format_timestamp(ms: int) -> str:
 
 
 def parse_date(s, at=None) -> str:
-    m = _DATE.match(s) if isinstance(s, str) else None
+    m = _DATE.fullmatch(s) if isinstance(s, str) else None
     if not m:
         raise bad(at, f"{s!r} is not a date")
     try:
@@ -400,7 +401,7 @@ class Values:
         if name in ("Text", "Email"):
             if not isinstance(v, str):
                 raise bad(at, "not a text")
-            if name == "Email" and 2 in phase and not _EMAIL.match(v):  # a constraint
+            if name == "Email" and 2 in phase and not _EMAIL.fullmatch(v):  # a constraint
                 raise bad(at, "not an email")
             return v
         if name == "Integer":
@@ -429,10 +430,10 @@ class Values:
                 return check_instant(v, at)
             raise bad(at, "not an instant")
         if name == "Duration":
-            # milliseconds within the range of Integer, as the interpreter reads them: only
-            # a span the spec computes (days(n), a sum) must fit in years 1-9999
-            if not _is_num(v) or (isinstance(v, float) and not v.is_integer()) or not -MAX_INT <= v <= MAX_INT:
-                raise bad(at, "not a duration in milliseconds within ±(2^53 - 1)")
+            # whole milliseconds, no longer than the span of years 1-9999
+            if not _is_num(v) or (isinstance(v, float) and not v.is_integer()) \
+                    or not -MAX_DURATION <= v <= MAX_DURATION:
+                raise bad(at, "not a duration in milliseconds within years 1-9999")
             return int(v)
         raise bad(at, f"unknown type {name}")
 
@@ -575,8 +576,8 @@ class Rec(dict):
 
 
 class _Key:
-    """One order_by key: a missing value after every present one, and the whole order
-    reversed by `desc` (so a missing value comes first in a descending key)."""
+    """One order_by key: a missing value after every present one in either direction;
+    `desc` reverses only the present values."""
     __slots__ = ("v", "desc")
 
     def __init__(self, v, desc):
@@ -589,7 +590,7 @@ class _Key:
         if self.v is None or o.v is None:
             if self.v is None and o.v is None:
                 return False
-            return (o.v is None) != self.desc
+            return o.v is None
         return (self.v > o.v) if self.desc else (self.v < o.v)
 
 

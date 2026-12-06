@@ -208,9 +208,8 @@ precisione, in [`runtime.md`](runtime.md)):
   emessi si annullano.
 - **Reazioni.** Partono dopo l'operazione, in ordine di emissione, ognuna in una sua
   transazione. Una reazione fallita non cambia l'esito dell'operazione.
-- **Ordinamento.** Una chiave `order_by` crescente mette i valori mancanti in fondo; una
-  chiave `desc` rovescia tutto il confronto, quindi i valori mancanti vengono per primi
-  ([#49](https://github.com/massimilianoenea/siclang/issues/49)). A parità di chiave vale
+- **Ordinamento.** Una chiave `order_by` mette i valori mancanti in fondo, crescente o
+  `desc`: `desc` rovescia solo l'ordine dei valori presenti (D53). A parità di chiave vale
   l'ordine di creazione. Una lettura `all` senza `order_by` non promette nessun ordine:
   l'interprete usa quello di creazione.
 - **Cancellazione.** Segue `on_delete`: `cascade` cancella chi punta al record, `clear`

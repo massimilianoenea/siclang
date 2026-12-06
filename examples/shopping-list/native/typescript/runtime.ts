@@ -74,6 +74,7 @@ export function compareText(a: string, b: string): number {
 
 // ------------------------------------------------------------------------------ time
 
+// JavaScript's \d is ASCII only and $ (without the m flag) is the end of the text
 const TS = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?Z$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const EMAIL = /^[^@\s]+@[^@\s]+$/;
@@ -359,9 +360,8 @@ function scalar(v: unknown, name: string, at: string | null, wire: boolean): unk
       return instant(ms, at);
     }
     case "Duration":
-      // milliseconds within the range of Integer, as the interpreter reads them: only a span
-      // the spec computes (days(n), a sum) must fit in years 1 to 9999
-      if (typeof v !== "number" || !Number.isInteger(v) || Math.abs(v) > MAX_INT) throw bad(at, "not a duration in milliseconds within ±(2^53 - 1)");
+      // whole milliseconds, no longer than the span of years 1 to 9999
+      if (typeof v !== "number" || !Number.isInteger(v) || Math.abs(v) > MAX_DURATION) throw bad(at, "not a duration in milliseconds within years 1 to 9999");
       return v === 0 ? 0 : v;
   }
   throw new Error(`no scalar ${name}`);
@@ -699,8 +699,7 @@ function comparator(spec: Spec, entity: string, keys: OrderKey[]) {
       const x = k.get(a), y = k.get(b);
       if (x === null || x === undefined || y === null || y === undefined) {
         if ((x ?? null) === (y ?? null)) continue;
-        const missingLast = x === null || x === undefined ? 1 : -1;
-        return k.desc ? -missingLast : missingLast;
+        return x === null || x === undefined ? 1 : -1; // missing values last, in either direction
       }
       const c = typeof x === "string" && typeof y === "string" ? compareText(x, y) : x < y ? -1 : x > y ? 1 : 0;
       if (c !== 0) return k.desc ? -c : c;
