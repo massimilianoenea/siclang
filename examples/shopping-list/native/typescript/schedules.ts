@@ -1,8 +1,10 @@
 // The scheduler of this project: croner runs the spec's schedules in this process, at
 // the cron expression and time zone each one has. Another project could use pg-boss, the
-// system's cron or a Kubernetes CronJob instead; SicLang only gives the list and `run`.
+// system's cron or a Kubernetes CronJob instead: the spec says when (the IR's cron, in
+// the manifest's time zone), the service runs a schedule by name.
 import { Cron } from "croner";
-import type { Schedule } from "./service.ts";
+
+type Schedule = { name: string; cron: string; timeZone: string };
 
 export function startSchedules(schedules: readonly Schedule[], run: (name: string) => Promise<void>): void {
   for (const s of schedules) {

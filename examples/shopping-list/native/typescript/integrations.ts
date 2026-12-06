@@ -1,9 +1,11 @@
 // The binding of the integrations the spec declares. ProductLocator asks the store's
 // catalogue service where a product is shelved: PRODUCT_LOCATOR_URL. This project waits
 // 2s; the spec says what happens when it fails (on_failure: absent).
-import type { Integrations, ShelfLocation } from "./model.ts";
+import type { Integrations } from "./runtime.ts";
 
-export function productLocator(base: string, fetcher: typeof fetch = fetch): Integrations["ProductLocator"] {
+type ShelfLocation = { aisle: number; shelf: number };
+
+export function productLocator(base: string, fetcher: typeof fetch = fetch) {
   return {
     async locate(name: string): Promise<ShelfLocation | null> {
       const url = new URL("locations", base);
