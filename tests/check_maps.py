@@ -1,26 +1,28 @@
 """A map written in an expression is a value of the type with fields its context expects
-(D48), and every target builds it the same way.
+(D48).
 
 On a copy of the shopping list, a module of its own places an item by hand: PlaceItem
 writes `location: { aisle: input.aisle, shelf: input.shelf }`, a map in YAML, and ItemsAt
 compares the location with `{"aisle": ..., "shelf": ...}`, a map in CEL. The examples say
 what each gives, and a shelf 0 is `invalid_input` at the line of the map, as any value
-out of its `min`. sic test runs them on the interpreter; sic verify runs them, and random
-sessions, on TypeScript and Rust (memory; Postgres too when SIC_DATABASE_URL is set).
+out of its `min`. sic check types the maps; sic test runs the examples on the
+interpreter; sic verify sends them, and random sessions, through the driver's wire, with
+the reference interpreter as the backend (tests/reference_backend.py): the maps as
+seeds, inputs and answers. A backend's own code is checked by its project's verify.
 
-Usage: python3 tests/check_maps.py   (needs uv, node and npm, cargo)
+Usage: python3 tests/check_maps.py   (needs uv)
 """
 from __future__ import annotations
 
-import os
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import reference_backend as B  # noqa: E402
+
+B.under_uv(__file__)
 
 PLACING = """# Posizioni scritte a mano
 
@@ -103,19 +105,9 @@ then:
 """
 
 
-def sic(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with",
-                           "cel-python", "--with", "psycopg[binary]", "python", str(ROOT / "tools" / "sic.py"), *args],
-                          capture_output=True, text=True)
-
-
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="sic-maps-"))
-    project = tmp / "shopping-list"
-    shutil.copytree(ROOT / "examples" / "shopping-list", project,
-                    ignore=shutil.ignore_patterns(".sic", "node_modules", "ui"))
-    manifest = project / "project.yaml"
-    manifest.write_text(manifest.read_text(encoding="utf-8").replace("\nui: ui\n", "\n"), encoding="utf-8")
+    project = B.copy("shopping-list", tmp / "shopping-list")
     (project / "spec" / "placing.md").write_text(PLACING, encoding="utf-8")
     bad = 0
 
@@ -124,17 +116,16 @@ def main() -> int:
         bad += not ok
         print(f"{'OK  ' if ok else 'FAIL'} {what}" + ("" if ok else f"\n{out[-3000:]}"), flush=True)
 
-    r = sic("check", str(project))
+    r = B.sic("check", project)
     expect("sic check: the maps have the type their place expects", r.returncode == 0 and "\n0 errors" in "\n" + r.stdout,
            r.stdout + r.stderr)
-    r = sic("test", str(project))
+    r = B.sic("test", project)
     expect("sic test: the interpreter builds and compares them", r.returncode == 0 and " 0 failed" in r.stdout,
            r.stdout + r.stderr)
-    for target in ("typescript", "rust"):
-        r = sic("verify", str(project), "--target", target, "--sessions", "2", "--steps", "200")
-        out = r.stdout + r.stderr
-        expect(f"sic verify on {target}: the examples and random sessions agree with the interpreter",
-               r.returncode == 0 and "FAIL" not in out, out)
+    r = B.sic("verify", project, "--sessions", "2", "--steps", "200")
+    out = r.stdout + r.stderr
+    expect("sic verify through the driver's wire: the examples and random sessions agree with the interpreter",
+           r.returncode == 0 and "FAIL" not in out and "OK   memory: the spec's examples" in out, out)
     shutil.rmtree(tmp, ignore_errors=True)
     return 1 if bad else 0
 

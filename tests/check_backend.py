@@ -14,8 +14,8 @@ fail with the right message:
   - the line of a rule (`at`) wrong: the example of the error fails;
   - calls run together with lost updates: no serial order explains them, and the
     session is shrunk;
-  - a manifest with both backend and targets, a command that cannot be split, a build
-    that fails, a driver that does not start.
+  - a manifest with targets (the packs, gone), one with no backend, a command that
+    cannot be split, a build that fails, a driver that does not start.
 
 Usage: python3 tests/check_backend.py   (needs uv)
 """
@@ -177,9 +177,13 @@ def main() -> int:
                "FAIL memory: random sessions", "no serial order", "requests reproduce it")
 
         # the manifest and the commands
-        p = project(tmp, "both", FIXTURE, "targets:\n  app: typescript@0.2\n" + backend({"memory": REF}))
+        p = project(tmp, "targets", FIXTURE, "targets:\n  app: typescript@0.2\n" + backend({"memory": REF}))
         code, out = sic("check", p)
-        expect("backend and targets together", code, out, "E0270 backend: a project has either backend")
+        expect("a manifest with targets", code, out, "E0270 targets: the packs that generated the backend are gone",
+               "backend: {build: <command>, drivers:")
+        p = project(tmp, "no-backend", FIXTURE, "")
+        code, out = sic("verify", p)
+        expect("a project with no backend", code, out, "declares no backend: nothing to verify")
         p = project(tmp, "split", FIXTURE, "backend:\n  drivers:\n    memory: python \"driver.py\n")
         code, out = sic("check", p)
         expect("a command that cannot be split", code, out, "project.yaml:7: error: E0270 backend/drivers/memory:",

@@ -1,41 +1,34 @@
-"""Ids are opaque (docs/driver.md): a target numbers its records as it likes.
+"""Ids are opaque (docs/driver.md): a backend numbers its records as it likes.
 
-The interpreter takes its ids from one counter for every entity. On a copy of the tools,
-the TypeScript pack's memory store is changed to number each entity on its own, from 103
-in steps of 100 (a User and an Item may both be 103): another way of numbering, which the
-contract allows. sic verify on the shopping list must still pass: it pairs the
-interpreter's records with the target's and compares in the interpreter's ids. And it
-must still notice a real difference: the same store giving a created record a reference
-to the wrong record fails the gate.
+The interpreter takes its ids from one counter for every entity. Here the backend is the
+reference driver numbering each entity on its own, from 103 in steps of 100 (a User and
+an Item may both be 103), and an unlinkable entity's records at random
+(tests/ids_driver.py): other ways of numbering, which the contract allows. sic verify on
+the shopping list must still pass: it pairs the interpreter's records with the backend's
+and compares in the interpreter's ids. And it must still notice a real difference: the
+same store giving a created record a reference to the wrong record fails the gate. Both
+again behind tests/text_ids_driver.py, with ids like "t103". Last, an unlinkable entity
+(D40): with random ids it passes, its answers compared as sets; with ids in the order of
+creation (the plain reference driver) it fails.
 
-Usage: python3 tests/check_ids.py   (needs uv, node and npm)
+Usage: python3 tests/check_ids.py   (needs uv)
 """
 from __future__ import annotations
 
-import os
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-RUNTIME = Path("targets") / "typescript" / "runtime" / "runtime.ts"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import reference_backend as B  # noqa: E402
 
-# each entity its own counter: 103, 203, 303...
-PER_ENTITY = [
-    ("  private nextId = 1;\n", "  private nextId = 1;\n  private counters = new Map<string, number>();\n"),
-    ("const saved = { tables: structuredClone(this.tables), nextId: this.nextId };",
-     "const saved = { tables: structuredClone(this.tables), nextId: this.nextId, counters: new Map(this.counters) };"),
-    ("      this.nextId = saved.nextId;\n", "      this.nextId = saved.nextId;\n      this.counters = saved.counters;\n"),
-    ("    const id = this.unlinkable.has(entity) ? this.randomId(entity) : this.nextId++;\n",
-     "    const n = (this.counters.get(entity) ?? 0) + 1;\n    this.counters.set(entity, n);\n"
-     "    const id = this.unlinkable.has(entity) ? this.randomId(entity) : 100 * n + 3;\n"),
-]
-# a store that forgets unlinkable (D40): its ids follow the order of creation
-LINKED = ("    const id = this.unlinkable.has(entity) ? this.randomId(entity) : this.nextId++;\n",
-          "    const id = this.nextId++;\n")
+B.under_uv(__file__)
+
+PY = sys.executable
+HERE = Path(__file__).resolve().parent
+FAST = ["--sessions", "2", "--steps", "200", "--shrink-seconds", "30"]
+
 # an unlinkable entity in the shopping list, for the last two cases
 WHISPERS = """# Sussurri
 
@@ -68,96 +61,51 @@ steps:
       all: Whisper
 ```
 """
-# and a bug: an Item written with the list of the record made before it
-WRONG = ("    this.table(entity).set(id, structuredClone(values));\n",
-         "    const v = structuredClone(values);\n"
-         "    if (entity === \"Item\" && typeof v.list === \"number\" && v.list > 103) v.list -= 100;\n"
-         "    this.table(entity).set(id, v);\n")
 
 
-# the TypeScript pack starts its driver behind tests/text_ids_driver.py: ids like "t103"
-TEXT_IDS = [(
-    '    return ["node", "driver.ts"], b.dir',
-    '    return [sys.executable, ' + repr(str(ROOT / "tests" / "text_ids_driver.py"))
-    + ', str(b.project), TOOLS, "node", "driver.ts"], b.dir',
-)]
+def ids(mode: str) -> list[str]:
+    return [PY, str(HERE / "ids_driver.py"), str(B.TOOLS), mode]
 
 
-def tools(tmp: Path, name: str, patches: list[tuple[str, str]], pack_patches: list[tuple[str, str]] = ()) -> Path:
-    copy = tmp / name
-    for part in ("tools", "targets", "docs"):
-        shutil.copytree(ROOT / part, copy / part, ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
-    for f, changes in ((copy / RUNTIME, patches), (copy / "targets" / "typescript" / "generate.py", pack_patches)):
-        text = f.read_text(encoding="utf-8")
-        for old, new in changes:
-            new = new.replace("TOOLS", repr(str(copy / "tools")))
-            assert old in text, f"check_ids: {f.name} changed: no {old!r}"
-            text = text.replace(old, new, 1)
-        f.write_text(text, encoding="utf-8")
-    return copy
-
-
-def verify(copy: Path, project: Path) -> subprocess.CompletedProcess:
-    cmd = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python",
-           "python", str(copy / "tools" / "sic.py"), "verify", str(project), "--target", "typescript",
-           "--sessions", "2", "--steps", "200", "--shrink-seconds", "30"]
-    env = {k: v for k, v in os.environ.items() if k != "SIC_DATABASE_URL"}
-    cached = ROOT / "examples" / "shopping-list" / ".sic" / "build" / "typescript" / "node_modules"
-    if cached.exists():
-        env["SIC_NODE_MODULES"] = str(cached)
-    return subprocess.run(cmd, env=env, capture_output=True, text=True)
+def text(project: Path, cmd: list[str]) -> list[str]:
+    return [PY, str(HERE / "text_ids_driver.py"), str(project), str(B.TOOLS), *cmd]
 
 
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="sic-ids-"))
-    project = tmp / "shopping-list"
-    shutil.copytree(ROOT / "examples" / "shopping-list", project, ignore=shutil.ignore_patterns(".sic", "node_modules"))
+    project = B.copy("shopping-list", tmp / "shopping-list")
     bad = 0
 
-    r = verify(tools(tmp, "per-entity", PER_ENTITY), project)
-    out = r.stdout + r.stderr
-    ok = r.returncode == 0 and "OK   typescript/memory: random sessions" in out
-    bad += not ok
-    print(f"{'OK  ' if ok else 'FAIL'} a store numbering each entity on its own (103, 203...) passes sic verify"
-          + ("" if ok else f"\n{out[-3000:]}"))
+    def verify(drivers: dict[str, list[str]], where: Path = project):
+        B.use(where, drivers)
+        r = B.sic("verify", where, *FAST)
+        return r.returncode, r.stdout + r.stderr
 
-    r = verify(tools(tmp, "wrong", [*PER_ENTITY, WRONG]), project)
-    out = r.stdout + r.stderr
-    ok = r.returncode != 0 and "FAIL typescript/memory: random sessions" in out
-    bad += not ok
-    print(f"{'OK  ' if ok else 'FAIL'} the same store pointing an Item to the wrong list fails it"
-          + ("" if ok else f"\n{out[-3000:]}"))
+    def expect(what: str, ok: bool, out: str) -> None:
+        nonlocal bad
+        bad += not ok
+        print(f"{'OK  ' if ok else 'FAIL'} {what}" + ("" if ok else f"\n{out[-3000:]}"), flush=True)
 
-    r = verify(tools(tmp, "text", PER_ENTITY, TEXT_IDS), project)
-    out = r.stdout + r.stderr
-    ok = r.returncode == 0 and "OK   typescript/memory: random sessions" in out
-    bad += not ok
-    print(f"{'OK  ' if ok else 'FAIL'} a driver with text ids (\"t103\") passes sic verify"
-          + ("" if ok else f"\n{out[-3000:]}"))
+    code, out = verify({"per-entity": ids("per-entity")})
+    expect("a store numbering each entity on its own (103, 203...) passes sic verify",
+           code == 0 and "OK   per-entity: random sessions" in out, out)
+    code, out = verify({"wrong": ids("wrong")})
+    expect("the same store pointing an Item to the wrong list fails it",
+           code != 0 and "FAIL wrong: random sessions" in out, out)
+    code, out = verify({"text": text(project, ids("per-entity"))})
+    expect('a driver with text ids ("t103") passes sic verify', code == 0 and "OK   text: random sessions" in out, out)
+    code, out = verify({"text-wrong": text(project, ids("wrong"))})
+    expect("with text ids, an Item pointing to the wrong list still fails it",
+           code != 0 and "FAIL text-wrong: random sessions" in out, out)
 
-    r = verify(tools(tmp, "text-wrong", [*PER_ENTITY, WRONG], TEXT_IDS), project)
-    out = r.stdout + r.stderr
-    ok = r.returncode != 0 and "FAIL typescript/memory: random sessions" in out
-    bad += not ok
-    print(f"{'OK  ' if ok else 'FAIL'} with text ids, an Item pointing to the wrong list still fails it"
-          + ("" if ok else f"\n{out[-3000:]}"))
-
-    whispers = tmp / "whispers"
-    shutil.copytree(ROOT / "examples" / "shopping-list", whispers, ignore=shutil.ignore_patterns(".sic", "node_modules"))
+    whispers = B.copy("shopping-list", tmp / "whispers")
     (whispers / "spec" / "whispers.md").write_text(WHISPERS, encoding="utf-8")
-    r = verify(tools(tmp, "random", []), whispers)
-    out = r.stdout + r.stderr
-    ok = r.returncode == 0 and "OK   typescript/memory: random sessions" in out
-    bad += not ok
-    print(f"{'OK  ' if ok else 'FAIL'} an unlinkable entity with random ids passes sic verify, its answers compared as sets"
-          + ("" if ok else f"\n{out[-3000:]}"))
-
-    r = verify(tools(tmp, "linked", [LINKED]), whispers)
-    out = r.stdout + r.stderr
-    ok = r.returncode != 0 and "which is unlinkable, follow the order" in out
-    bad += not ok
-    print(f"{'OK  ' if ok else 'FAIL'} a store giving the unlinkable entity ids in the order of creation fails it"
-          + ("" if ok else f"\n{out[-3000:]}"))
+    code, out = verify({"random": ids("per-entity")}, whispers)
+    expect("an unlinkable entity with random ids passes sic verify, its answers compared as sets",
+           code == 0 and "OK   random: random sessions" in out, out)
+    code, out = verify({"linked": B.reference()}, whispers)
+    expect("a store giving the unlinkable entity ids in the order of creation fails it",
+           code != 0 and "which is unlinkable, follow the order" in out, out)
 
     shutil.rmtree(tmp, ignore_errors=True)
     return 1 if bad else 0

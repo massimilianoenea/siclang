@@ -1,5 +1,6 @@
 """A project's backend as project.yaml declares it: its own code, which sic checks only
-through sic-driver@0.1 (targets/driver/contract.py, tools/sic_verify.py).
+through sic-driver@0.1 (targets/driver/contract.py, tools/sic_verify.py). A project that
+declares none has its spec checked and its examples run, and nothing verified.
 
     backend:
       build: npm ci --prefix native/typescript          # optional, run once before the drivers
@@ -50,16 +51,22 @@ def words(v) -> list[str]:
     return out
 
 
+# Keys of the manifest from the time of the packs, gone with them (D52): what to write instead.
+RETIRED = {
+    "targets": "the packs that generated the backend are gone (D52): the backend is the project's own code, "
+               "declared as backend: {build: <command>, drivers: {memory: <command>, ...}} (docs/native.md)",
+    "packs": "packs are gone (D52): nothing is fetched; the backend is the project's own code, declared under "
+             "backend: (docs/native.md)",
+}
+
+
 def problems(manifest: dict) -> list[tuple[list[str], str]]:
     """What is wrong with the manifest's backend beyond its shape (docs/project.schema.json
     says that): (the path of the key, the message)."""
+    out = [([key], why) for key, why in RETIRED.items() if key in manifest]
     backend = manifest.get("backend")
     if backend is None:
-        return []
-    out = []
-    if manifest.get("targets") is not None:
-        out.append((["backend"], "a project has either backend (its own code, checked through the driver) or "
-                                 "targets (the packs that generate it), not both"))
+        return out
     if not isinstance(backend, dict):
         return out
     commands = [(["backend", "build"], backend["build"])] if backend.get("build") is not None else []
@@ -76,15 +83,16 @@ def problems(manifest: dict) -> list[tuple[list[str], str]]:
 
 
 def read(project: Path) -> Backend | None:
-    """The backend the manifest declares, or None (a project still on packs). A manifest
-    that `sic check` rejects stops here with the first problem."""
-    import sic_packs
+    """The backend the manifest declares, or None (a project that declares none: its
+    spec is checked and its examples run, but nothing is verified). A manifest that `sic
+    check` rejects stops here with the first problem."""
+    import sic_project
 
-    m = sic_packs.manifest(project)
-    if m.get("backend") is None:
-        return None
+    m = sic_project.manifest(project)
     wrong = problems(m)
-    b = m["backend"]
+    b = m.get("backend")
+    if b is None and not wrong:
+        return None
     if not wrong and (not isinstance(b, dict) or not isinstance(b.get("drivers"), dict) or not b["drivers"]):
         wrong = [(["backend", "drivers"], "the backend names no driver: drivers maps a store's name to the "
                                           "command that starts its driver")]

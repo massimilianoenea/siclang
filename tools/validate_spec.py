@@ -363,7 +363,7 @@ def check_manifest(project: Path, report: Report) -> None:
     timezone of the tz database (the schedules run in it, E0272)."""
     manifest = project / "project.yaml"
     if not manifest.exists():
-        report.error(f"{manifest}:1", "E0270 the project has no project.yaml (name, language, targets)")
+        report.error(f"{manifest}:1", "E0270 the project has no project.yaml (name, language, backend)")
         return
     text = manifest.read_text(encoding="utf-8")
     from ruamel.yaml import YAML
@@ -376,16 +376,18 @@ def check_manifest(project: Path, report: Report) -> None:
         report.error(f"{manifest}:{mark.line + 1 if mark else 1}", f"E0270 project.yaml is not YAML: {getattr(e, 'problem', e)}")
         return
     if not isinstance(data, dict):
-        report.error(f"{manifest}:1", "E0270 project.yaml is a map: name, language, targets ...")
+        report.error(f"{manifest}:1", "E0270 project.yaml is a map: name, language, backend ...")
         return
-    for err in sorted(Draft202012Validator(MANIFEST_SCHEMA).iter_errors(data), key=lambda e: list(e.path)):
+    import sic_backend
+
+    # a key gone with the packs (targets, packs) gets its own message below, saying what to write instead
+    shape = {k: v for k, v in data.items() if k not in sic_backend.RETIRED}
+    for err in sorted(Draft202012Validator(MANIFEST_SCHEMA).iter_errors(shape), key=lambda e: list(e.path)):
         key = next((str(p) for p in err.path), None) or (err.message.split("'")[1] if "'" in err.message else None)
         found = re.search(rf"^\s*{re.escape(key)}\s*:", text, re.M) if key else None
         line = text[: found.start()].count("\n") + 1 if found else 1
         where = "/".join(map(str, err.path)) or "project.yaml"
         report.error(f"{manifest}:{line}", f"E0270 {where}: {err.message}")
-    import sic_backend
-
     for path, message in sic_backend.problems(data):
         # the line of the key: each key of the path searched after the one before it
         start = 0

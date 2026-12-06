@@ -1,7 +1,7 @@
 """Reference interpreter of SicLang: runs the IR in memory.
 
 It is the semantics of the language written as code, and the oracle of the tests:
-every target must behave like it on every example. It is slow and simple on purpose.
+every backend must behave like it on every example. It is slow and simple on purpose.
 
   - The store is a dict of records per entity; every operation runs in a transaction
     (a copy of the store, restored on error).
@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo
 DEFAULT_NOW = "2026-01-01T00:00:00Z"
 MAX_PERMUTED = 8
 MAX_INT = 2**53 - 1  # the range of Integer: what JSON numbers and JavaScript hold exactly
-# The range of Timestamp: years 1 to 9999, UTC, what every target and Postgres hold; a
+# The range of Timestamp: years 1 to 9999, UTC, what common databases and languages hold; a
 # Duration is at most as long as that range.
 MIN_TIME = datetime(1, 1, 1, tzinfo=timezone.utc)
 MAX_TIME = datetime(9999, 12, 31, 23, 59, 59, 999000, tzinfo=timezone.utc)
@@ -294,7 +294,7 @@ class Interpreter:
 
     def cased(self, spec: dict, value):
         """A text passed to a parameter declared `case: insensitive` (or of such a type) is
-        compared without case inside, as the parameter's type says: the targets type it so."""
+        compared without case inside, as the parameter's type says."""
         t = spec.get("type") or {}
         ci = (spec.get("constraints") or {}).get("case") == "insensitive" or (
             t.get("kind") == "alias"
