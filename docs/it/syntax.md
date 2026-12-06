@@ -601,6 +601,50 @@ dell'espressione (D48).
 - `one` restituisce `null` se non trova niente: si controlla con `existing != null`.
 - Per svuotare un campo si usa `clear`, mai un'assegnazione a `null`.
 
+### Come si relazionano i tipi
+
+Un valore va dove ci si aspetta un tipo (un campo in `set` o `create`, un input,
+l'argomento di una regola o di una `logic`, un campo di un evento, il valore restituito,
+un lato di `==`) quando il compilatore sa che è di quel tipo, o quando quel tipo aggiunge
+solo vincoli, che allora si controllano sul valore. Dove ci si aspetta un tipo, un valore di:
+
+| Valore | Dove va | Dove è E0210 (E0221 per `T?`) |
+| --- | --- | --- |
+| un tipo con nome (`ItemName` su `Text`) | il suo tipo base e ogni tipo sulla stessa base, nei due sensi; i vincoli si controllano sul valore (`invalid_input`) | un tipo su un'altra base |
+| `Integer` | `Decimal`, e un `Decimal` va dove va un `Integer` se non ha parte frazionaria | `Text`, `Boolean` |
+| `Date` | `Date` | `Timestamp` (e viceversa) |
+| `T` | `T?` | |
+| `T?` | `T` dopo `has()` o `!= null` | `T` senza controllo (E0221) |
+| `null` | `T?` (in `set` svuota il campo: si scrive con `clear`) | `T` |
+| un'entità, un tipo con campi, un'enumerazione | lo stesso nome | un altro nome, anche con gli stessi campi o valori |
+| una mappa | il tipo con campi che il suo posto si aspetta (D48) | qualunque altra cosa |
+| `Text` | un'enumerazione, controllato sul valore; un testo letterale che non è un valore è E0241 | |
+| un'enumerazione | la stessa enumerazione | `Text` |
+| `list<A>` | `list<B>` e `many<B>` quando `A` va dove va `B` (un `many` toglie le ripetizioni) | `list<B>` quando `A` non va dove va `B` |
+
+Dentro un'espressione:
+
+- `==`, `!=`, gli ordinamenti e `in` confrontano valori di un solo tipo: un `Integer` con un
+  `Decimal`, un'enumerazione con un `Text`, una `Date` o un `Timestamp` con un testo scritto
+  come tale. Due entità diverse, due enumerazioni diverse, un numero con un testo sono E0210.
+- `+ - * / %` lavorano sui numeri (un `Integer` con un `Decimal` dà un `Decimal`, un
+  `Integer` diviso un `Integer` resta un `Integer`); `+` unisce anche due testi e due liste
+  degli stessi elementi; `Timestamp ± Duration`, `Timestamp - Timestamp` e
+  `Duration ± Duration` come sopra. `Text + Integer`, `Date + Duration` sono E0210.
+- `!`, `&&`, `||`, la condizione di `? :` e l'espressione di `all`, `exists`,
+  `exists_one` e `filter` sono `Boolean`. I due rami di `? :` sono di un solo tipo (un
+  ramo `null` lo rende opzionale), e così gli elementi di una lista.
+- `case: insensitive` appartiene al tipo, non al valore: un `ItemName` scritto in un campo
+  `Text` si confronta tenendo conto delle maiuscole, e un `Text` passato a un parametro di
+  tipo `ItemName` si confronta senza. L'argomento di una regola non si controlla contro i
+  vincoli del suo parametro.
+
+`tests/check_variance.py` mantiene queste regole: passa ogni relazione dal compilatore, e
+quelle accettate il cui significato dipende dal valore dall'interprete e da ogni target.
+Ancora aperte:
+[un `Decimal` in un `Integer`, un `Text` in un'enumerazione](https://github.com/massimilianoenea/siclang/issues/34)
+e [un valore restituito o emesso che il suo output o campo di evento non ammette](https://github.com/massimilianoenea/siclang/issues/35).
+
 ## Controlli del compilatore
 
 `tools/sic.py check` fa tutti i controlli qui sotto. Prima controlla la forma
@@ -629,7 +673,7 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0207 | Un riferimento punta a un'entità cancellabile senza `on_delete` |
 | E0208 | Campo obbligatorio non assegnato in una creazione, un evento, una chiamata o un valore con campi |
 | E0209 | `clear` su un campo non opzionale |
-| E0210 | Tipo sbagliato; un confronto tra tipi diversi (una `Date` con un `Timestamp`); un metodo dei testi su un non testo; `date()` su altro che un istante o una data scritta `AAAA-MM-GG`; una mappa dove il contesto non aspetta un tipo con campi |
+| E0210 | Tipo sbagliato; un confronto tra tipi diversi (una `Date` con un `Timestamp`); un metodo dei testi su un non testo; `date()` su altro che un istante o una data scritta `AAAA-MM-GG`; una mappa dove il contesto non aspetta un tipo con campi; un operatore, una condizione, un ramo di `? :` o un elemento di una lista del tipo sbagliato (vedi [Come si relazionano i tipi](#come-si-relazionano-i-tipi)) |
 | E0215 | `one` usato dove nessun vincolo `unique` garantisce un solo risultato |
 | E0216 | `create: User` in un'operazione: gli utenti vengono dal login del progetto (in `given` si creano) |
 | E0217 | `me:` su un campo che non è un `User` obbligatorio, senza il suo `unique`, o in più di un'entità |

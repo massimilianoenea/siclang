@@ -95,6 +95,7 @@ with precise errors, and for a person to review.
   `tests/check_migrations.py`, `tests/check_schedules.py`, `tests/check_telemetry.py`,
   `tests/check_autofix.py`, `tests/check_ids.py`, `tests/check_api_schema.py`,
   `tests/check_concurrency.py`, `tests/check_pack.py`, `tests/check_maps.py`,
+  `tests/check_variance.py`,
   `tests/check_docs.py`, and `sic test` / `sic verify` on the two projects in
   `examples/`.
 
