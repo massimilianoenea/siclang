@@ -41,7 +41,7 @@ with that email, as a login library would say). `now` is null (the clock) or a t
 
 Answers: {"ok": value} or {"error": code, "detail": text, "at": line or null}. Besides
 the codes the specification declares and the language's own (forbidden, not_found,
-conflict, invalid_transition, restricted, internal), the driver answers invalid_input
+conflict, invalid_transition, restricted, invalid_output, internal), the driver answers invalid_input
 when a value does not fit its type, unauthenticated for a user that is no User, and
 no_such_call for a name the application does not have. A service whose calls run at the
 same time answers retry when the database gives a call up for another (a serialization

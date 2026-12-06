@@ -276,6 +276,8 @@ class Project:
                 self.by.setdefault(fam, {}).setdefault(d.name, d)
         self.deletable: dict[str, tuple] = {}
         self.assigned: set[tuple[str, str]] = set()
+        # Values leaving an operation that its type must check (D51): (id(decl), path).
+        self.narrowed: set[tuple] = set()
         # Typed expressions, for the IR: (id(decl), path) -> (ast, {id(node): Ty}).
         self.typed: dict[tuple, tuple] = {}
         self._types: dict | None = None
@@ -681,10 +683,10 @@ class Checker:
         if a == DURATION and b == DURATION and op in ("+", "-"):
             return a
         ca, cb = (CATEGORY.get(t.name) if t.kind == "scalar" else None for t in (a, b))
-        if ca == cb == "number":
-            return Ty("scalar", "Decimal") if "Decimal" in (a.name, b.name) else a
+        if ca == cb == "number":  # a computed value has no named type: quantity - 1 may be 0
+            return Ty("scalar", "Decimal") if "Decimal" in (a.name, b.name) else replace(a, alias=None)
         if ca == cb == "text" and op == "+":
-            return a
+            return Ty("scalar", "Text")
         self.err("E0210", f"'{op}' between {a.show()} and {b.show()}")
         return a
 
@@ -705,6 +707,8 @@ class Checker:
             self.err("E0210", f"the two branches of ? : are {x.show()} and {y.show()}: they have one type")
             return a
         wide = y if y.kind == "scalar" and y.name == "Decimal" else x
+        if x.alias != y.alias:  # one of two named types, or a named type and its base: the base
+            wide = replace(wide, alias=None)
         return replace(wide, opt=a.opt or b.opt)
 
     def comparable(self, op, lt: Ty, rt: Ty, left, right):
@@ -956,7 +960,12 @@ class Checker:
                 if d is not None and d.kind != "event":
                     self.err("E0101", f"'{step['emit']}' is not an event", p + ["emit"])
                 elif d is not None:
-                    self.record_values(d.doc["fields"], step.get("with") or {}, env, p + ["with"], guards)
+                    got = self.record_values(d.doc["fields"], step.get("with") or {}, env, p + ["with"], guards)
+                    for name, t in got.items():
+                        spec = d.doc["fields"][name]
+                        if narrows(self.p, self.p.field_type(spec), t, isinstance(spec, dict) and any(
+                                k in spec for k in ("length", "min", "max", "trim", "case"))):
+                            self.p.narrowed.add((id(self.decl), tuple(p + ["with", name])))
             elif kind == "return":
                 value = step["return"]
                 read = next((k for k in ("one", "all", "count", "exists") if k in value), None) \
@@ -964,7 +973,9 @@ class Checker:
                 if read:
                     t = self.selection(value, read, env, p + ["return"], guards)
                 elif ctx["output"] is not None:
-                    self.expr(value, env, p + ["return"], guards, want=ctx["output"], what="the returned value")
+                    got, _ = self.expr(value, env, p + ["return"], guards, want=ctx["output"], what="the returned value")
+                    if narrows(self.p, ctx["output"], got):
+                        self.p.narrowed.add((id(self.decl), tuple(p + ["return"])))
                 else:
                     self.expr(value, env, p + ["return"], guards)
                 if read and ctx["output"] is not None:
@@ -1016,18 +1027,20 @@ class Checker:
             elif not (spec if isinstance(spec, str) else spec["type"]).endswith("?"):
                 self.err("E0209", f"'{name}' is not optional and cannot be cleared", path + [i])
 
-    def record_values(self, fields: dict, values: dict, env, path, guards):
+    def record_values(self, fields: dict, values: dict, env, path, guards) -> dict:
+        got = {}
         for name, value in values.items():
             if name not in fields:
                 self.err("E0103", f"no field '{name}'", path + [name])
                 continue
             want = self.p.field_type(fields[name])
-            self.expr(self.enum_word(want, value, env, path + [name]), env, path + [name], guards,
-                      want=want, what=f"'{name}'")
+            got[name], _ = self.expr(self.enum_word(want, value, env, path + [name]), env, path + [name], guards,
+                                     want=want, what=f"'{name}'")
         missing = {k for k, v in fields.items()
                    if not (v if isinstance(v, str) else v["type"]).endswith("?")} - set(values)
         if missing:
             self.err("E0208", f"missing {', '.join(sorted(missing))}", path)
+        return got
 
     # Test data.
 
@@ -1113,10 +1126,35 @@ def compatible(want: Ty, got: Ty) -> bool:
     if want.kind == "enum":
         return got.kind == "enum" and got.name == want.name or got.solid() == TEXT
     if want.kind == "scalar":
+        if got.kind == "enum":  # a value of an enumeration is a text (D50)
+            return CATEGORY.get(want.name) == "text"
         if got.kind != "scalar":
             return False
         return CATEGORY.get(want.name, want.name) == CATEGORY.get(got.name, got.name)
     return True
+
+
+def narrows(p: "Project", want: Ty, got: Ty, constrained: bool = False) -> bool:
+    """A value of type `got` written where `want` goes may not fit it, so the value is
+    checked (D50): a Text into a named type with constraints, an enumeration or an Email,
+    a Decimal into an Integer, element by element in a list. `constrained`: the place
+    adds constraints of its own (a field written with `min`)."""
+    w, g = want.solid(), got.solid()
+    if "any" in (w.kind, g.kind) or g.kind in ("null", "map"):
+        return False
+    if constrained:
+        return True
+    if w.kind == "list":
+        return g.kind == "list" and w.elem is not None and g.elem is not None and narrows(p, w.elem, g.elem)
+    if w.kind == "enum":
+        return g.kind != "enum"
+    if w.kind == "scalar" and g.kind == "scalar":
+        if w.alias and w.alias != g.alias:
+            d = p.get("type", w.alias)
+            if d is not None and any(k in d.doc for k in ("length", "min", "max", "trim", "case")):
+                return True
+        return (w.name == "Integer" and g.name == "Decimal") or (w.name == "Email" and g.name != "Email")
+    return False
 
 
 # Per declaration.
@@ -1363,6 +1401,8 @@ def possible_errors(target, p: "Project | None" = None) -> set:
             errors.add("conflict")
         if any(restricts(p, e) for e in deleted if e):
             errors.add("restricted")
+        if any(key[0] == id(target) for key in p.narrowed):
+            errors.add("invalid_output")
     return errors
 
 

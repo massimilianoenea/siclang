@@ -27,6 +27,8 @@ const STATUS: Record<string, number> = {
   invalid_transition: 409,
   restricted: 409,
   internal: 500,
+  // the operation built a value its output or event does not allow (D51)
+  invalid_output: 500,
   // given up for a call that ran at the same time: nothing was written, the client may try again
   retry: 503,
 };

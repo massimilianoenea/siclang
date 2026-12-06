@@ -103,7 +103,7 @@ Every node has its own `type`. For records (`input`, `event`) the type is just
 `{"kind": "record"}`: the fields are in the declaration, and every field read has its own
 type. The type of an expression is the base one (`ItemName` becomes `Text`): the
 constraints of an alias apply when a value enters a field or an input declared with that
-alias.
+alias, and, where `check` says so, when it is returned or emitted (`invalid_output`).
 
 ### Steps
 
@@ -116,8 +116,8 @@ alias.
 | `update` | `target` or `read`, `set`, `clear`, and `only_present` in `crud` operations |
 | `apply` | `transition`, `entity`, `target` or `read` |
 | `delete` | `target` or `read` |
-| `emit` | `event`, `with` |
-| `return` | `value` or `read` |
+| `emit` | `event`, `with`, `check`: the fields whose value the event's type must check (D51) |
+| `return` | `value` or `read`; `check`: true when the output's type must check the value (D51) |
 
 A read (`read`) is `{"mode", "entity", "row", "where", "order_by": [{"expr", "desc"}]}`,
 with `mode` among `one`, `all`, `count`, `exists` and, in the checks of examples, `none`.

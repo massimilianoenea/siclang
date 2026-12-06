@@ -323,6 +323,21 @@ pub fn integer(v: i64, at: &str, c: &Constraints) -> Res<i64> {
     Ok(v)
 }
 
+/// A Decimal written where an Integer goes (D50): its value, if it is whole.
+pub fn whole(v: f64) -> Res<i64> {
+    if !v.is_finite() || v.fract() != 0.0 || v.abs() > MAX_INT as f64 {
+        return Err(SpecError::new("invalid_input", format!("{v} is not an integer")));
+    }
+    Ok(v as i64)
+}
+
+/// The check of a value an operation returns or emits (D51): a value that does not fit
+/// its type is the specification's fault, not the caller's, so invalid_input becomes
+/// invalid_output, at `at`.
+pub fn outgoing<T>(at: &str, r: Res<T>) -> Res<T> {
+    r.map_err(|e| if e.code == "invalid_input" { SpecError { code: "invalid_output".to_string(), ..e }.located(at) } else { e })
+}
+
 pub fn number(v: f64, at: &str, c: &Constraints) -> Res<f64> {
     if let Some(min) = c.min {
         if v < min {

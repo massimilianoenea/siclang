@@ -29,7 +29,7 @@ pub fn status(code: &str, someone: bool) -> u16 {
         "forbidden" => 403,
         "not_found" | "no_such_call" => 404,
         "conflict" | "invalid_transition" | "restricted" => 409,
-        "internal" => 500,
+        "internal" | "invalid_output" => 500,
         // given up for a call that ran at the same time: nothing was written, the client
         // may try again
         "retry" => 503,

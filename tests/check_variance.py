@@ -180,7 +180,7 @@ STATIC = [
     # Enumerations and states.
     ("text_to_enum", "Text where Unit goes", put("unit", "input.t"), None, "ok"),
     ("bad_literal_to_enum", "a text that is not a Unit where Unit goes", put("unit", "'\"liters\"'"), None, "E0241"),
-    ("enum_to_text", "Unit where Text goes", put("text", "input.u"), None, "E0210"),
+    ("enum_to_text", "Unit where Text goes", put("text", "input.u"), None, "ok"),
     ("enum_to_other_enum", "Color where Unit goes", put("unit", "input.c"), None, "E0210"),
     ("state_to_enum", "Item.state where Unit goes", put("unit", "input.item.state"), None, "E0210"),
     ("enum_eq_other_enum", "Unit == Color", need("input.u == input.c"), None, "E0210"),
@@ -208,6 +208,8 @@ STATIC = [
     ("filter_non_bool", "filter(x, Text)", put("items", "'input.items.filter(x, x.name)'"), None, "E0210"),
     ("map_to_list_text", "map(x, ItemName) where list<Text> goes", put("names", "'input.items.map(x, x.name)'"), None, "ok"),
     ("map_to_list_int_wrong", "map(x, ItemName) where list<Integer> goes", put("counts", "'input.items.map(x, x.name)'"), None, "E0210"),
+    ("enum_in_texts", "Unit in list<Text>", need("input.u in input.ts_list"), None, "ok"),
+    ("bool_to_text", "Boolean where Text goes", put("text", "input.b"), None, "E0210"),
     ("filter_keeps_type", "filter on list<Item> where list<ShoppingList> goes", put("lists", "'input.items.filter(x, x.quantity > 1)'"), None, "E0210"),
     # Calls and events: arguments are assignments to the parameters.
     ("rule_arg_text_to_alias", "Text as a Label argument", need("long_label(input.t)"), None, "ok"),
@@ -255,8 +257,26 @@ fields:
   count: Integer?
   ratio: Decimal?
   mail: Email?
+  unit: Unit?
   labels: list<Label>
   people: many<User>
+  names: list<Text>?
+  units: list<Unit>?
+  counts: list<Integer>?
+---
+event: Noted
+fields:
+  amount: { type: Integer, min: 1 }
+---
+event: Counted
+fields:
+  quantity: Quantity
+---
+rule: same_name
+params:
+  a: ItemName
+  b: ItemName
+expr: a == b
 ---
 rule: long_label
 params:
@@ -342,7 +362,7 @@ allow: anyone
 steps:
   - return: input.u < input.v
 ---
-query: IsLongLabel
+query: LongLabel
 input: { t: Text }
 output: Boolean
 allow: anyone
@@ -355,6 +375,146 @@ allow: is_member(input.note.list.household)
 steps:
   - update: input.note
     set: { label: 'null' }
+---
+operation: SetCount
+input: { note: Note, d: Decimal }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { count: input.d }
+---
+operation: SetRatio
+input: { note: Note, i: Integer }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { ratio: input.i }
+---
+operation: SetUnit
+input: { note: Note, t: Text }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { unit: input.t }
+---
+operation: UnitAsText
+input: { note: Note, u: Unit }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { text: input.u }
+---
+query: IsUnit
+input: { u: Unit, t: Text }
+output: Boolean
+allow: anyone
+steps:
+  - return: input.u == input.t
+---
+query: UnitAmong
+input: { u: Unit, ts: list<Text> }
+output: Boolean
+allow: anyone
+steps:
+  - return: input.u in input.ts
+---
+operation: SetCounts
+input: { note: Note, ds: list<Decimal> }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { counts: input.ds }
+---
+operation: SetUnits
+input: { note: Note, ts: list<Text> }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { units: input.ts }
+---
+operation: UnitNames
+input: { note: Note, us: list<Unit> }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { names: input.us }
+---
+operation: Pick
+input: { note: Note, item: Item, b: Boolean, t: Text }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { text: 'input.b ? input.t : input.item.name' }
+---
+operation: Both
+input: { note: Note, item: Item, t: Text }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { names: '[input.item.name, input.t]' }
+---
+operation: AllNames
+input: { note: Note, items: list<Item> }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { names: 'input.items.map(x, x.name)' }
+---
+operation: Mix
+input: { note: Note, b: Boolean, i: Integer, d: Decimal }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { ratio: 'input.b ? input.i : input.d' }
+---
+query: Alike
+input: { a: Text, b: Text }
+output: Boolean
+allow: anyone
+steps:
+  - return: same_name(input.a, input.b)
+---
+query: NameIs
+input: { item: Item, t: Text }
+output: Boolean
+allow: is_member(input.item.list.household)
+steps:
+  - return: input.item.name == input.t
+---
+query: AsQuantity
+input: { i: Integer }
+output: Quantity
+allow: anyone
+steps:
+  - return: input.i
+---
+query: AsLabel
+input: { t: Text }
+output: Label
+allow: anyone
+steps:
+  - return: input.t
+---
+query: AsUnit
+input: { t: Text }
+output: Unit
+allow: anyone
+steps:
+  - return: input.t
+---
+operation: Note0
+input: { i: Integer }
+allow: anyone
+steps:
+  - emit: Noted
+    with: { amount: input.i }
+---
+operation: Count0
+input: { i: Integer }
+allow: anyone
+steps:
+  - emit: Counted
+    with: { quantity: input.i }
 ---
 fixture: a_note
 given:
@@ -458,7 +618,7 @@ then:
   - expect: output == false
 ---
 example: the argument of a rule is not checked against the parameter's constraints
-when: { call: IsLongLabel, with: { t: abcdefghijklmnop } }
+when: { call: LongLabel, with: { t: abcdefghijklmnop } }
 then:
   - expect: output == true
 ---
@@ -472,128 +632,202 @@ actor: anna
 when: { call: NullLabel, with: { note: note } }
 then:
   - expect: "!has(note.label)"
-```
-"""
-
-KNOWN_HEAD = """# Variance not yet agreed
-
-```yaml sic
-module: Variance
-uses: [Lists, Households]
-```
-
-```yaml sic
-type: Label
-base: Text
-length: 1..10
 ---
-type: Unit
-values: [pieces, kg]
+example: a whole decimal goes into an integer
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetCount, with: { note: note, d: 2 } }
+then:
+  - expect: note.count == 2
 ---
-entity: Note
-fields:
-  list: { type: ShoppingList, on_delete: cascade }
-  text: Text
-  count: Integer?
-  unit: Unit?
-  names: list<Text>
-  labels: list<Label>
+example: a decimal with a fraction does not go into an integer
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetCount, with: { note: note, d: 2.5 } }
+then:
+  error: invalid_input
 ---
-fixture: a_note
+example: an integer goes into a decimal
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetRatio, with: { note: note, i: 3 } }
+then:
+  - expect: note.ratio == 3
+---
+example: a text that is a value goes into an enumeration
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetUnit, with: { note: note, t: kg } }
+then:
+  - expect: note.unit == "kg"
+---
+example: a text that is not a value does not go into an enumeration
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetUnit, with: { note: note, t: liters } }
+then:
+  error: invalid_input
+---
+example: a value of an enumeration goes into a text
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: UnitAsText, with: { note: note, u: kg } }
+then:
+  - expect: note.text == "kg"
+---
+example: a value of an enumeration equals its text
+when: { call: IsUnit, with: { u: kg, t: kg } }
+then:
+  - expect: output == true
+---
+example: a value of an enumeration is found among texts
+when: { call: UnitAmong, with: { u: kg, ts: [pieces, kg] } }
+then:
+  - expect: output == true
+---
+example: whole decimals go into a list of integers
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetCounts, with: { note: note, ds: [1, 2] } }
+then:
+  - expect: has(note.counts) && note.counts == [1, 2]
+---
+example: a decimal with a fraction does not go into a list of integers
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetCounts, with: { note: note, ds: [1, 1.5] } }
+then:
+  error: invalid_input
+---
+example: texts that are values go into a list of an enumeration
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetUnits, with: { note: note, ts: [kg, pieces] } }
+then:
+  - expect: has(note.units) && note.units == ["kg", "pieces"]
+---
+example: a text that is not a value does not go into a list of an enumeration
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: SetUnits, with: { note: note, ts: [kg, liters] } }
+then:
+  error: invalid_input
+---
+example: values of an enumeration go into a list of texts
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: UnitNames, with: { note: note, us: [kg] } }
+then:
+  - expect: has(note.names) && note.names == ["kg"]
+---
+example: an item name and a text in the branches of a choice
+given:
+  - fixture: a_note
+  - create: Item
+    as: milk
+    set: { list: groceries, name: Milk }
+actor: anna
+when: { call: Pick, with: { note: note, item: milk, b: false, t: other } }
+then:
+  - expect: note.text == "Milk" && note.text != "MILK"
+---
+example: an item name and a text in one list
+given:
+  - fixture: a_note
+  - create: Item
+    as: milk
+    set: { list: groceries, name: Milk }
+actor: anna
+when: { call: Both, with: { note: note, item: milk, t: other } }
+then:
+  - expect: has(note.names) && note.names == ["Milk", "other"]
+---
+example: the names of items as a list of texts
+given:
+  - fixture: a_note
+  - create: Item
+    as: milk
+    set: { list: groceries, name: Milk }
+actor: anna
+when: { call: AllNames, with: { note: note, items: [milk] } }
+then:
+  - expect: has(note.names) && note.names == ["Milk"] && note.names != ["MILK"]
+---
+example: an integer and a decimal in the branches of a choice
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: Mix, with: { note: note, b: true, i: 2, d: 0.5 } }
+then:
+  - expect: note.ratio == 2
+---
+example: texts passed to item names are compared without case
+when: { call: Alike, with: { a: Milk, b: MILK } }
+then:
+  - expect: output == true
+---
+example: an item name compared with a text ignores case
+given:
+  - fixture: home_list
+  - create: Item
+    as: milk
+    set: { list: groceries, name: Milk }
+actor: anna
+when: { call: NameIs, with: { item: milk, t: MILK } }
+then:
+  - expect: output == true
+---
+example: an integer returned as a quantity
+when: { call: AsQuantity, with: { i: 2 } }
+then:
+  - expect: output == 2
+---
+example: an integer below the min of the output is the specification's fault
+when: { call: AsQuantity, with: { i: 0 } }
+then:
+  error: invalid_output
+---
+example: a text beyond the length of the output is the specification's fault
+when: { call: AsLabel, with: { t: abcdefghijklmnop } }
+then:
+  error: invalid_output
+---
+example: a text returned as a value of an enumeration
+when: { call: AsUnit, with: { t: kg } }
+then:
+  - expect: output == "kg"
+---
+example: a text that is not a value of the output is the specification's fault
+when: { call: AsUnit, with: { t: liters } }
+then:
+  error: invalid_output
+---
+example: an event field below its min is the specification's fault
+when: { call: Note0, with: { i: 0 } }
+then:
+  error: invalid_output
+---
+example: an event field below the min of its type is the specification's fault
+when: { call: Count0, with: { i: 0 } }
+then:
+  error: invalid_output
+---
+example: an empty list of labels in test data
 given:
   - fixture: home_list
   - create: Note
     as: note
-    set: { list: groceries, text: hello, names: [x], labels: [ab] }
----
-"""
-
-
-def update(name: str, inputs: str, value: str, with_: str, then: str, given: str = "[{ fixture: a_note }]") -> str:
-    return KNOWN_HEAD + f"""operation: {name}
-input: {{ note: Note, {inputs} }}
-allow: is_member(input.note.list.household)
-steps:
-  - update: input.note
-    set: {{ {value} }}
----
-example: known
-given: {given}
+    set: { list: groceries, text: hello, labels: [], people: [] }
 actor: anna
-when: {{ call: {name}, with: {{ note: note, {with_} }} }}
+when: { call: SetLabel, with: { note: note, t: abc } }
 then:
-{then}
+  - expect: note.label == "abc" && note.labels.size() == 0
 ```
 """
 
-
-def query(name: str, inputs: str, output: str, expr: str, with_: str, then: str, given: str = "") -> str:
-    return KNOWN_HEAD + f"""query: {name}
-input: {{ {inputs} }}
-output: {output}
-allow: anyone
-steps:
-  - return: '{expr}'
----
-example: known
-{given}when: {{ call: {name}, with: {{ {with_} }} }}
-then:
-{then}
-```
-"""
-
-
-EMIT = KNOWN_HEAD + """event: Noted
-fields:
-  amount: { type: Integer, min: 1 }
----
-operation: Note0
-input: { i: Integer }
-allow: anyone
-steps:
-  - emit: Noted
-    with: { amount: input.i }
----
-example: known
-when: { call: Note0, with: { i: 0 } }
-then:
-  error: invalid_input
-```
-"""
-MILK = "\n  - fixture: a_note\n  - create: Item\n    as: milk\n    set: { list: groceries, name: Milk }"
-REFUSED = "  error: invalid_input"
-
-# (case, issue, target, how it fails today: "build" or "examples", spec)
-KNOWN = [
-    ("decimal_to_int", 34, "rust", "build",
-     update("SetCount", "d: Decimal", "count: input.d", "d: 2.5", REFUSED)),
-    ("text_to_enum", 34, "rust", "build",
-     update("SetUnit", "t: Text", "unit: input.t", "t: liters", REFUSED)),
-    ("enum_eq_text", 34, "rust", "build",
-     query("IsUnit", "u: Unit, t: Text", "Boolean", "input.u == input.t", "u: kg, t: kg", "  - expect: output == true")),
-    ("output_below_min", 35, "typescript", "examples",
-     query("AsQuantity", "i: Integer", "Quantity", "input.i", "i: 0", REFUSED)),
-    ("output_below_min", 35, "rust", "examples",
-     query("AsQuantity", "i: Integer", "Quantity", "input.i", "i: 0", REFUSED)),
-    ("event_below_min", 35, "typescript", "examples", EMIT),
-    ("event_below_min", 35, "rust", "examples", EMIT),
-    ("empty_list_of_alias_in_given", 36, "rust", "build",
-     update("Relabel", "t: Text", "text: input.t", "t: y", '  - expect: note.text == "y"',
-            "\n  - fixture: home_list\n  - create: Note\n    as: note\n    set: { list: groceries, text: x, names: [x], labels: [] }")),
-    ("ci_text_in_branches", 37, "rust", "build",
-     update("Pick", "item: Item, b: Boolean, t: Text", "text: 'input.b ? input.t : input.item.name'",
-            "item: milk, b: false, t: y", '  - expect: note.text == "Milk"', MILK)),
-    ("ci_text_in_list_literal", 37, "rust", "build",
-     update("Both", "item: Item, t: Text", "names: '[input.item.name, input.t]'",
-            "item: milk, t: y", '  - expect: note.names == ["Milk", "y"]', MILK)),
-    ("ci_text_list_from_map", 37, "rust", "build",
-     update("Names", "items: list<Item>", "names: 'input.items.map(x, x.name)'",
-            "items: [milk]", '  - expect: note.names == ["Milk"]', MILK)),
-    ("ci_text_rule_argument", 37, "rust", "build",
-     query("Alike", "a: Text, b: Text", "Boolean", "same_name(input.a, input.b)", "a: Milk, b: MILK",
-           "  - expect: output == true").replace(
-         "---\nquery: Alike", "---\nrule: same_name\nparams:\n  a: ItemName\n  b: ItemName\nexpr: a == b\n---\nquery: Alike")),
-]
+# Accepted relations that a target does not do yet, each with its issue:
+# (case, issue, target, how it fails today: "build" or "examples", a whole module).
+# A case moves to AGREED when its issue is fixed. None today.
+KNOWN: list[tuple[str, int, str, str, str]] = []
 
 
 def sic(*args: str) -> subprocess.CompletedProcess:

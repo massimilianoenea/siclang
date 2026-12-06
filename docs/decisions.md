@@ -366,6 +366,35 @@ they state the choice and the reason, and the text stands on its own.
 - **Rejected:** English only; an automatic translation at every build, which no one
   rereads.
 
+## D50 · A value that can be of a type goes there, checked (06/12/2026)
+- **Choice:** where a type is expected, a value whose type can hold a value of it is
+  accepted and checked when the operation runs: a `Decimal` goes where an `Integer` goes
+  if it has no fraction, a `Text` where an enumeration goes if it is one of its values,
+  in every position (a field, an input, the argument of a rule, a list). An enumeration
+  goes where a `Text` goes, as the text of its value. Every target does the same, and
+  `tests/check_variance.py` keeps it
+  ([#34](https://github.com/massimilianoenea/siclang/issues/34)).
+- **Why:** the interpreter and the TypeScript target already accepted these values, the
+  Rust target did not build them: the language had one answer per target. Checking the
+  value keeps the specifications short (no conversion functions to write) and loses
+  nothing, because a value that does not fit is an error at its line.
+- **Rejected:** refusing narrowing at compile time, which would need explicit
+  conversions in the language; refusing an enumeration where a text goes, which forbids
+  writing a state into a text field.
+
+## D51 · What an operation returns or emits is checked: `invalid_output` (06/12/2026)
+- **Choice:** the value an operation returns and the fields of an event it emits are
+  checked against their type and constraints, like an input. A value that does not fit
+  ends the operation with the new language error `invalid_output`, at the line of the
+  `return` or of the event's field, and nothing is written. The compiler adds it to the
+  errors of an operation only where a value may not fit
+  ([#35](https://github.com/massimilianoenea/siclang/issues/35)).
+- **Why:** the interpreter checked outputs and the targets did not, so the same
+  specification answered differently. `invalid_input` would blame the caller for a value
+  the operation built.
+- **Rejected:** no check (a value outside its type reaches the client or the reactions);
+  `invalid_input` or `internal` for these values.
+
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the
   ideas until a project asks for them again.

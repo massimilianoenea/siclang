@@ -123,7 +123,7 @@ Postgres the database cuts the page when it can express the whole read
 
 The codes are those of the IR (every operation lists its own in `errors`: those the
 specification declares, like `already_member`, and those of the language, `forbidden`,
-`not_found`, `conflict`, `invalid_transition`, `restricted`, `internal`), plus three from
+`not_found`, `conflict`, `invalid_transition`, `restricted`, `invalid_output`, `internal`), plus three from
 the driver: `invalid_input` when a value is not of its type, `unauthenticated` for a
 user who is not a `User`, `no_such_call` for a name the application does not have. In
 addition, `retry`: calls run concurrently, each in its own serializable transaction, and
@@ -164,7 +164,7 @@ The two examples chose HTTP, with the same routes:
 The routes are `POST /operations/<Name>`, `POST /queries/<Name>` and `POST
 /allowed/<Name>`, with the input in the body; errors are `{"error", "detail"}` with one
 status per code (400 for `invalid_input`, 401 for `unauthenticated` and for `forbidden`
-without a user, 403, 404, 409, 422 for declared errors, 500). The user interface is typed
+without a user, 403, 404, 409, 422 for declared errors, 500 for `internal` and `invalid_output`). The user interface is typed
 by `ui/openapi.json`, which describes these routes and is a project file like them.
 
 ## Verification
