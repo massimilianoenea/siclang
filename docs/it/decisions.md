@@ -392,6 +392,33 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scartato:** nessun controllo (un valore fuori dal suo tipo arriva al client o alle
   reazioni); `invalid_input` o `internal` per questi valori.
 
+## D52 · Niente pack: il backend è codice del progetto, verificato attraverso il driver (06/12/2026)
+- **Scelta:** SicLang non genera nessun backend. I pack che generano codice (TypeScript con
+  Drizzle, Rust, Postgres) vengono tolti; il backend è codice del progetto, scritto
+  dall'AI in `native/<target>/` nel linguaggio e con le librerie che il progetto sceglie,
+  e `sic verify` lo controlla solo attraverso `sic-driver@0.1`. `sic` esegue da sé ogni
+  esempio della specifica attraverso il driver e confronta risposte e dati con
+  l'interprete di riferimento, e le sessioni casuali aggiungono i dati che mettono alla
+  prova i bordi del linguaggio. La semantica del linguaggio (intervalli, testo senza
+  distinzione di maiuscole, istanti, codici d'errore, la riga di ogni errore letta dalla
+  IR, l'ordine dei controlli) la scrive l'AI del progetto come un piccolo runtime,
+  seguendo `docs/runtime.md`; SicLang non ne fornisce nessuno, e i casi semantici di
+  `sic verify` lo controllano. Il lavoro va in quest'ordine: prima il kit, poi lo
+  spostamento nel driver di ciò che passava dai pack, poi la rimozione dei pack, così
+  che nessuna garanzia vada persa per strada
+  ([#44](https://github.com/massimilianoenea/siclang/issues/44)).
+- **Perché:** un generatore per ogni linguaggio e stack non scalava (circa 10.000 righe
+  per due linguaggi) e limitava i progetti a quei linguaggi. Gli esperimenti su
+  shopping-list (6 dicembre 2026) hanno mostrato un backend scritto a mano su un piccolo
+  runtime verde al primo colpo dopo tre modifiche alla specifica, senza righe della spec
+  scritte a mano, e ogni difetto sfuggito trovato dagli esempi della specifica, che il
+  contratto dei pack lasciava alla traduzione del pack.
+- **Scartato:** tenere i generatori (A); un backend scritto a mano senza runtime (B: le
+  righe della spec copiate nel codice si rompono a ogni modifica del testo); un runtime
+  fornito da SicLang e richiesto da `sic`, che farebbe di SicLang una libreria e
+  riporterebbe un elenco di linguaggi supportati; tenere i pack come implementazioni di
+  riferimento facoltative, che lascerebbe codice da mantenere che nessun progetto usa.
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.

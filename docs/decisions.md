@@ -395,6 +395,32 @@ they state the choice and the reason, and the text stands on its own.
 - **Rejected:** no check (a value outside its type reaches the client or the reactions);
   `invalid_input` or `internal` for these values.
 
+## D52 · No packs: the backend is project code, verified through the driver (06/12/2026)
+- **Choice:** SicLang generates no backend. The code-generating packs (TypeScript with
+  Drizzle, Rust, Postgres) are removed; the backend is project code, written by the AI in
+  `native/<target>/` in the language and with the libraries the project chooses, and
+  `sic verify` checks it only through `sic-driver@0.1`. `sic` runs every example of the
+  specification itself through the driver and compares answers and data with the
+  reference interpreter, and the random sessions add the data that exposes the
+  language's edges. The semantics of the language (ranges, case-insensitive text,
+  timestamps, error codes, the line of every error read from the IR, the order of the
+  checks) is written by the project's AI as a small runtime, following
+  `docs/runtime.md`; SicLang ships none, and the semantic cases of `sic verify` check it.
+  The work is done in this order: first the kit, then moving into the driver what went
+  through packs, then removing the packs, so that no guarantee is lost on the way
+  ([#44](https://github.com/massimilianoenea/siclang/issues/44)).
+- **Why:** one generator per language and stack did not scale (about 10,000 lines for
+  two languages) and limited projects to those languages. Experiments on shopping-list
+  (December 6, 2026) showed a hand-written backend on a small runtime green on the first
+  try after three changes to the specification, with no spec line written by hand, and
+  every escaped defect found by the specification's examples, which the pack contract
+  left to the pack's own translation.
+- **Rejected:** keeping the generators (A); a backend written by hand with no runtime
+  (B: spec lines copied into the code break at every change to the text); a runtime
+  shipped by SicLang and required by `sic`, which would make SicLang a library and bring
+  back a list of supported languages; keeping the packs as optional reference
+  implementations, which would leave code to maintain that no project needs.
+
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the
   ideas until a project asks for them again.
