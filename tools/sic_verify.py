@@ -35,8 +35,13 @@ is checked by verify_backend, only through the drivers it declares: the build, o
 then for each driver every example of the spec sent as requests (its given as seeds, its
 call, schedule or logic), each on a fresh driver and compared with the interpreter; the
 cases of each logic block (sic_lock.cases) through `logic`, whose output must meet the
-guarantees; and the random sessions, where now and then a few calls run `together` and
-must give the answers and data of some serial order of them.
+guarantees; the language's semantics (tools/sic_semantics.py), a fixed list of requests
+from the IR that pins down trim, length, case, the order of texts, the forms of times and
+integers, ids written as floats and the order of the checks; and the random sessions,
+where now and then a few calls run `together` and must give the answers and data of some
+serial order of them. The sessions aim at the spec's edges (tools/sic_edges.py): times on
+a comparison with now, Integer operands at the ends of the range, case collisions under
+the same parent, ties on sort keys.
 """
 
 from __future__ import annotations
@@ -63,6 +68,7 @@ sys.path.insert(0, str(ROOT / "targets" / "driver"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import contract  # noqa: E402
+import sic_edges  # noqa: E402
 import sic_reference as R  # noqa: E402
 import sic_run as run  # noqa: E402
 
@@ -83,11 +89,17 @@ NEAR = {"int": [2.5, -0.5, 1e-9, 9007199254740992, -9007199254740992, 9007199254
 WEIRD = ["x", "", 2.5, 3.0, True, False, None, [], {}, -1, 0, 10**20, 9007199254740993, 1e300,
          "2026-01-01T00:00:00Z", 999999, [1, 2], {"a": 1}]
 INPUTS = [[], "x", 5, True, [{}]]  # inputs that are no object
+NUDGE = [0, 0, 0, 0, 1, -1]  # milliseconds from the edge of a comparison with now: on it, mostly
 LINES = ["{", "[]", "5", '"x"', "null", '{"call": "X", "input": {"a": NaN}}', '{"nope": 1}']  # odd lines
 
 
 def show_time(t: datetime) -> str:
     return R.show_time(t)
+
+
+def contract_time(v) -> bool:
+    """A timestamp as the wire writes it."""
+    return isinstance(v, str) and R.TIME.match(v) is not None
 
 
 # What the targets are given.
@@ -162,12 +174,16 @@ class Values:
     """Random JSON values of the spec's types, biased towards their edges and towards
     collisions (a few texts, a few emails, the records that exist)."""
 
-    def __init__(self, ir: dict, rnd: random.Random, ids):
+    def __init__(self, ir: dict, rnd: random.Random, ids, times=None):
+        """ids(entity): the ids that exist; times(): the timestamps in the data."""
         self.ir, self.rnd, self.ids = ir, rnd, ids
+        self.times = times or (lambda: [])
         self.strict = False  # only valid values: for the first records
         self.recent: list[datetime] = []  # the timestamps of the value being built
         self.texts, emails = literals(ir)
         self.emails = emails + [f"u{i}@example.com" for i in range(6 - len(emails))]
+        # the spans the spec writes (hours(8), days(7)): two times that far apart, or 1 ms off
+        self.spans = sorted(sic_edges.edges(ir).spans)
 
     def instant(self) -> datetime:
         """A few days around BASE, in office hours: times that compare with each other."""
@@ -177,24 +193,44 @@ class Values:
 
     def time(self) -> str:
         """A timestamp; within one record or request, often shortly after the previous
-        one (a start and an end)."""
+        one (a start and an end), or one of the spec's spans after it; now and then a
+        time already in the data, or one span from it, give or take 1 ms."""
         rnd = self.rnd
-        if self.recent and rnd.random() < 0.7:
-            t = self.recent[-1] + timedelta(minutes=rnd.choice([30, 60, 90, 120, 240, 480, 540, -60, 0]))
+        x = rnd.random()
+        known = self.times() if x >= 0.85 else []
+        if self.recent and x < 0.7:
+            if self.spans and rnd.random() < 0.25:
+                gap = rnd.choice(self.spans) + timedelta(milliseconds=rnd.choice([0, 0, 1, -1]))
+            else:
+                gap = timedelta(minutes=rnd.choice([30, 60, 90, 120, 240, 480, 540, -60, 0]))
+            t = self.recent[-1] + gap
+        elif known:
+            t = rnd.choice(known) + rnd.choice([timedelta(0)] * 3 + [s * k for s in self.spans for k in (1, -1)]) \
+                + timedelta(milliseconds=rnd.choice([0, 0, 1, -1]))
+            if not run.MIN_TIME <= t <= run.MAX_TIME:
+                t = self.instant()
         else:
             t = self.instant()
         self.recent.append(t)
         return show_time(t)
 
-    def of(self, tref: dict, constraints: dict | None = None, depth: int = 0):
+    def of(self, tref: dict, constraints: dict | None = None, depth: int = 0, big: bool = False):
+        """big: an Integer that `+` or `-` adds up: often at the edge of the type's range."""
         rnd = self.rnd
         if tref.get("optional") and rnd.random() < 0.25:
             return None
         kind = tref["kind"]
         if kind == "alias":
             alias = self.ir["types"][tref["name"]]
-            return self.of({**alias["base"], "optional": False}, {**(alias.get("constraints") or {}), **(constraints or {})}, depth)
+            return self.of({**alias["base"], "optional": False}, {**(alias.get("constraints") or {}), **(constraints or {})},
+                           depth, big)
         c = constraints or {}
+        if kind == "scalar" and big and tref["name"] == "Integer" and rnd.random() < 0.4:
+            low, high = c.get("min"), c.get("max")
+            edges = [v for v in (run.MAX_INT, run.MAX_INT - 1, -run.MAX_INT, -run.MAX_INT + 1)
+                     if (low is None or v >= low) and (high is None or v <= high)]
+            if edges:
+                return rnd.choice(edges)
         if kind == "scalar":
             return self.scalar(tref["name"], c)
         if kind == "enum":
@@ -203,7 +239,9 @@ class Values:
             ids = self.ids(tref["name"])
             if not ids or (not self.strict and rnd.random() < 0.05):
                 return (max(ids) if ids else 0) + rnd.randint(1, 50)
-            return rnd.choice(ids)
+            # often one of the first two: records pile up under a few parents (siblings
+            # that a read sorts, merges and unique keys compare)
+            return rnd.choice(ids[:2] if rnd.random() < 0.4 else ids)
         if kind == "list":
             n = rnd.choice([0, 1, 1, 2, 3]) if depth == 0 else rnd.randint(0, 1)
             return [self.of(tref["of"], None, depth + 1) for _ in range(n)]
@@ -259,9 +297,186 @@ class Requests:
         self.calls = contract.calls(ir)
         self.allowed = contract.allowed(ir)
         self.ents = contract.entities(ir)
-        self.values = Values(ir, rnd, self.ids)
+        self.edges = sic_edges.edges(ir)
+        self.values = Values(ir, rnd, self.ids, self.known_times)
         self.order = order(ir)
         self.decks: dict[str, list] = {}
+        self.pending: Step | None = None  # a request that follows the one just drawn
+
+    # The edges of the spec (tools/sic_edges.py): values on them, from the data.
+
+    def known_times(self) -> list[datetime]:
+        """The timestamps the records hold."""
+        rows = self.ref.driver.it.store.rows
+        return [r[f] for e, f in self.edges.times for r in rows.get(e, {}).values() if isinstance(r.get(f), datetime)]
+
+    def sibling(self, entity: str, field: str, near: list):
+        """The value, as JSON, of field in a record of entity that points to one of the
+        records near (a sibling: the same list, the same household), else in any record
+        of entity; None when no record has one."""
+        store = self.ref.driver.it.store
+        rows = [r for r in store.rows.get(entity, {}).values() if r.get(field) is not None]
+        close = [r for r in rows if set(refs_in(list(r.values()))) & set(near)]
+        pool = close or rows
+        if not pool:
+            return None
+        enc = R.Encoder(self.ref.driver.it, self.ents)
+        return enc.value(self.ents[entity]["fields"][field], self.rnd.choice(pool)[field])
+
+    def other_case(self, text: str) -> str:
+        """The text in another case, when it has letters."""
+        shapes = [x for x in (text.upper(), text.lower(), text.swapcase(), text.capitalize(), text.title())
+                  if x != text]
+        return self.rnd.choice(shapes) if shapes else text
+
+    def edge_value(self, fields: list[tuple[str, str]], near: list, insensitive: bool):
+        """A value already in the data for one of fields (entity, field), of a sibling
+        first; in another case if the text is case-insensitive. NOPE when there is none."""
+        entity, field = self.rnd.choice(fields)
+        v = self.sibling(entity, field, near)
+        if v is None:
+            return NOPE
+        return self.other_case(v) if insensitive and isinstance(v, str) else v
+
+    def field_value(self, entity: str, field: str, spec: dict, near: list):
+        """A value for a field of a record written directly."""
+        key = (entity, field)
+        if key in self.edges.ci_fields and self.rnd.random() < 0.35:
+            v = self.edge_value([key], near, True)
+            if v is not NOPE:
+                return v
+        elif key in self.edges.sort_fields and self.rnd.random() < 0.35:
+            v = self.edge_value([key], near, False)
+            if v is not NOPE:
+                return v
+        return self.values.of(spec["type"], spec.get("constraints"), big=key in self.edges.big_fields)
+
+    def input_value(self, op: str, p: str, spec: dict, near: list):
+        """A value for an input of an operation: a case-insensitive text often takes
+        another case of a text of the same type in the data; an input named as a field an
+        order sorts by, of its type, often takes a value of that field."""
+        if (op, p) in self.edges.ci_inputs and self.rnd.random() < 0.35:
+            alias = spec["type"].get("name") if spec["type"]["kind"] == "alias" else None
+            same = [(e, f) for e, f in sorted(self.edges.ci_fields)
+                    if alias is None or self.ir["entities"][e]["fields"][f]["type"].get("name") == alias]
+            if same:
+                v = self.edge_value(same, near, True)
+                if v is not NOPE:
+                    return v
+        sorts = [(e, f) for e, f in sorted(self.edges.sort_fields) if f == p
+                 and self.ir["entities"][e]["fields"][f]["type"].get("name") == spec["type"].get("name")]
+        if sorts and self.rnd.random() < 0.3:
+            v = self.edge_value(sorts, near, False)
+            if v is not NOPE:
+                return v
+        compared = sorted(self.edges.compared.get((op, p), ()))
+        if compared and self.rnd.random() < 0.3:
+            v = self.edge_value(compared, [], False)
+            if isinstance(v, str) and contract_time(v):
+                v = show_time(R.parse_time(v, p) + timedelta(milliseconds=self.rnd.choice([0, 0, 1, -1])))
+            if v is not NOPE:
+                return v
+        return self.values.of(spec["type"], spec.get("constraints"), big=(op, p) in self.edges.big_inputs)
+
+    def boundary_now(self, scope: tuple[str, str], body=None) -> str | None:
+        """A time on the edge of a comparison of the spec with now (`x < now - days(7)`):
+        for a record (one for which the read's where changes there, when it can be told)
+        or for the input's record, exactly there or 1 ms either side. None if there is
+        none."""
+        return self.boundary(scope, body)[0]
+
+    def boundary(self, scope: tuple[str, str], body=None, anchors=None) -> tuple[str | None, bool]:
+        """boundary_now (on the given anchors, by default all those of scope), and whether a
+        record is on the edge of its read's where."""
+        it = self.ref.driver.it
+        found = []
+        for a in self.edges.anchors.get(scope, []) if anchors is None else anchors:
+            if a.root == "input":
+                env = self.input_env(scope[1], body)
+                if env is None:
+                    continue
+                try:
+                    t = it.ev(a.field, env)
+                except Exception:  # noqa: BLE001
+                    continue
+                if isinstance(t, datetime):
+                    found.append((t - a.offset, True))
+                continue
+            row = a.sel["row"]
+            for ref in it.store.all(a.sel["entity"]):
+                try:
+                    t = it.ev(a.field, {row: ref})
+                except Exception:  # noqa: BLE001
+                    continue
+                if not isinstance(t, datetime):
+                    continue
+                t0, edge = t - a.offset, True
+                if scope[0] == "schedule" and "where" in a.sel:
+                    seen = set()
+                    for d in (-1, 0, 1):
+                        try:
+                            seen.add(bool(it.eval(a.sel["where"], {"now": t0 + timedelta(milliseconds=d), row: ref})))
+                        except Exception:  # noqa: BLE001
+                            seen.add(None)
+                    edge = len(seen) > 1
+                found.append((t0, edge))
+        edges = [t for t, edge in found if edge]
+        pool = edges or [t for t, _ in found]
+        if not pool:
+            return None, False
+        t = self.rnd.choice(pool) + timedelta(milliseconds=self.rnd.choice(NUDGE))
+        return (show_time(t), bool(edges)) if run.MIN_TIME <= t <= run.MAX_TIME else (None, False)
+
+    def edge_seed(self, a: sic_edges.Anchor) -> tuple[Step, datetime] | None:
+        """When no record is on the edge of a schedule's read (the schedule itself takes
+        them off: it expires the requests whose time has come): a record written
+        directly that is, a copy of one of the read's entity in a state that puts it
+        there, tried on the interpreter. (the seed, the instant of the edge) or None."""
+        it = self.ref.driver.it
+        if a.root == "input" or "where" not in a.sel:
+            return None
+        entity, row = a.sel["entity"], a.sel["row"]
+        refs = it.store.all(entity)
+        if not refs:
+            return None
+        rec = R.Encoder(it, self.ents).record(self.rnd.choice(refs))
+        states = list(self.ents[entity]["states"] or [None])
+        self.rnd.shuffle(states)
+        for state in states:
+            msg = {"seed": entity, "values": {k: v for k, v in rec.items() if k not in ("id", "state")},
+                   "now": show_time(self.values.instant())}
+            if state is not None:
+                msg["state"] = state
+            step = Step("seed", msg)
+            snap = it.store.snapshot()
+            try:
+                answer = self.ref.send(step)
+                if "ok" not in answer:
+                    continue
+                new = run.Ref(entity, answer["ok"])
+                t0 = it.ev(a.field, {row: new}) - a.offset
+                seen = {bool(it.eval(a.sel["where"], {"now": t0 + timedelta(milliseconds=d), row: new}))
+                        for d in (-1, 0, 1)}
+            except Exception:  # noqa: BLE001
+                continue
+            finally:
+                it.store.restore(snap)
+            if len(seen) > 1:
+                return step, t0
+        return None
+
+    def input_env(self, name: str, body) -> dict | None:
+        """{"input": the inputs as the operation reads them}, or None if they are not valid."""
+        c = next((c for c in self.calls if c["name"] == name), None)
+        if c is None or not isinstance(body, dict):
+            return None
+        it, op = self.ref.driver.it, self.ir["operations"][name]
+        try:
+            raw = R.decode_object(c["input"], body, "input")
+            return {"input": {p: it.coerce(s["type"], raw.get(p, s.get("default")), s.get("constraints"), p)
+                              for p, s in op["input"].items()}}
+        except Exception:  # noqa: BLE001
+            return None
 
     def draw(self, key: str, pool: list):
         """The next of a shuffled pool, reshuffled once used up: every broken value of
@@ -333,10 +548,12 @@ class Requests:
         decl = self.ir["entities"][entity]
         values = {}
         self.values.recent = []
+        near: list = []
         for f, spec in decl["fields"].items():
             if "default" in spec and f != target and rnd.random() < 0.3:
                 continue
-            values[f] = self.values.of(spec["type"], spec.get("constraints"))
+            values[f] = self.field_value(entity, f, spec, near)
+            near += [run.Ref(t["name"], i) for t, i in typed_ids(self.ir, spec["type"], values[f])]
         msg = {"seed": entity, "values": values}
         states = (decl.get("states") or {}).get("values")
         if states and rnd.random() < 0.7:
@@ -374,14 +591,17 @@ class Requests:
         op = self.ir["operations"][r["name"]]
         body = {}
         self.values.recent = []
+        refs: list = []
         for p, spec in op["input"].items():
             if ("default" in spec or spec["type"].get("optional")) and p != target and rnd.random() < 0.3:
                 continue
-            body[p] = self.values.of(spec["type"], spec.get("constraints"))
-        near = self.near_users([run.Ref(t["name"], i) for p, v in body.items()
-                                for t, i in typed_ids(self.ir, op["input"][p]["type"], v)])
+            body[p] = self.input_value(r["name"], p, spec, refs)
+            refs += [run.Ref(t["name"], i) for t, i in typed_ids(self.ir, spec["type"], body[p])]
+        near = self.near_users(refs)
         blank = not any(not (spec["type"].get("optional") or "default" in spec) for spec in op["input"].values())
         msg = {"call": r["name"], "input": body, **self.who(near)}
+        if rnd.random() < 0.4 and ("call", r["name"]) in self.edges.anchors:
+            msg["now"] = self.boundary_now(("call", r["name"]), body) or msg["now"]
         if kind == "drop" and target is not None:
             body.pop(target)
         elif kind == "extra":
@@ -426,6 +646,9 @@ class Requests:
 
     def next(self) -> Step:
         rnd = self.rnd
+        if self.pending is not None:
+            step, self.pending = self.pending, None
+            return step
         if self.together and rnd.random() < 0.05:
             return self.batch()
         x = rnd.random()
@@ -439,7 +662,21 @@ class Requests:
             return self.seed(broken=rnd.random() < 0.4)
         if x < 0.94 and self.ir["schedules"]:
             name = rnd.choice(list(self.ir["schedules"]) * 4 + ["Nope"])
-            return Step("schedule", {"schedule": name, "now": self.who()["now"]})
+            now = self.who()["now"]
+            anchors = self.edges.anchors.get(("schedule", name))
+            if anchors and rnd.random() < 0.8:
+                a = rnd.choice(anchors)  # one comparison at a time: each gets its edge
+                t, edge = self.boundary(("schedule", name), anchors=[a])
+                prepared = self.edge_seed(a) if not edge else None
+                if prepared:
+                    # the record first, then the schedule on its edge
+                    seed, t0 = prepared
+                    t0 += timedelta(milliseconds=rnd.choice(NUDGE))
+                    if run.MIN_TIME <= t0 <= run.MAX_TIME:
+                        self.pending = Step("schedule", {"schedule": name, "now": show_time(t0)})
+                        return seed
+                now = t or now
+            return Step("schedule", {"schedule": name, "now": now})
         odd = self.draw("odd", [{"call": "Nope", "input": {}}, {"allowed": "Nope", "input": {}}, {"schedule": ""},
                                 {"call": 5}, {"seed": "Nope"}] + LINES)
         if isinstance(odd, str):
@@ -800,8 +1037,8 @@ class Ids:
         if not isinstance(m, dict):
             return step
         new = dict(m)
-        if self._id(m.get("user")):
-            new["user"] = self.to_server("User", m["user"])
+        if self._id(m.get("user")) or isinstance(m.get("user"), float):
+            new["user"] = self.to_server("User", m["user"])  # 1.0 is the user 1 to the interpreter
         elif self.text and isinstance(m.get("user"), str):
             new["user"] = [m["user"]]  # not an id for the interpreter, not one for the server
         if step.kind == "seed" and m.get("seed") in self.ents and isinstance(m.get("values"), dict):
@@ -1205,8 +1442,11 @@ def play(steps, reference, server, props: Properties, stop_at_first: bool = True
                 if linked and ids.linked(props.ir):
                     return Failure(server.name, i, "differs", ids.linked(props.ir))
                 dump = dump["ok"]
+            # the data's properties once: the server's data are the interpreter's by now, and
+            # data that did not change still have them
+            checked = key == "srv" or step.kind == "dump" or dump == before[key]
             problem = (props.answer(step, ans) or props.change(step, ans, before[key], dump)
-                       or (props.data(dump) if step.kind != "dump" else None))
+                       or (None if checked else props.data(dump)))
             if problem:
                 return Failure(who, i, "property", problem)
             before[key] = dump
@@ -1805,6 +2045,21 @@ def backend_logic(ir: dict, driver: Backend, n_cases: int) -> list[tuple[bool, s
     return results
 
 
+def backend_semantics(ir: dict, driver: Backend, props: Properties) -> tuple[bool, str]:
+    """The language's semantics (tools/sic_semantics.py): a fixed list of requests from the
+    IR, on a fresh driver, each compared with the interpreter."""
+    import sic_semantics
+
+    server = driver.start()
+    try:
+        n, bad = sic_semantics.check(ir, server, props)
+    finally:
+        server.stop()
+    if bad:
+        return False, f"{len(bad)} case(s) differ (of the first {n})\n" + "\n".join(bad)
+    return True, f"{n} cases"
+
+
 def backend_session(ir: dict, server, rnd: random.Random, steps: int, props: Properties, stats: dict):
     """A random session on one driver: the records of the world, then steps requests,
     now and then a few run together. (failure or None, the steps played)."""
@@ -1857,6 +2112,9 @@ def verify_backend(project: Path, ir: dict, backend, drivers: list[str] | None =
             for ok, msg in backend_logic(ir, driver, cases):
                 bad += not ok
                 out(f"{'OK  ' if ok else 'FAIL'} {name}: {msg}")
+            ok, msg = backend_semantics(ir, driver, props)
+            bad += not ok
+            out(f"{'OK  ' if ok else 'FAIL'} {name}: the language's semantics" + (f" ({msg})" if ok else f": {msg}"))
             for session in range(sessions):
                 server = driver.start()
                 try:

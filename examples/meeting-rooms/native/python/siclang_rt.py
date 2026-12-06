@@ -429,9 +429,11 @@ class Values:
                 return check_instant(v, at)
             raise bad(at, "not an instant")
         if name == "Duration":
-            if not _is_num(v) or (isinstance(v, float) and not v.is_integer()):
-                raise bad(at, "not a duration in milliseconds")
-            return check_duration(int(v), at)
+            # milliseconds within the range of Integer, as the interpreter reads them: only
+            # a span the spec computes (days(n), a sum) must fit in years 1-9999
+            if not _is_num(v) or (isinstance(v, float) and not v.is_integer()) or not -MAX_INT <= v <= MAX_INT:
+                raise bad(at, "not a duration in milliseconds within ±(2^53 - 1)")
+            return int(v)
         raise bad(at, f"unknown type {name}")
 
     def ref(self, v, entity, at, phase=(1, 2), wire=False):

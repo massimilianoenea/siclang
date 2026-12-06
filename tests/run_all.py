@@ -29,7 +29,7 @@ PY = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema"
 CHECKS = {
     "check_screens_gate": 3.9, "check_design": 2.5, "check_ids": 0.8, "check_backend": 0.6, "check_mutations": 0.5,
     "examples": 0.4, "check_variance": 0.4, "check_autofix": 0.3, "check_distribution": 0.3, "check_docs": 0.3,
-    "check_maps": 0.1, "check_schedules": 0.1, "check_screens": 0.1,
+    "check_maps": 0.1, "check_schedules": 0.1, "check_screens": 0.1, "check_edges": 0.3,
 }
 
 
