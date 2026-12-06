@@ -37,7 +37,6 @@ import socket
 import subprocess
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 import sic_reference as R
@@ -85,6 +84,7 @@ def answers(url: str) -> bool:
     """Whether a server answers at url: any HTTP answer counts, an error page too."""
     import ssl
     import urllib.error
+    import urllib.request
 
     try:
         urllib.request.urlopen(url, timeout=2, context=ssl._create_unverified_context())

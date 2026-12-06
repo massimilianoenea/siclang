@@ -745,7 +745,7 @@ class Checker:
             return BOOL
         if name == "date":
             if len(args) != 1:
-                self.err("E0106", f"date() takes one argument, as in date(now) or date(\"2026-12-05\")")
+                self.err("E0106", "date() takes one argument, as in date(now) or date(\"2026-12-05\")")
                 return DAY
             a = args[0]
             if a[0] == "lit" and a[1] == "string":
@@ -1169,7 +1169,7 @@ def check_decl(p: Project, d):
             t = p.resolve(ref, c, path + [name])
             if isinstance(spec, dict):
                 if "on_delete" in spec and t.kind != "entity":
-                    c.err("E0210", f"on_delete applies only to a reference to an entity", path + [name, "on_delete"])
+                    c.err("E0210", "on_delete applies only to a reference to an entity", path + [name, "on_delete"])
                 if "case" in spec and CATEGORY.get(t.name) != "text":
                     c.err("E0210", "case applies only to text", path + [name, "case"])
 

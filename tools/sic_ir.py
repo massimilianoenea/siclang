@@ -17,9 +17,8 @@ The shape is described in docs/ir.md.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-from sic_check import (DEFAULT_PAGE, PAGE, SCALARS, Ty, conjuncts, page_entity, points_to_records,  # noqa: F401
+from sic_check import (DEFAULT_PAGE, PAGE, SCALARS, Ty, page_entity, points_to_records,
                        possible_errors, restricts, snake, to_cel)
 
 IR_VERSION = "sic-ir/0.1"
