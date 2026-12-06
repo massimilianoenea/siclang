@@ -43,7 +43,7 @@ class SpecError(Exception):
         super().__init__(code)
         self.code = code
         self.detail = detail
-        self.at = at  # the spec line of the rule that rejected: docs/observability.md
+        self.at = at  # the spec line of the rule that rejected: docs/runtime.md
 
 
 def located(at: str | None, fn):
