@@ -6,16 +6,17 @@ SicLang is a specification language. It says **what** an application does (entit
 operations, rules, permissions, errors, examples) and **proves** that what was built does
 it. It leaves **how** entirely open: no library, server, database, login or architecture
 is imposed. The AI writes the specification and a developer reviews it; `sic`, the
-toolchain, checks it, generates its backend, and verifies that every target does exactly
-what the specification says. The specification depends on no programming language: a
-target pack translates it into one. Today there are two, TypeScript and Rust; a pack for
-another language goes through the same tests, and the specification does not change.
+toolchain, checks it and verifies that the backend does exactly what the specification
+says. The specification depends on no programming language: the AI writes the backend in
+the language the project chooses (the examples have one in TypeScript and one in
+Python), and `sic` verifies it the same way, through a driver that runs every example
+and thousands of random requests against the reference interpreter.
 
-SicLang is not a framework or a library. It contains four things: the language, the
-checks, the mechanical translation of the specification, and the contracts that make
-verification possible. Everything else (transport, login, user interface, integrations)
-is project code, written by the AI with the libraries chosen for that project, and the
-gates check it.
+SicLang is not a framework or a library, and it generates no code. It contains four
+things: the language, the checks, the language's semantics as the reference interpreter
+defines them, and the contracts that make verification possible. Everything else (the
+backend, transport, login, user interface, integrations) is project code, written by the
+AI with the libraries chosen for that project, and the gates check it.
 
 ## What a specification looks like
 
@@ -64,24 +65,23 @@ error leads to the line of the rule that raised it.
 
 ## Try it
 
-You need [uv](https://docs.astral.sh/uv/); the targets need Node and npm (TypeScript) or a
-Rust toolchain. `sic` and the packs are not on PyPI yet: use them from a checkout of
-[the repository](https://github.com/massimilianoenea/siclang). They run on macOS and
-Linux.
+You need [uv](https://docs.astral.sh/uv/); the shopping list's backend needs Node 24 or
+newer and npm, the meeting rooms' only Python 3. `sic` is not on PyPI yet: use it from a
+checkout of [the repository](https://github.com/massimilianoenea/siclang). It runs on
+macOS and Linux.
 
 ```bash
 git clone https://github.com/massimilianoenea/siclang && cd siclang
 alias sic='uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py'
 sic check examples/shopping-list
 sic test examples/shopping-list
-sic build examples/shopping-list typescript
 sic verify examples/shopping-list
 ```
 
 `check` checks the specification; `test` runs its examples on the reference interpreter;
-`build` generates the backend in `examples/shopping-list/.sic/build/typescript`; `verify`
-puts every target through the same tests (the examples, and sessions of random requests
-compared with the interpreter; on Postgres too with `SIC_DATABASE_URL`).
+`verify` builds the project's backend (`examples/shopping-list/native/typescript`) and
+puts it, through each of its drivers, through the same tests: the examples, the cases of
+its free logic, and sessions of random requests compared with the interpreter.
 
 ## The documentation
 
@@ -89,21 +89,17 @@ compared with the interpreter; on Postgres too with `SIC_DATABASE_URL`).
 | --- | --- |
 | [Syntax](syntax.md) | The language reference, v0.1 |
 | [IR](ir.md) | The intermediate representation and the reference interpreter |
-| [Targets](targets.md) | How a target pack generates code from the IR |
-| [Driver](driver.md) | The `sic-driver@0.1` contract through which `sic` tests a target |
-| [Verify](verify.md) | How `sic verify` proves that a target does what the specification says |
-| [Project code](native.md) | What the project writes in `native/`, and the hooks |
+| [Runtime](runtime.md) | The language's semantics, precisely, for whoever writes a backend |
+| [Driver](driver.md) | The `sic-driver@0.1` contract through which `sic` tests the backend |
+| [Verify](verify.md) | How `sic verify` proves that the backend does what the specification says |
+| [Project code](native.md) | The backend and everything else the project writes in `native/` |
 | [Screens](screens.md) | The user interface, its contract and the screens gate |
-| [Observability](observability.md) | Errors that name their line in the specification |
 | [Auto-fix](autofix.md) | From an incident in production to a tested fix |
-| [Upgrade](upgrade.md) | Moving a project to another version of a pack |
-| [Migrations](migrations.md) | How the database follows the specification |
-| [Distribution](distribution.md) | Where packs come from, and the lockfile |
+| [Distribution](distribution.md) | Installing `sic` |
 | [Plan](plan.md) | Vision, rule, completed phases and open milestones |
 | [Decisions](decisions.md) | The decision log (D1, D2, …) |
 
 Work is tracked on the [roadmap board](https://github.com/users/massimilianoenea/projects/3).
-`sic`, the packs and the rest of the repository are under
+`sic` and the rest of the repository are under
 [Apache-2.0](https://github.com/massimilianoenea/siclang/blob/main/LICENSE); what a
-project receives from SicLang (the generated code and the runtime files copied into the
-build) is under [0BSD](https://github.com/massimilianoenea/siclang/blob/main/LICENSE-0BSD).
+project writes, its backend included, belongs to the project.

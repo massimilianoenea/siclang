@@ -8,16 +8,18 @@ SicLang è un linguaggio di specifica. Dice **cosa** fa un'applicazione (entità
 regole, permessi, errori, esempi) e **prova** che quello che è stato costruito lo fa. Su
 **come** è fatta lascia libertà totale: nessuna libreria, server, database, login o
 architettura è imposta. La specifica la scrive l'AI e la rilegge uno sviluppatore; `sic`,
-la toolchain, la controlla, ne genera il backend e verifica che ogni target faccia
-esattamente quello che la specifica dice. La specifica non dipende da nessun linguaggio di
-programmazione: è un target pack a tradurla in uno. Oggi ce ne sono due, TypeScript e
-Rust; un pack per un altro linguaggio passa gli stessi test, e la specifica non cambia.
+la toolchain, la controlla e verifica che il backend faccia esattamente quello che la
+specifica dice. La specifica non dipende da nessun linguaggio di programmazione: il
+backend lo scrive l'AI nel linguaggio che il progetto sceglie (gli esempi ne hanno uno in
+TypeScript e uno in Python), e `sic` lo verifica sempre allo stesso modo, attraverso un
+driver che esegue ogni esempio e migliaia di richieste casuali confrontandole con
+l'interprete di riferimento.
 
-SicLang non è un framework né una libreria. Contiene quattro cose: il linguaggio, i
-controlli, la traduzione meccanica della specifica e i contratti che rendono possibile la
-verifica. Tutto il resto (trasporto, login, interfaccia, integrazioni) è codice del
-progetto, scritto dall'AI con le librerie scelte per quel progetto, e i gate lo
-controllano.
+SicLang non è un framework né una libreria, e non genera codice. Contiene quattro cose:
+il linguaggio, i controlli, la semantica del linguaggio come la definisce l'interprete di
+riferimento e i contratti che rendono possibile la verifica. Tutto il resto (il backend,
+trasporto, login, interfaccia, integrazioni) è codice del progetto, scritto dall'AI con le
+librerie scelte per quel progetto, e i gate lo controllano.
 
 ## Com'è una specifica
 
@@ -66,9 +68,9 @@ errore a runtime porta alla riga della regola che l'ha dato.
 
 ## Provarlo
 
-Serve [uv](https://docs.astral.sh/uv/); per i target servono Node e npm (TypeScript) o
-una toolchain Rust. `sic` e i pack non sono ancora su PyPI: si usano da un checkout, gira
-su macOS e Linux.
+Serve [uv](https://docs.astral.sh/uv/); il backend della lista della spesa vuole Node 24
+o più recente e npm, quello delle sale riunioni solo Python 3. `sic` non è ancora su PyPI:
+si usa da un checkout, e gira su macOS e Linux.
 
 ```bash
 git clone https://github.com/massimilianoenea/siclang && cd siclang
@@ -87,33 +89,31 @@ sic test examples/shopping-list
 ```
 
 ```bash
-sic build examples/shopping-list typescript
-```
-
-```bash
 sic verify examples/shopping-list
 ```
 
 `check` controlla la specifica; `test` ne esegue gli esempi sull'interprete di
-riferimento; `build` genera il backend in `examples/shopping-list/.sic/build/typescript`;
-`verify` prova ogni target con gli stessi test (esempi e sessioni di richieste casuali
-confrontate con l'interprete; con `SIC_DATABASE_URL` anche su Postgres).
+riferimento; `verify` esegue il build del backend del progetto
+(`examples/shopping-list/native/typescript`) e lo prova, attraverso ognuno dei suoi
+driver, con gli stessi test: gli esempi, i casi della sua logica libera e sessioni di
+richieste casuali confrontate con l'interprete.
 
 ## Come funziona
 
 - **La specifica** diventa una rappresentazione intermedia (IR) con un interprete di
   riferimento, che ne è la semantica.
-- **I target pack** (oggi TypeScript e Rust) generano dalla IR un servizio senza
-  trasporto, in modo deterministico, e un driver (`sic-driver@0.1`) con cui `sic` lo
-  prova. Come si raggiunge da fuori lo decide il progetto, in `native/`.
-- **La logica libera** la scrive l'AI che lavora sul progetto; `sic lock` la prova contro
-  le garanzie della specifica prima di fissarla nel lockfile. `sic` non chiama mai un
-  modello.
+- **Il backend** è codice del progetto, in `native/`: lo scrive l'AI nel linguaggio e
+  con le librerie che il progetto sceglie, con un piccolo runtime della semantica del
+  linguaggio che legge la IR. Il manifest nomina i driver (`sic-driver@0.1`) con cui
+  `sic` lo prova; SicLang non genera codice.
+- **`sic verify`** esegue ogni esempio della specifica attraverso ogni driver, i casi
+  della logica libera contro le sue garanzie e sessioni casuali, confrontando ogni
+  risposta e tutti i dati con l'interprete. `sic` non chiama mai un modello.
 - **L'interfaccia** è codice del progetto; il gate delle schermate esegue gli esempi
-  della specifica attraverso di essa, in un browser.
-- **In produzione** ogni errore nomina la riga della specifica; `sic explain` traduce uno
-  stack trace, e `sic fix` porta un incidente a una riproduzione e, quando si può, a una
-  correzione provata.
+  della specifica attraverso di essa, in un browser, sul backend del progetto.
+- **In produzione** ogni errore nomina la riga della specifica, letta dalla IR;
+  `sic fix` porta un incidente a una riproduzione e, quando si può, a una correzione
+  provata.
 
 ## Documentazione
 
@@ -125,22 +125,20 @@ documentazione italiana è in [`docs/it/`](docs/it/), quella inglese in [`docs/`
 | [Sintassi](docs/it/syntax.md) | Il riferimento del linguaggio, v0.1 |
 | [Piano](docs/it/plan.md) | Visione, regola, fasi concluse e traguardi aperti |
 | [Decisioni](docs/it/decisions.md) | Il registro delle decisioni (D1, D2, …) |
-| [Target](docs/it/targets.md), [Driver](docs/it/driver.md), [Verifica](docs/it/verify.md) | Come si genera e come si prova |
+| [Runtime](docs/it/runtime.md), [Driver](docs/it/driver.md), [Verifica](docs/it/verify.md) | Cosa deve fare un backend e come si prova |
 | [Codice del progetto](docs/it/native.md), [Schermate](docs/it/screens.md) | Cosa scrive il progetto e cosa controlla SicLang |
 
 Il lavoro si segue sulla [bacheca](https://github.com/users/massimilianoenea/projects/3).
 
 ## Stato
 
-Versione 0.1, sperimentale. Il linguaggio, i due target (TypeScript con Drizzle, Rust con
-SQL), Postgres, i gate, l'osservabilità, l'auto-fix, gli aggiornamenti dei pack e le
-migrazioni funzionano e sono provati in CI; la sintassi può ancora cambiare prima della
-1.0 ([decisione D47](docs/it/decisions.md)). Prossimi passi: la pubblicazione su PyPI e
+Versione 0.1, sperimentale. Il linguaggio, l'interprete di riferimento, la verifica di un
+backend attraverso i suoi driver, il gate delle schermate e l'auto-fix funzionano e sono
+provati in CI, su due backend di esempio (TypeScript su Node, Python); la sintassi può
+ancora cambiare prima della 1.0 ([decisione D47](docs/it/decisions.md)). Prossimi passi: la pubblicazione su PyPI e
 un nuovo progetto vero costruito da zero.
 
 ## Licenza
 
-`sic`, i pack e il resto del repository: [Apache-2.0](LICENSE). Quello che un progetto
-riceve da SicLang, cioè il codice generato e i runtime copiati nel build, è sotto
-[0BSD](LICENSE-0BSD): il progetto lo usa e lo distribuisce come vuole, senza portarsi
-dietro nessuna nota. La specifica, le schermate e `native/` sono del progetto.
+`sic` e il resto del repository: [Apache-2.0](LICENSE). SicLang non mette codice in un
+progetto: la specifica, le schermate e `native/`, backend compreso, sono del progetto.

@@ -110,9 +110,10 @@ said by the project's login, which the AI connects with a library; the descripti
 API for a typed client (in the examples `ui/openapi.json`, from which openapi-typescript
 writes the types) also belongs to the project, because it describes its transport.
 
-The gate starts the transport through the target's driver (`serve`,
-[`driver.md`](driver.md)) and pins the actor and the time of each example (`pin`), so
-every call the screen makes runs as the example says. If the project's login stops
+The gate starts the transport through one of the backend's drivers (`serve`,
+[`driver.md`](driver.md)): the first the manifest names, or the one `--driver NAME`
+names. It pins the actor and the time of each example (`pin`), so every call the screen
+makes runs as the example says. If the project's login stops
 requests before they reach the service, the project's `session` hook
 ([`native.md`](native.md)) gives the gate the actor's headers, cookies or `localStorage`
 entries, which the gate puts in the browser.
@@ -138,7 +139,7 @@ one error at a time and checks that each one has its code.
 
 ## The gate
 
-`sic test <project> --screens` runs the specification's examples through the UI
+`sic test <project> --screens [--driver NAME]` runs the specification's examples through the UI
 ([`tools/sic_ui_gate.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_ui_gate.py), with
 [`tools/gate/runner.mjs`](https://github.com/massimilianoenea/siclang/blob/main/tools/gate/runner.mjs) in Chromium). The transport and
 the UI run on any two free ports; where the machine allows only some of them (a
@@ -166,10 +167,13 @@ A value the screen does not offer (an option the dropdown does not have, a missi
 checkbox) counts as a missing button: the screen does not let the actor do it.
 
 The example runs twice, on fresh data: on the reference interpreter, like `sic test`,
-and with the screen, on the project's server: the gate builds the target that has the
-`serve` hook, starts its driver, writes the example's records, pins the actor and the
-time, and opens the UI on that server. The data after the two runs must be the same, up
-to the numbering of the ids. Each start of the server can number the records its own way
+and with the screen, on the project's server: the gate runs the backend's build once
+(with `SIC_IR`), then for each run starts a fresh driver, asks it to `serve` the
+project's transport, writes the example's records (`seed`), pins the actor and the time
+(`pin`), asks for the actor's `session` if the project has one, and opens the UI on that
+server. A driver that answers `no_such_call` to `serve` has no transport, and the gate
+says so: the screens reach the backend only through the project's transport. The data
+after the two runs (`dump`) must be the same, up to the numbering of the ids. Each start of the server can number the records its own way
 (those of an `unlinkable` entity have random ids): the gate matches them with the
 interpreter's, like `sic verify`, and opens each start with its own.
 If the API answers with an error, the screen must show it (`data-sic-error`, and
@@ -216,7 +220,7 @@ calls a model. `sic design` gives the work a beginning and an end
 ## The canvas
 
 Whoever asks for a change does not read the code: they look at the screens.
-`sic canvas <project> [-o file.html]` ([`tools/sic_canvas.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_canvas.py))
+`sic canvas <project> [-o file.html] [--driver NAME]` ([`tools/sic_canvas.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_canvas.py))
 runs the gate on the examples and writes a single HTML page, with no dependencies, with
 screenshots of each example: before, at the moment of confirmation and after, on desktop
 and on phone. Next to the screenshots are the example's steps as the gate performed
@@ -240,8 +244,8 @@ openapi-typescript, and wouter. They are choices of those projects, not of SicLa
 another project makes others.
 
 ```bash
-sic.py build examples/shopping-list typescript
-cd examples/shopping-list/.sic/build/typescript && npm install && PORT=8091 npm start
+sic.py ir examples/shopping-list
+cd examples/shopping-list && npm ci --prefix native/typescript && PORT=8091 node native/typescript/main.ts
 cd examples/shopping-list/ui && npm install && npx vite --port 5174
 ```
 

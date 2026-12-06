@@ -111,9 +111,10 @@ login del progetto, che l'AI collega con una libreria; la descrizione dell'API p
 client tipato (negli esempi `ui/openapi.json`, da cui openapi-typescript scrive i tipi) è
 anch'essa del progetto, perché descrive il suo trasporto.
 
-Il gate avvia il trasporto attraverso il driver del target (`serve`,
-[`driver.md`](driver.md)) e fissa l'attore e l'ora di ogni esempio (`pin`), così ogni
-chiamata della schermata gira come l'esempio dice. Se il login del progetto ferma le
+Il gate avvia il trasporto attraverso uno dei driver del backend (`serve`,
+[`driver.md`](driver.md)): il primo che il manifest nomina, o quello che nomina
+`--driver NOME`. Fissa l'attore e l'ora di ogni esempio (`pin`), così ogni chiamata della
+schermata gira come l'esempio dice. Se il login del progetto ferma le
 richieste prima del servizio, l'aggancio `session` del progetto
 ([`native.md`](native.md)) dà al gate le intestazioni, i cookie o le voci di
 `localStorage` dell'attore, che il gate mette nel browser.
@@ -139,7 +140,7 @@ lista della spesa un errore alla volta e controlla che ognuno abbia il suo codic
 
 ## Il gate
 
-`sic test <progetto> --screens` esegue gli esempi della specifica attraverso
+`sic test <progetto> --screens [--driver NOME]` esegue gli esempi della specifica attraverso
 l'interfaccia ([`tools/sic_ui_gate.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_ui_gate.py), con
 [`tools/gate/runner.mjs`](https://github.com/massimilianoenea/siclang/blob/main/tools/gate/runner.mjs) in Chromium). Il trasporto e
 l'interfaccia girano su due porte libere qualsiasi; dove la macchina ne permette solo
@@ -168,10 +169,14 @@ Un valore che la schermata non offre (un'opzione che la tendina non ha, una case
 manca) vale come un bottone che manca: la schermata non permette all'attore di farlo.
 
 L'esempio gira due volte, su dati nuovi: sull'interprete di riferimento, come `sic
-test`, e con la schermata, sul server del progetto: il gate costruisce il target che ha
-l'aggancio `serve`, avvia il suo driver, scrive i record dell'esempio, fissa l'attore e
-l'ora, e apre l'interfaccia su quel server. I dati dopo le due esecuzioni devono essere
-gli stessi, a meno della numerazione degli id. Ogni avvio del server può numerare i record
+test`, e con la schermata, sul server del progetto: il gate esegue una volta il build
+del backend (con `SIC_IR`), poi per ogni esecuzione avvia un driver nuovo, gli chiede di
+servire il trasporto del progetto (`serve`), scrive i record dell'esempio (`seed`), fissa
+l'attore e l'ora (`pin`), chiede la `session` dell'attore se il progetto ce l'ha, e apre
+l'interfaccia su quel server. Un driver che risponde `no_such_call` a `serve` non ha un
+trasporto, e il gate lo dice: le schermate raggiungono il backend solo attraverso il
+trasporto del progetto. I dati dopo le due esecuzioni (`dump`) devono essere gli stessi,
+a meno della numerazione degli id. Ogni avvio del server può numerare i record
 a modo suo (quelli di un'entità `unlinkable` hanno id a caso): il gate li appaia con quelli
 dell'interprete, come `sic verify`, e apre ogni avvio con i suoi.
 Se l'API risponde con un errore, la schermata deve mostrarlo (`data-sic-error`, e
@@ -218,7 +223,7 @@ chiama mai un modello. `sic design` dà al lavoro un inizio e una fine
 ## Il canvas
 
 Chi chiede una modifica non legge il codice: guarda le schermate.
-`sic canvas <progetto> [-o file.html]` ([`tools/sic_canvas.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_canvas.py))
+`sic canvas <progetto> [-o file.html] [--driver NOME]` ([`tools/sic_canvas.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_canvas.py))
 esegue il gate sugli esempi e scrive una sola pagina HTML, senza dipendenze, con le foto
 di ogni esempio: prima, al momento della conferma e dopo, al computer e al telefono.
 Accanto alle foto ci sono i passi dell'esempio come li ha fatti il gate, chi agisce,
@@ -242,8 +247,8 @@ shadcn/ui e Tailwind, TanStack Query, openapi-fetch con i tipi di openapi-typesc
 wouter. Sono scelte di quei progetti, non di SicLang: un altro progetto ne fa altre.
 
 ```bash
-sic.py build examples/shopping-list typescript
-cd examples/shopping-list/.sic/build/typescript && npm install && PORT=8091 npm start
+sic.py ir examples/shopping-list
+cd examples/shopping-list && npm ci --prefix native/typescript && PORT=8091 node native/typescript/main.ts
 cd examples/shopping-list/ui && npm install && npx vite --port 5174
 ```
 

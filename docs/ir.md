@@ -1,15 +1,18 @@
 # Intermediate representation and reference interpreter — v0.1 (draft)
 
-The IR is what target packs read instead of the Markdown: a single JSON document, produced
-by the compiler after the specification has passed all checks. The reference interpreter
-runs the IR in memory. It is the semantics of the language written as code, and the
-oracle of the tests: every target must behave like it on every example.
+The IR is what `sic` and the project's backend read instead of the Markdown: a single
+JSON document, produced by the compiler after the specification has passed all checks.
+The reference interpreter runs the IR in memory. It is the semantics of the language
+written as code, and the oracle of the tests: every backend must behave like it on every
+example ([`runtime.md`](runtime.md)).
 
 ```bash
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py ir examples/shopping-list
 ```
 
-The file ends up in `<project>/.sic/ir.json`. Like generated code, it is not committed.
+The file ends up in `<project>/.sic/ir.json` and is not committed: `sic` writes it
+again for every run and passes its path to the backend as `SIC_IR`. In production the
+deploy runs `sic ir` before starting the backend ([`driver.md`](driver.md#in-production)).
 
 ## What changes compared to the specification
 
@@ -28,7 +31,7 @@ The file ends up in `<project>/.sic/ir.json`. Like generated code, it is not com
 ```json
 {
   "ir": "sic-ir/0.1",
-  "project": { "name": "shopping-list", "language": 0.1, "timezone": "Europe/Rome", "targets": { ... } },
+  "project": { "name": "shopping-list", "language": 0.1, "docs_language": "en", "timezone": "Europe/Rome" },
   "modules":      { "Lists": { "uses": ["Households"], "at": "..." } },
   "types":        { "ItemName": { "kind": "alias", "base": {...}, "constraints": {...} } },
   "entities":     { "User": { "builtin": true, ... }, "Item": { "fields", "states", "unique", "row", "me"?, "unlinkable"? } },
@@ -48,14 +51,12 @@ Every declaration has `module` and `at`. A field is `{"type": T, "at"}` plus, wh
 and `on_delete`. The inputs of operations, queries and `logic` have the same shape.
 
 `at` is on every rule that can reject a request, so that the error names it
-([`observability.md`](observability.md)): fields and inputs, `allow`, every key of
-`unique`, every `invariant` and every `requires` of a `logic`, every transition, every
-step. The interpreter puts it in the error (`SpecError.at`), and the targets do the same.
-Every guarantee of a `logic` also has its own line: the targets check them on every
-result, and a broken guarantee is an `internal` error with that line
-([`autofix.md`](autofix.md)).
-The hash of the free logic in the lockfile ignores it: moving a `logic` within the file
-does not make it stale.
+([`runtime.md`](runtime.md#errors-and-their-line)): fields and inputs, `allow`, every
+key of `unique`, every `invariant` and every `requires` of a `logic`, every transition,
+every step. The interpreter puts it in the error (`SpecError.at`), and the backend does
+the same, reading it from here. Every guarantee of a `logic` also has its own line: a
+backend that checks them on every result gives a broken guarantee as an `internal` error
+with that line ([`autofix.md`](autofix.md)).
 
 Every `unique` and every `invariant` also has `reads`: the entities its expression reads
 (its own included), sorted. At the end of a transaction, only those that read an entity
@@ -89,11 +90,16 @@ Every expression (`E`) is `{"src", "type", "ast"}`. The nodes of the tree are:
 | `method` | `name`, `of`, `args` | `.size()`, `.startsWith(s)`, `.endsWith(s)`, `.contains(s)` |
 | `me` | `name`, `entity`, `read`, `at` | `me.role`: the field of the caller's record |
 
+Besides `me` and `struct`, the nodes that can fail at runtime carry their own `at`, the
+line of the expression they are in: a `call` to `days`, `hours` or `minutes`, and a
+`binary` `+` or `-` whose type is `Timestamp` or `Duration` (`invalid_input` out of
+range).
+
 `date(t)` is a `call` with `fn: "date"`; `date("2026-12-05")` becomes the `lit` of the date.
 A `me` node carries the read of the caller's record (`one: Person where person.user ==
-me`), which the targets compile like the others; if it finds nothing, the error is `forbidden`
+me`), which the backend runs like the others; if it finds nothing, the error is `forbidden`
 at the expression's `at` line (D39). A `struct` node has as its `type` the type with fields
-that the context expects (D48); the optional fields it does not write are missing. The target
+that the context expects (D48); the optional fields it does not write are missing. The backend
 builds it and checks it as a value of that type: a value outside the constraints is
 `invalid_input` at the `at` line. An entity has `me` (the name of the field) and
 `unlinkable` when the specification writes them; an operation has `unlinkable: true` when
@@ -157,7 +163,7 @@ of the input. In `InviteMember`, `unknown_user` is about `email`, because the co
 A `page<E>` query has `output: {"kind": "page", "of": E}`, `page` (the maximum size of
 the page) and, at the end of its `input`, `after` (optional `E`) and `limit` (`Integer`
 from 1 to `page`, defaulting to `page`). The read of its final `return` has
-`"page": true`: the targets cut the page there, after `input.after` in the order of the
+`"page": true`: the backend cuts the page there, after `input.after` in the order of the
 read and at most `input.limit` records, and return `{items, next}`.
 
 ### An excerpt
@@ -186,7 +192,8 @@ read and at most `input.limit` records, and return `{items, next}`.
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py test examples/shopping-list
 ```
 
-It is slow and simple on purpose. The choices every target must respect:
+It is slow and simple on purpose. The choices every backend must respect (all of them,
+precisely, in [`runtime.md`](runtime.md)):
 
 - **Records.** Every entity is an in-memory table. A reference to a record is the
   pair of entity and id; two references are equal if they point to the same record.
@@ -202,8 +209,10 @@ It is slow and simple on purpose. The choices every target must respect:
   the emitted events are canceled.
 - **Reactions.** They start after the operation, in order of emission, each in its own
   transaction. A failed reaction does not change the outcome of the operation.
-- **Ordering.** `order_by` puts missing values last. On equal keys, creation order
-  applies. An `all` read without `order_by` promises no order:
+- **Ordering.** An ascending `order_by` key puts missing values last; a `desc` key
+  reverses the whole comparison, so missing values come first
+  ([#49](https://github.com/massimilianoenea/siclang/issues/49)). On equal keys, creation
+  order applies. An `all` read without `order_by` promises no order:
   the interpreter uses creation order.
 - **Deletion.** It follows `on_delete`: `cascade` deletes whatever points to the record, `clear`
   empties the reference, `restrict` gives `restricted`. The record also disappears from
@@ -219,7 +228,7 @@ It is slow and simple on purpose. The choices every target must respect:
   The limit is 8 items per list.
 - **The driver.** [`tools/sic_reference.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_reference.py) puts the interpreter
   behind the `sic-driver@0.1` contract ([`driver.md`](driver.md)): it is the reference
-  against which `sic verify` ([`verify.md`](verify.md)) compares the targets. The records returned by an operation are read inside
+  against which `sic verify` ([`verify.md`](verify.md)) compares the backend. The records returned by an operation are read inside
   its transaction, before the reactions.
 
 ## Known limits

@@ -1,76 +1,90 @@
 # Il gate di verifica — `sic verify` (bozza)
 
-`sic verify` controlla che ogni target di un progetto faccia quello che dice la
-specifica, con gli stessi test per tutti, qualunque sia il linguaggio. Non sa niente del
-progetto: tutto quello che prova lo ricava dalla IR.
+`sic verify` controlla che il backend del progetto faccia quello che dice la specifica.
+Il backend è codice del progetto, in qualunque linguaggio ([`native.md`](native.md));
+`sic` non lo legge mai. Gli parla solo attraverso i driver che il manifest dichiara
+([`driver.md`](driver.md)), manda a loro e all'interprete di riferimento le stesse
+richieste, e confronta le risposte e i dati. Non sa niente del progetto: tutto quello che
+prova lo ricava dalla IR.
 
 ```bash
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py verify examples/shopping-list
 ```
 
 ```text
-OK   typescript: build and tsc --strict
-OK   rust: build
-OK   typescript: the spec's examples on memory (8 examples)
-OK   typescript: the spec's examples on postgres (8 examples)
-OK   rust: the spec's examples on memory (8 examples)
-OK   rust: the spec's examples on postgres (8 examples)
-OK   typescript/memory: random sessions
-OK   typescript/postgres: random sessions
-OK   rust/memory: random sessions
-OK   rust/postgres: random sessions
-3 sessions, seed 0: 949 requests (579 answered with an error, 289 naming the rule), 3796 answers and as many dumps compared, 0 failing
+OK   build: npm ci --prefix native/typescript --no-audit --no-fund
+OK   memory: the spec's examples (15 examples)
+OK   memory: logic OrderForShopping: 40 cases meet its guarantees
+OK   memory: random sessions
+OK   sqlite: the spec's examples (15 examples)
+OK   sqlite: logic OrderForShopping: 40 cases meet its guarantees
+OK   sqlite: random sessions
+3 sessions, seed 0: 1902 requests (1006 answered with an error, 476 naming the rule), 1902 answers and as many dumps compared, 0 failing
 ```
 
-Con `SIC_DATABASE_URL` prova anche Postgres, se il manifest lo usa. Le opzioni:
-`--target` (uno o più; di default tutti i pack), `--sessions` (3), `--steps` (300
-richieste per sessione, dopo i record iniziali), `--seed` (0: stesso seme, stesse
-richieste) e `--shrink-seconds` (120, il tempo massimo per ridurre un errore).
+Le opzioni: `--driver` (uno o più; di default tutti i driver del manifest), `--cases`
+(40: i casi di ogni `logic`), `--sessions` (3), `--steps` (300 richieste per sessione,
+dopo i record iniziali), `--seed` (0: stesso seme, stesse richieste) e
+`--shrink-seconds` (120, il tempo massimo per ridurre un errore). Un progetto senza
+`backend:` nel manifest non ha niente da verificare: `sic test` gira i suoi esempi
+sull'interprete.
 
 ## Cosa prova
 
-1. **La build.** Ogni target viene generato in `<progetto>/.sic/verify/<target>`, con
-   il suo driver ([`driver.md`](driver.md)) e il codice del progetto, e compilato:
-   `tsc --strict` per TypeScript, `cargo build` per Rust. Il compilatore deve essere nel
-   `PATH` (Node.js, o un toolchain Rust con `cargo`): se manca, `sic verify` lo dice. Se
-   la build non passa mostra gli errori del compilatore, ognuno intero (i primi dodici), e
-   la cartella dove rilanciarlo per vederli tutti.
-2. **Gli esempi della specifica**, compilati nei test di ogni target (`node --test`,
-   `cargo test`), in memoria e su Postgres.
-3. **Sessioni casuali**, attraverso il driver. Le stesse richieste vanno a ogni
-   target e all'interprete di riferimento. Dopo ogni richiesta si confrontano la
-   risposta e tutti i dati (`dump`): è il test differenziale. E su ogni risposta,
-   di ogni target e dell'interprete, si controllano le proprietà che vengono dalle
-   regole della specifica: è il test basato sulle proprietà.
+1. **La build.** Se il manifest ne dichiara una, `sic` scrive la IR
+   (`<progetto>/.sic/ir.json`, passata come `SIC_IR`) e lancia la build una volta, nella
+   cartella del progetto. Se fallisce, `sic verify` mostra la fine del suo output e si
+   ferma.
+2. Per ogni driver, su uno store tutto suo:
+   1. **Gli esempi della specifica.** `sic` gira ogni esempio da sé, ognuno su un driver
+      nuovo: i record di `given` diventano richieste `seed`, poi la `call`, lo
+      `schedule` o la `logic` di `when`. Ogni risposta e, dopo ogni richiesta, tutti i
+      dati (`dump`) devono essere quelli dell'interprete: il `then` dell'esempio si
+      controlla sull'interprete, e il backend deve finire nello stesso stato. Nessuno
+      traduce gli esempi nei test del backend.
+   2. **I casi della logica.** Per ogni `logic`, `sic` ricava casi dalla IR (record e
+      input che rispettano `requires` e i vincoli, liste lunghe, testi in maiuscolo e
+      minuscolo) e li manda con la richiesta `logic` del driver: ogni risposta deve
+      rispettare ogni garanzia. Un fallimento stampa il caso e, quando le garanzie
+      ammettono un solo risultato, quel risultato.
+   3. **La semantica del linguaggio.** Casi che `sic` ricava dalla IR sulle regole di
+      [`runtime.md`](runtime.md): testi ripuliti, misurati, confrontati e ordinati come
+      fa l'interprete, timestamp in ogni forma accettata e appena fuori, interi ai loro
+      bordi, l'ordine dei controlli. Questa fase è in via di completamento
+      ([#46](https://github.com/massimilianoenea/siclang/issues/46)).
+   4. **Sessioni casuali.** Le stesse richieste casuali vanno al driver e
+      all'interprete. Dopo ogni richiesta si confrontano la risposta e tutti i dati: è il
+      test differenziale. Su ogni risposta, del backend e dell'interprete, si
+      controllano le proprietà che vengono dalle regole della specifica: è il test
+      basato sulle proprietà. Ogni tanto alcune chiamate vanno insieme (`together`), e
+      le risposte e i dati devono essere quelli di un loro ordine seriale.
+3. Una riga per driver e fase, e un riepilogo delle sessioni. Il codice d'uscita è 1 se
+   qualcosa è fallito.
 
-Gli id sono opachi ([`driver.md`](driver.md)): ogni target numera i suoi record come vuole
-(un contatore solo, uno per entità, una sequenza di Postgres che salta i numeri). Per
-ogni target il gate tiene una corrispondenza uno a uno, per entità, tra gli id
-dell'interprete e i suoi: dopo ogni richiesta abbina i record che i due hanno creato,
-per contenuto (riferimenti compresi) e poi per ordine degli id, manda le richieste al
-target con i suoi id e confronta risposte e dati con quelli dell'interprete.
-`tests/check_ids.py` lo prova con un pack che numera ogni entità per conto suo (passa) e
-con lo stesso pack che collega un record a quello sbagliato (non passa).
+Gli id sono opachi ([`driver.md`](driver.md)): ogni backend numera i suoi record come
+vuole (un contatore solo, uno per entità, a caso, testi). Per ogni driver il gate tiene
+una corrispondenza uno a uno, per entità, tra gli id dell'interprete e quelli del
+backend: dopo ogni richiesta abbina i record che i due hanno creato, per contenuto
+(riferimenti compresi) e poi per ordine degli id, manda le richieste al backend con i
+suoi id e confronta risposte e dati con quelli dell'interprete. `tests/check_ids.py` lo
+prova con un backend che numera i suoi record in un altro modo (passa) e con uno che
+collega un record a quello sbagliato (non passa).
 
 Una query che restituisce una lettura `all` senza `order_by` dà un insieme
-([`syntax.md`](syntax.md)): la sua risposta si confronta senza guardare l'ordine, perché
-l'ordine dei record di un target segue i suoi id. Per un'entità `unlinkable` (D40) il
-gate controlla anche gli id: quando i record abbinati sono almeno 8, gli id del target
-non devono seguire l'ordine in cui i record sono nati, che è quello degli id
-dell'interprete. Per caso succederebbe meno di una volta su 40.000. `tests/check_ids.py`
-lo prova con un'entità `unlinkable` sulla lista della spesa: con gli id a caso passa, con
-lo stesso pack che li dà in ordine non passa.
-
-Il gate non chiede telemetria né un trasporto: come raggiungere il servizio e cosa
-osservarne sono scelte del progetto ([`native.md`](native.md),
-[`observability.md`](observability.md)), e i driver di `verify` girano senza.
+([`syntax.md`](syntax.md)): la sua risposta si confronta senza guardare l'ordine. Per
+un'entità `unlinkable` (D40) il gate controlla anche gli id: quando i record abbinati
+sono almeno 8, gli id del backend non devono seguire l'ordine in cui i record sono nati,
+che è l'ordine degli id dell'interprete. Per caso succederebbe meno di una volta su
+40.000.
 
 Una risposta d'errore si confronta anche nella regola: il codice e la riga della regola
-(`at`, in ogni risposta del driver) devono essere quelli dell'interprete.
+(`at`) devono essere quelli dell'interprete
+([`runtime.md`](runtime.md#gli-errori-e-la-loro-riga)).
 
-Passare dal driver rende il gate indipendente dal linguaggio e dal trasporto: un target
-nuovo che implementa `sic-driver@0.1` si verifica con gli stessi test, senza scriverne di
-nuovi.
+Il gate non chiede né un trasporto né un login: come raggiungere il backend e chi è
+l'utente sono scelte del progetto, e i driver girano senza. Passare dal driver rende il
+gate indipendente dal linguaggio: un backend in qualunque linguaggio che implementa
+`sic-driver@0.1` si verifica con gli stessi test, senza scriverne di nuovi.
 
 ## Le proprietà
 
@@ -86,7 +100,8 @@ Valgono per qualunque richiesta, valida o no:
 | uno stato cambia solo con una transizione dichiarata | `states.transitions` |
 
 Le proprietà si controllano anche sull'interprete: se è lui a violarne una, il problema
-sta nella semantica o nella specifica, e il gate lo dice così.
+sta nella semantica o nella specifica, e il gate lo dice una volta sola, per tutti i
+driver.
 
 ## Le richieste
 
@@ -102,13 +117,17 @@ Le genera la IR del progetto:
   prenotazione), così i permessi passano abbastanza spesso da arrivare in profondità;
 - **richieste rotte**: campi mancanti, in più o del tipo sbagliato, valori appena fuori
   dal tipo (`2.5` per un intero, `2026-02-30`), input che non sono oggetti, righe che non
-  sono JSON, record
-  che non esistono, utenti e orari malformati. Non sono lasciate al caso: ogni campo di
-  ogni operazione e di ogni entità viene a turno tolto e riempito con un valore quasi
-  valido, e ogni valore quasi valido di un tipo esce prima che uno si ripeta, così ogni
-  sessione li prova tutti;
-- **record scritti direttamente**, validi e rotti, **attività pianificate** e **nomi
-  che non esistono**.
+  sono JSON, record che non esistono, utenti e orari malformati. Non sono lasciate al
+  caso: ogni campo di ogni operazione e di ogni entità viene a turno tolto e riempito con
+  un valore quasi valido, e ogni valore quasi valido di un tipo esce prima che uno si
+  ripeta, così ogni sessione li prova tutti;
+- **record scritti direttamente**, validi e rotti, **attività pianificate**, **nomi che
+  non esistono** e **chiamate insieme**;
+- **dati ai confini** (in via di completamento con
+  [#46](https://github.com/massimilianoenea/siclang/issues/46)): valori sui confini di
+  tempo che nominano le condizioni della specifica e intorno a loro, interi ai bordi
+  nelle somme, testi che collidono per maiuscole dove un campo è `case: insensitive`,
+  record che condividono una chiave d'ordinamento.
 
 ## Quando qualcosa non va
 
@@ -136,47 +155,71 @@ then:
     equals: 1
 ```
 
-Aggiunto alla specifica, diventa un test in ogni target: ogni incidente diventa un
-esempio. `sic fix` ([`autofix.md`](autofix.md)) usa la stessa riduzione e la stessa
-stampa per gli incidenti di produzione.
+Aggiunto alla specifica, diventa un esempio che ogni esecuzione controlla: ogni
+incidente diventa un esempio. `sic fix` ([`autofix.md`](autofix.md)) usa la stessa
+riduzione e la stessa stampa per gli incidenti di produzione.
 
 ## Cosa ha trovato
 
-Alla prima esecuzione, su progetti che passavano già tutti i test della fase 1:
+Alle prime esecuzioni, quando i backend erano ancora generati dai pack:
 
 - `CreateShoppingList` può fallire con `not_found` (una famiglia che non esiste), ma la
   IR non lo dichiarava: ora ogni operazione con un input che punta a record lo dichiara,
   anche dentro liste e struct;
 - con il secondo progetto di prova, [`examples/meeting-rooms`](https://github.com/massimilianoenea/siclang/tree/main/examples/meeting-rooms),
-  il controllo non accettava negli esempi le operazioni del `crud`, `DeleteX` non
-  dichiarava `restricted` e i generatori sbagliavano su costrutti che la lista della
-  spesa non usa;
+  il controllo non accettava negli esempi le operazioni del `crud` e `DeleteX` non
+  dichiarava `restricted`;
 - l'operazione `UpdateRoom` del `crud` rimetteva in servizio le sale: un campo assente
   prendeva il suo `default` invece di restare com'era;
-- lo schema SQL del Rust creava le tabelle in ordine alfabetico, con le chiavi esterne
-  dentro `CREATE TABLE`: su Postgres `Booking` puntava a `Room` prima che esistesse;
 - `AddItem` su un articolo già in lista somma le quantità: con una quantità di
-  2^53 - 1 il totale usciva dal range degli interi e finiva nei dati, nell'interprete e
-  nei due target. Ora `Integer` ha quel range in ogni implementazione, non solo nel
-  contratto.
+  2^53 - 1 il totale usciva dal range degli interi e finiva nei dati. Ora `Integer` ha
+  quel range ovunque, controllato in scrittura.
+
+Sui backend scritti a mano (6 dicembre 2026), i difetti di una prima versione erano
+tutti bordi del protocollo e del modello degli errori (quale riga porta un errore
+d'input, l'ordine dei controlli fuori dalle chiamate, la forma di un'email, id fuori
+range): `sic verify` li ha trovati tutti, e [`runtime.md`](runtime.md) ora li fissa.
 
 ## Quanto vale il gate
 
-Per misurarlo si rompono a mano i runtime, i generatori e l'interprete di riferimento, un
-pezzo alla volta, e si guarda se il gate se ne accorge. Su 20 alterazioni (interi con
-la virgola accettati, orari con l'ora 24 o il minuto 60, campi obbligatori lasciati
-vuoti, codici d'errore sbagliati, corpi vuoti, stati inesistenti nei seed, confronti tra
-testi senza maiuscole, valori mancanti negli ordinamenti, id con la virgola
-nell'interprete) `sic verify examples/meeting-rooms --sessions 2` ne nota 18. Le altre
-2 non cambiano il comportamento: lo stesso valore lo rifiuta un controllo successivo.
-Lo stesso per la fase 3: una transizione segnalata alla riga dell'entità invece che alla
-sua, in TypeScript, la nota il confronto delle regole (ridotta a 21 richieste).
+Per misurarlo, un backend scritto a mano per la lista della spesa è stato rotto apposta,
+un pezzo alla volta, con 64 alterazioni (permessi, vincoli, codici d'errore, testi
+confrontati senza maiuscole, numeri, ordinamento e pagine, valori mancanti, transazioni, reazioni e
+attività pianificate, effetti collaterali, righe degli errori), e si è guardato se il
+gate se ne accorgeva. Quella prova è stata fatta su una versione precedente del gate,
+prima che girasse gli esempi da sé e prima dei dati ai confini:
+
+| Cosa girava | Prese |
+| --- | --- |
+| gli esempi da soli | 20 su 64 |
+| le sessioni casuali, di default | 53 su 64, e tutte le 17 alterazioni di permessi e controlli |
+| esempi e sessioni | 56 su 64 |
+| più 20 sessioni su tre semi, e i casi della logica | 61 su 64 |
+| più 20 sessioni da 1.000 richieste su altri cinque semi | 63 su 64 |
+
+Quello che le sessioni di default non hanno visto chiedeva dati che il caso fa di rado:
+una quantità vicina a 2^53 su un articolo che esiste, due nomi che differiscono solo per
+le maiuscole nella stessa lista, due articoli nella stessa corsia pari. L'unica
+alterazione che niente ha preso, in circa 100.000 richieste, era `<=` al posto di `<`
+nella condizione di tempo di un'attività pianificata: la mostra solo un `bought_at`
+esattamente sette giorni prima di `now`. Sono i casi a cui mirano i dati ai confini e la
+fase della semantica ([#46](https://github.com/massimilianoenea/siclang/issues/46)).
+Righe e rami di quel backend eseguiti dal gate di default: circa 95% e 88%.
 
 ## Limiti
 
-- Gli errori inattesi non escono dalle sessioni casuali (nessuna risposta è `internal`): li
-  prova `tests/check_telemetry.py`, iniettandone uno in ogni target.
-- Le logiche libere (`logic`) non si chiamano da fuori: le prova il gate di `sic lock`.
-- Le integrazioni nell'interprete falliscono sempre, e così i driver dei target,
-  che non le collegano: il gate prova solo il ripiego (`on_failure`).
-- La riduzione riavvia i driver a ogni tentativo: con Postgres può richiedere un minuto.
+- Gli errori inattesi non escono dalle sessioni casuali (nessuna risposta è `internal`),
+  e il gate non può iniettarne uno nel codice del progetto: `tests/check_autofix.py`
+  rompe apposta i backend degli esempi e segue l'incidente fino a `sic fix`.
+- Le integrazioni falliscono sempre nell'interprete e nei driver, che non le collegano:
+  il gate prova solo il ripiego (`on_failure`). Il collegamento del progetto lo provano
+  i test del progetto.
+- Il gate verifica gli store su cui girano i driver: uno store usato in produzione
+  dovrebbe avere il suo driver nel manifest. Quello che i driver non fanno girare (il
+  trasporto, il login, lo scheduler, l'avvio) lo provano i test del progetto e, per il
+  trasporto, il gate delle schermate ([`screens.md`](screens.md)).
+- `together` controlla piccoli gruppi di chiamate cercando un ordine seriale; non è un
+  test di carico dell'isolamento dello store sotto il traffico di produzione.
+- Una regola che i dati casuali raggiungono di rado (un'uguaglianza su un istante
+  esatto, una combinazione rara di stati) chiede dati ai confini o un esempio della
+  specifica.
