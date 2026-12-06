@@ -106,13 +106,24 @@ def skipped(rel: Path, ignore: list[str]) -> bool:
     return bool(SKIP & set(rel.parts)) or any(posix == i or posix.startswith(i + "/") for i in ignore)
 
 
+def git_ignored(base: Path, paths: list[Path]) -> set[Path]:
+    """The files git ignores (.gitignore, the project's excludes), when the folder is in a
+    git repository and git is installed; none otherwise."""
+    git = shutil.which("git")
+    if not git or not paths:
+        return set()
+    r = subprocess.run([git, "check-ignore", "--no-index", "-z", "--stdin"], cwd=base, capture_output=True,
+                       input=b"\0".join(str(p.relative_to(base)).encode() for p in paths) + b"\0")
+    if r.returncode not in (0, 1):  # 128: not a repository
+        return set()
+    return {base / p.decode() for p in r.stdout.split(b"\0") if p}
+
+
 def ui_files(folder: Path, ignore: list[str] = ()) -> dict[str, str]:
     """The UI's text files, by their path in the UI's folder: not what the map ignores, nor
     what git ignores."""
-    import sic_native
-
     candidates = [f for f in sorted(folder.rglob("*")) if f.is_file() and not skipped(f.relative_to(folder), ignore)]
-    gitignored = sic_native.ignored(folder, candidates)
+    gitignored = git_ignored(folder, candidates)
     out = {}
     for f in candidates:
         rel = f.relative_to(folder)
@@ -185,8 +196,9 @@ def write_ui(folder: Path, files: dict[str, str | None], previous: dict[str, str
             f.write_text(text, encoding="utf-8")
 
 
-def gate(work: Path, ir: dict) -> tuple[list[str], list[tuple]]:
-    """(problems, results) of the UI in the scratch copy."""
+def gate(work: Path, ir: dict, driver: str | None = None) -> tuple[list[str], list[tuple]]:
+    """(problems, results) of the UI in the scratch copy, served by the project's backend
+    (driver: which of its drivers, default the first)."""
     ui, problems = sic_ui.load(work)
     problems += sic_ui.check(ir, ui) if ui else []
     if problems or ui is None:
@@ -203,7 +215,7 @@ def gate(work: Path, ir: dict) -> tuple[list[str], list[tuple]]:
         if r.returncode != 0:
             return [f"{' '.join(ui.check)} fails:\n{(r.stdout + r.stderr)[-3000:]}"], []
     results: list[tuple] = []
-    sic_ui_gate.run_gate(work, ir, ui, out=lambda s: None, results=results)
+    sic_ui_gate.run_gate(work, ir, ui, out=lambda s: None, results=results, driver=driver)
     return [f"{at} {name}: {msg}" for at, name, mark, msg in results if mark == "FAIL"], results
 
 
@@ -270,7 +282,7 @@ class Outcome:
         return [f"{at} {name}" for at, name, mark, _ in self.after if at not in was and mark == "ok"]
 
 
-def check(project: Path, ir: dict, *, canvas: bool = False, out=print) -> Outcome:
+def check(project: Path, ir: dict, *, canvas: bool = False, out=print, driver: str | None = None) -> Outcome:
     started = time.time()
     d = where(project)
     if not (d / "design.json").exists():
@@ -290,10 +302,10 @@ def check(project: Path, ir: dict, *, canvas: bool = False, out=print) -> Outcom
     try:
         out("the gate on the UI as it was...")
         write_ui(folder, original, current)
-        _, before = gate(work, ir)
+        _, before = gate(work, ir, driver)
         out("the check and the gate on the UI as it is...")
         write_ui(folder, current, original)
-        problems, after = gate(work, ir)
+        problems, after = gate(work, ir, driver)
         problems = [f"{base}/{p} is generated: it cannot change by hand" for p in generated] + problems
         result = Outcome("failed" if problems else "passed", changed=changed, problems=problems,
                          before=before, after=after)
@@ -302,7 +314,7 @@ def check(project: Path, ir: dict, *, canvas: bool = False, out=print) -> Outcom
             pages = {}
             for which, files, other in (("now", original, current), ("new", current, original)):
                 write_ui(folder, files, other)
-                pages[which] = sic_canvas.run(work, ir, sic_ui.load(work)[0], out=lambda s: None)
+                pages[which] = sic_canvas.run(work, ir, sic_ui.load(work)[0], out=lambda s: None, driver=driver)
             states, results = pages["new"]
             (d / "canvas.html").write_text(sic_canvas.page(
                 ir, states, results, sic_ui.load(work)[0], baseline=pages["now"][0],

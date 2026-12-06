@@ -1,7 +1,7 @@
 """Reference interpreter of SicLang: runs the IR in memory.
 
 It is the semantics of the language written as code, and the oracle of the tests:
-every target must behave like it on every example. It is slow and simple on purpose.
+every backend must behave like it on every example. It is slow and simple on purpose.
 
   - The store is a dict of records per entity; every operation runs in a transaction
     (a copy of the store, restored on error).
@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo
 DEFAULT_NOW = "2026-01-01T00:00:00Z"
 MAX_PERMUTED = 8
 MAX_INT = 2**53 - 1  # the range of Integer: what JSON numbers and JavaScript hold exactly
-# The range of Timestamp: years 1 to 9999, UTC, what every target and Postgres hold; a
+# The range of Timestamp: years 1 to 9999, UTC, what common databases and languages hold; a
 # Duration is at most as long as that range.
 MIN_TIME = datetime(1, 1, 1, tzinfo=timezone.utc)
 MAX_TIME = datetime(9999, 12, 31, 23, 59, 59, 999000, tzinfo=timezone.utc)
@@ -43,7 +43,7 @@ class SpecError(Exception):
         super().__init__(code)
         self.code = code
         self.detail = detail
-        self.at = at  # the spec line of the rule that rejected: docs/observability.md
+        self.at = at  # the spec line of the rule that rejected: docs/runtime.md
 
 
 def located(at: str | None, fn):
@@ -168,20 +168,16 @@ def fields_read(node, out=None) -> list:
 # Store.
 
 class Store:
-    def __init__(self, sequence: bool = False):
+    def __init__(self):
         self.rows: dict[str, dict[int, dict]] = {}
-        self.next_id = 1
-        # sequence: an id taken in a transaction that fails stays taken, as with a
-        # database sequence (Postgres). By default the ids go back with the data.
-        self.sequence = sequence
+        self.next_id = 1  # the ids taken in a transaction that fails go back with the data
 
     def snapshot(self):
         return copy.deepcopy(self.rows), self.next_id
 
     def restore(self, snap):
         self.rows = copy.deepcopy(snap[0])
-        if not self.sequence:
-            self.next_id = snap[1]
+        self.next_id = snap[1]
 
     def insert(self, entity: str, values: dict) -> Ref:
         ref = Ref(entity, self.next_id)
@@ -202,9 +198,9 @@ class Store:
 # The interpreter.
 
 class Interpreter:
-    def __init__(self, ir: dict, sequence: bool = False):
+    def __init__(self, ir: dict):
         self.ir = ir
-        self.store = Store(sequence)
+        self.store = Store()
         self.events: list = []
 
     # Types and values.
@@ -294,7 +290,7 @@ class Interpreter:
 
     def cased(self, spec: dict, value):
         """A text passed to a parameter declared `case: insensitive` (or of such a type) is
-        compared without case inside, as the parameter's type says: the targets type it so."""
+        compared without case inside, as the parameter's type says."""
         t = spec.get("type") or {}
         ci = (spec.get("constraints") or {}).get("case") == "insensitive" or (
             t.get("kind") == "alias"

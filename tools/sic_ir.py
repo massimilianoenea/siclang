@@ -1,6 +1,6 @@
 """Lower a checked SicLang project to the intermediate representation (IR).
 
-The IR is one JSON document: what every target pack and the reference interpreter read
+The IR is one JSON document: what the reference interpreter and a backend's runtime read
 instead of the Markdown. Compared with the spec it is
 
   - resolved: every type reference names its kind (scalar, alias, struct, enum,
@@ -17,9 +17,8 @@ The shape is described in docs/ir.md.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-from sic_check import (DEFAULT_PAGE, PAGE, SCALARS, Ty, conjuncts, page_entity, points_to_records,  # noqa: F401
+from sic_check import (DEFAULT_PAGE, PAGE, SCALARS, Ty, page_entity, points_to_records,
                        possible_errors, restricts, snake, to_cel)
 
 IR_VERSION = "sic-ir/0.1"
@@ -361,7 +360,7 @@ class Lowering:
             manifest = YAML(typ="safe").load(project_file.read_text(encoding="utf-8")) or {}
         ir: dict = {
             "ir": IR_VERSION,
-            "project": {k: manifest[k] for k in ("name", "language", "docs_language", "timezone", "targets")
+            "project": {k: manifest[k] for k in ("name", "language", "docs_language", "timezone")
                         if k in manifest},
             "modules": {}, "types": {}, "entities": {
                 "User": {"builtin": True, "fields": {"email": {"type": {"kind": "scalar", "name": "Email"}}},
@@ -720,7 +719,7 @@ def entities_read(ir: dict, ast, seen: frozenset = frozenset()) -> set[str] | No
 def constraint_reads(ir: dict) -> None:
     """`reads` on every unique and invariant: the entities a transaction must have written
     for the constraint to need checking again at its end. Deleting a record
-    writes those that point to it too (on_delete): the packs and the interpreter count
+    writes those that point to it too (on_delete): the interpreter and the backends count
     those as written."""
     every = sorted(ir["entities"])
     for name, e in ir["entities"].items():

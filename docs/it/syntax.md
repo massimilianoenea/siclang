@@ -79,8 +79,8 @@ tengono esatti: un conto che esce da lì e finisce in un campo fa fallire l'oper
 con `invalid_input`, come un valore fuori da `min` o `max`. Un `Timestamp` va dall'anno 1
 all'anno 9999 (UTC) e una `Duration` non è più lunga di quell'intervallo: `days(n)`,
 `hours(n)`, `minutes(n)`, o un `+`/`-` su istanti e durate che ne escono, fanno fallire
-l'operazione con `invalid_input` alla riga dell'espressione, in ogni target e anche
-dentro una lettura sul database. `User` è un'entità predefinita fornita dall'autenticazione, con `email` unica. La
+l'operazione con `invalid_input` alla riga dell'espressione, nell'interprete e in ogni
+backend, anche dentro una lettura ([`runtime.md`](runtime.md)). `User` è un'entità predefinita fornita dall'autenticazione, con `email` unica. La
 specifica la legge e la crea negli esempi (`given`), ma un'operazione non la crea (E0216):
 le righe di `User` le scrive il codice del progetto, quando il login riconosce una persona
 nuova o quando un amministratore la registra, con il `seed` del servizio
@@ -213,14 +213,13 @@ unlinkable: true
 ```
 
 Un'entità `unlinkable` promette due cose. Gli id dei suoi record non rivelano l'ordine in
-cui sono nati: ogni target sceglie come (i pack di SicLang li prendono a caso), e la
-specifica non nomina un tipo di id. Le operazioni che la creano non passano chi chiama né
-all'incidente, che non porta né l'utente né i record ([`autofix.md`](autofix.md)), né a
-`observe` ([`observability.md`](observability.md)). `sic verify` controlla gli id
-([`verify.md`](verify.md)) e `tests/check_telemetry.py` l'incidente e l'osservatore.
+cui sono nati: ogni backend sceglie come (gli esempi li prendono a caso), e la
+specifica non nomina un tipo di id. Le operazioni che la creano non passano chi chiama
+all'incidente, che non porta né l'utente né i record ([`autofix.md`](autofix.md)).
+`sic verify` controlla gli id ([`verify.md`](verify.md)).
 Quello che la specifica scrive resta suo: un campo con l'autore o un numero progressivo
 collegano il record quanto un id. Restano al progetto l'ordine fisico delle righe nel
-database e quello che scrivono i suoi log.
+database e quello che scrivono i suoi log e la sua telemetria.
 
 ### `crud`
 
@@ -340,7 +339,7 @@ Ogni accesso ai record di un'entità è una lettura scritta così. Non c'è una 
 inversa dentro le espressioni (`list.items`): «i prodotti della lista» è `all: Item` con
 `where: item.list == input.list` (D44). Il linguaggio non mette un tetto alle letture: un
 limite del dominio è una regola, `require` con `count`, e quanti record un servizio
-regge è del pack e del progetto (D45).
+regge è del progetto (D45).
 
 ### Query a pagine
 
@@ -424,9 +423,11 @@ esattamente: la specifica dice *quando*, e lo scheduler lo sceglie il progetto
 
 ### `logic`
 
-La logica libera non si scrive: si descrive con garanzie, e il compilatore la fa
-generare all'LLM e la verifica. `requires` elenca le condizioni che l'input deve
-rispettare; `guarantees` quelle che l'output rispetta sempre.
+La logica libera non si scrive nella specifica: si descrive con garanzie. L'AI ne scrive
+il codice nel backend del progetto, e `sic verify` la controlla attraverso la richiesta
+`logic` del driver, su casi fatti dalla IR, contro le garanzie
+([`verify.md`](verify.md)). `requires` elenca le condizioni che l'input deve rispettare;
+`guarantees` quelle che l'output rispetta sempre.
 
 ```yaml sic
 logic: OrderForShopping
@@ -542,7 +543,7 @@ Variabili disponibili:
 
 Di CEL, SicLang usa come metodi `size()` (`list.size()`, `text.size()`, uguale a
 `size(x)`), i tre metodi dei testi e le macro qui sopra. Un altro metodo, come `matches`, è
-E0105: il controllo lo rifiuta prima che l'interprete o un target lo trovino a runtime.
+E0105: il controllo lo rifiuta prima che l'interprete o un backend lo trovino a runtime.
 
 | Metodo | Vero quando |
 | --- | --- |
@@ -552,8 +553,8 @@ E0105: il controllo lo rifiuta prima che l'interprete o un target lo trovino a r
 
 Su un testo con `case: insensitive` non distinguono maiuscole e minuscole, come `==`. «Entrano
 solo le email dell'azienda» si scrive `input.user.email.endsWith("@azienda.it")`, e un
-esempio lo prova. Le espressioni regolari restano fuori: JavaScript, Rust e Postgres le
-leggono in modo diverso (D37).
+esempio lo prova. Le espressioni regolari restano fuori: ogni linguaggio e ogni
+database le leggono in modo diverso (D37).
 
 Un elemento di una lista si legge con l'indice, contato da zero: `latest[0].body` dopo
 una lettura `all`. L'indice è un `Integer`.
@@ -648,9 +649,10 @@ suo tipo con nome finiscono l'operazione con `invalid_output` alla riga del `ret
 campo dell'evento, e non si scrive niente (D51).
 
 `tests/check_variance.py` mantiene queste regole: passa ogni relazione dal compilatore, e
-quelle accettate il cui significato dipende dal valore dall'interprete e da ogni target.
-Una modifica che rifiuta una relazione accettata, ne accetta una rifiutata o fa rispondere
-un target diversamente dall'interprete fa fallire i controlli.
+quelle accettate il cui significato dipende dal valore dall'interprete e dal filo del
+driver, come seed, input e risposte. Una modifica che rifiuta una relazione accettata, ne
+accetta una rifiutata o cambia cosa significa un valore sul filo fa fallire i controlli.
+Il backend di un progetto rispetta queste regole con i suoi esempi e `sic verify`.
 
 ## Controlli del compilatore
 
@@ -693,7 +695,7 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0262 | `page<E>` su qualcosa che non è un'entità, o `page` senza l'output `page<E>` |
 | E0263 | Una query `page<E>` che non finisce restituendo una lettura `all` di `E` con `order_by`, o che restituisce altro prima |
 | E0271 | Un'attività pianificata con un intervallo che cron non dice esattamente (ogni 7 minuti, 5 ore, 2 giorni), `at` su minuti o ore, o un orario che non esiste (`25:00`) |
-| E0270 | `project.yaml` manca, non è YAML o non rispetta il suo schema (`docs/project.schema.json`): una chiave sconosciuta, `language` che non è `0.1`, un pack scritto male |
+| E0270 | `project.yaml` manca, non è YAML o non rispetta il suo schema (`docs/project.schema.json`): una chiave sconosciuta, `language` che non è `0.1`, un comando del backend che non si può dividere in parole |
 | E0272 | `timezone` nel manifest non è un fuso del database IANA |
 | E0412 | Le garanzie di una `logic` ammettono più risultati corretti |
 | E0413 | Le garanzie di una `logic` non ammettono nessun risultato, per un input valido |
@@ -725,12 +727,13 @@ Add a guarantee that picks one (a tie-break)
 
 Oltre agli errori dichiarati con `require ... else`, ogni operazione può finire con un
 errore che viene dal modello dei dati. L'insieme completo di ogni operazione è nella IR
-(`errors`), così ogni target espone gli stessi codici.
+(`errors`), così ogni backend espone gli stessi codici, ognuno con la sua riga
+([`runtime.md`](runtime.md#gli-errori-e-la-loro-riga)).
 
 | Errore | Quando |
 | --- | --- |
 | `forbidden` | `allow` è falso, o serve un utente e non c'è |
-| `invalid_input` | un input non rispetta il suo tipo o i suoi vincoli, o una `logic` riceve un input fuori da `requires` |
+| `invalid_input` | un input non rispetta il suo tipo o i suoi vincoli, un valore scritto in un campo non ci sta, un record rompe un invariante alla fine dell'operazione, o una `logic` riceve un input fuori da `requires` |
 | `invalid_output` | il valore restituito, o un campo di un evento emesso, non rispetta il suo tipo o i suoi vincoli |
 | `not_found` | un input punta a un record che non esiste |
 | `invalid_transition` | `apply` da uno stato che la transizione non prevede |
@@ -750,6 +753,6 @@ scritto (D43).
 `language` nel manifest dice in che versione è scritta la specifica, e un `sic` legge solo
 la sua: un'altra versione è E0270. Quando una versione cambierà una forma in modo
 incompatibile, la forma vecchia darà un errore suo che mostra quella nuova; l'AI riscrive
-la specifica partendo dagli errori, e `sic upgrade` cambia `language` solo quando il
+la specifica partendo dagli errori, e `language` nel manifest cambia solo quando il
 controllo, gli esempi e i gate passano (D47, [#30](https://github.com/massimilianoenea/siclang/issues/30)). Dalla 1.0 una versione minore
 aggiunge soltanto.

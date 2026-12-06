@@ -1,10 +1,15 @@
 {
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "start": "node main.ts"
+    "start": "node main.ts",
+    "test": "node --test"
   },
   "dependencies": {
     "@hono/node-server": "2.1.9",
-    "@opentelemetry/api": "1.10.0",
     "croner": "11.0.1",
     "hono": "4.13.19",
     "jose": "6.2.19"

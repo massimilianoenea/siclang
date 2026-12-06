@@ -56,14 +56,15 @@ WORDS = {
 }
 
 
-def run(project: Path, ir: dict, ui: sic_ui.UI, out=print) -> tuple[list[dict], list[tuple]]:
-    """Play the examples through the UI: (states, results), with each state's
-    photos read into it as data URLs."""
+def run(project: Path, ir: dict, ui: sic_ui.UI, out=print, driver: str | None = None) -> tuple[list[dict], list[tuple]]:
+    """Play the examples through the UI, served by the project's backend (driver: which
+    of its drivers, default the first): (states, results), with each state's photos
+    read into it as data URLs."""
     shots = Path(tempfile.mkdtemp(prefix="sic-canvas-"))
     states: list[dict] = []
     results: list[tuple] = []
     try:
-        sic_ui_gate.run_gate(project, ir, ui, out=out, results=results, shots=shots, states=states)
+        sic_ui_gate.run_gate(project, ir, ui, out=out, results=results, shots=shots, states=states, driver=driver)
         for st in states:
             for vp, taken in st["shots"].items():
                 for shot in taken:
@@ -264,7 +265,7 @@ document.addEventListener('click', (e) => {
 """
 
 
-def canvas(project: Path, ir: dict, out_file: Path, out=print) -> int:
+def canvas(project: Path, ir: dict, out_file: Path, out=print, driver: str | None = None) -> int:
     import sic as cli
 
     ready = cli.ui_ready(project, out)
@@ -272,7 +273,7 @@ def canvas(project: Path, ir: dict, out_file: Path, out=print) -> int:
         return 1
     ui, ir = ready
     out("playing the examples through the screens...")
-    states, results = run(project, ir, ui, out=lambda s: None)
+    states, results = run(project, ir, ui, out=lambda s: None, driver=driver)
     out_file.parent.mkdir(parents=True, exist_ok=True)
     out_file.write_text(page(ir, states, results, ui), encoding="utf-8")
     out(f"{out_file}: {len(states)} states of {len(ui.screens)} screens "

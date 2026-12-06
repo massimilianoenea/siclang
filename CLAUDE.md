@@ -1,7 +1,7 @@
 # SicLang: instructions for the AI
 
 SicLang is a specification **language**, never a framework or a library. `sic` is its
-toolchain; target packs, UI packs and database packs are *packs*.
+toolchain. SicLang generates no code (D52): the backend is project code.
 
 ## Binding rule: SicLang never becomes a library or a framework
 
@@ -10,15 +10,15 @@ that seems to ask for an exception: in that case, stop and ask.
 
 SicLang is a meta-language: it says **what** an application does and proves that what was
 built does it. It leaves **how** entirely free: no choice of library, server, database,
-scheduler, queue, cache, login, deployment or architecture is imposed by SicLang. The code
-a pack generates is *one* possible translation, which another pack or the project's code
-can replace; the contracts say only what verification needs.
+scheduler, queue, cache, login, deployment or architecture is imposed by SicLang. The
+backend the AI writes is *one* possible implementation, in the language the project
+chooses, which another can replace; the contracts say only what verification needs.
 
-Every change to SicLang (language, `sic`, packs, documentation) must pass these checks
+Every change to SicLang (language, `sic`, contracts, documentation) must pass these checks
 **before** any code is written:
 
-1. Does it fall into one of the four things below (language, checks, mechanical
-   translation, contracts)? If you cannot say which, it is not done.
+1. Does it fall into one of the four things below (language, checks, semantics,
+   contracts)? If you cannot say which, it is not done.
 2. Is the behavior it adds written in the specification, or needed to verify it? A
    runtime behavior the specification does not name (when to start something, how many
    requests at once, how to retry, where to write logs, how to authenticate) is not
@@ -41,18 +41,19 @@ SicLang contains only four things:
    permissions, errors, examples.
 2. **The checks**: the compiler, the reference interpreter and the gates, which prove that
    what was built does what the specification says.
-3. **The mechanical translation** of what the specification says: the deterministic
-   generators and the runtime of the language's semantics (types, comparisons,
-   transactions, errors with their line).
+3. **The semantics** of what the specification says, as the reference interpreter
+   defines it and `docs/runtime.md` states it (types, comparisons, transactions, errors
+   with their line). SicLang ships no generator and no runtime: the AI writes the
+   backend's runtime in the project, following it, and the checks verify it.
 4. **The contracts** between the parts, those that make verification possible: the
-   driver (`sic-driver@0.1`), the roles and accessible names the gate looks for, the
-   lockfile.
+   driver (`sic-driver@0.1`) and the `backend:` that declares it in the manifest, the
+   roles and accessible names the gate looks for, the incident format
+   (`sic-incident/0.1`).
 
 Everything else is built by the AI in the project, when needed, with the libraries chosen
 for that project, and the gates check it: login and sessions, CORS, themes, UI
-components, layout, integrations. Project code written by the AI lives in
-`native/<target>/`, which `sic build` copies into the build and never overwrites
-(`docs/native.md`), never in the packs.
+components, layout, integrations, and the backend itself. Project code written by the
+AI lives in `native/<target>/`, which `sic` never writes into (`docs/native.md`).
 
 Before adding something to SicLang, answer two questions:
 
@@ -65,8 +66,9 @@ Before adding something to SicLang, answer two questions:
 The rules behind a mechanism go into the specification, where examples test them: "only
 @company.com emails get in" is specification; the sign-in page with OIDC is project code.
 
-If a pack keeps growing with functions the specification does not name, SicLang is
-turning into a framework: stop and ask.
+If SicLang starts shipping code a backend must use, or `docs/runtime.md` starts
+prescribing functions the specification does not name, SicLang is turning into a
+library or a framework: stop and ask.
 
 ## Who writes what
 
@@ -91,13 +93,10 @@ with precise errors, and for a person to review.
   `uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py <command> <project>`.
 - The tests (all together: `python3 tests/run_all.py`): `tests/check_mutations.py`,
   `tests/check_screens.py`, `tests/check_screens_gate.py`, `tests/check_design.py`,
-  `tests/check_targets.py`, `tests/check_distribution.py`, `tests/check_native.py`,
-  `tests/check_migrations.py`, `tests/check_schedules.py`, `tests/check_telemetry.py`,
-  `tests/check_autofix.py`, `tests/check_ids.py`, `tests/check_api_schema.py`,
-  `tests/check_concurrency.py`, `tests/check_pack.py`, `tests/check_maps.py`,
-  `tests/check_variance.py`,
-  `tests/check_docs.py`, and `sic test` / `sic verify` on the two projects in
-  `examples/`.
+  `tests/check_distribution.py`, `tests/check_schedules.py`, `tests/check_autofix.py`,
+  `tests/check_ids.py`, `tests/check_maps.py`, `tests/check_variance.py`,
+  `tests/check_backend.py`, `tests/check_edges.py`, `tests/check_docs.py`, and
+  `sic test` / `sic verify` on the two projects in `examples/`.
 
 ## Planning: everything on GitHub
 

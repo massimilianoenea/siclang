@@ -5,6 +5,11 @@ wider than a phone are the project's quality, not the spec's: the gate reports t
 warnings and passes. And a control that is not native (an ARIA combobox in place of the
 meeting rooms' floor select) is filled as a person would, and passes.
 
+The screens are served by each example's own backend (project.yaml, backend:), through
+its first driver: the shopping list's TypeScript one, the meeting rooms' Python one. A
+few cases change the backend instead of the UI: a login that refuses requests without a
+session, with and without the project's session hook, and a driver with no transport.
+
 Usage: uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python \\
          python tests/check_screens_gate.py      (needs node, npm and Chromium for Playwright)
 """
@@ -29,11 +34,10 @@ SERVE = "../native/typescript/serve.ts"
 LOCKED = (SERVE, '      const name = c.req.param("name");\n',
           '      const name = c.req.param("name");\n'
           '      if (c.req.header("x-sic-session") !== "granted") return Response.json({ error: "unauthenticated" }, { status: 401 });\n')
-SESSION = ("../native/typescript/session.ts", "", """import type { App } from "./app.ts";
-import type { Session } from "./drive.ts";
-import type { Service } from "./service.ts";
+# the project's session hook, which its driver answers `session` with when the file exists
+SESSION = ("../native/typescript/session.ts", "", """import type { Service } from "./runtime.ts";
 
-export async function session(_service: Service<App>, _user: Record<string, unknown> | null): Promise<Session> {
+export async function session(_service: Service, _user: Record<string, unknown> | null) {
   return { headers: { "x-sic-session": "granted" } };
 }
 """)
@@ -153,6 +157,9 @@ R = [
     ("«Attiva» as two buttons, Sì and No (aria-pressed): the gate presses the right one", [
         (ROOMS_HOME, '            <label className="flex h-9 items-center gap-2 text-sm">\n              <input type="checkbox" data-sic-input="active" className="size-4 accent-primary" checked={form.active} onChange={set("active")} />\n              Attiva\n            </label>', '            <div role="group" aria-label="Attiva" data-sic-input="active" className="flex h-9 items-center gap-1 text-sm">\n              <button type="button" aria-pressed={form.active} data-sic-value="true" onClick={() => setForm({ ...form, active: true })}>Sì</button>\n              <button type="button" aria-pressed={!form.active} data-sic-value="false" onClick={() => setForm({ ...form, active: false })}>No</button>\n            </div>'),
     ], "Home / (shows conflict)", "pass"),
+    ("the backend's driver does not start the transport: the gate says the backend has none", [
+        ("../native/python/driver.py", '{"serve": serve, "session": session}', '{"session": session}'),
+    ], "the backend has no transport", "fail"),
 ]
 
 

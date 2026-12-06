@@ -5,7 +5,7 @@
 // (SIC_DRIVER set) the requests are sic's own: nothing is kept.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Incident } from "./service.ts";
+import type { Incident } from "./runtime.ts";
 
 export async function report(incident: Incident): Promise<void> {
   const dir = process.env.INCIDENTS_DIR;

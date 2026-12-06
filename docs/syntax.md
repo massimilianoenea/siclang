@@ -79,8 +79,8 @@ keep exact: a computation that goes outside that range and ends up in a field ma
 with `invalid_input`, like a value outside `min` or `max`. A `Timestamp` goes from year 1
 to year 9999 (UTC), and a `Duration` is no longer than that interval: `days(n)`,
 `hours(n)`, `minutes(n)`, or a `+`/`-` on instants and durations that go outside it, make
-the operation fail with `invalid_input` at the line of the expression, in every target and even
-inside a read on the database. `User` is a predefined entity provided by authentication, with a unique `email`. The
+the operation fail with `invalid_input` at the line of the expression, in the interpreter and in
+every backend, even inside a read ([`runtime.md`](runtime.md)). `User` is a predefined entity provided by authentication, with a unique `email`. The
 specification reads it and creates it in examples (`given`), but an operation does not create it (E0216):
 the rows of `User` are written by project code, when the login recognizes a new person
 or when an administrator registers one, with the service's `seed`
@@ -213,14 +213,13 @@ unlinkable: true
 ```
 
 An `unlinkable` entity promises two things. The ids of its records do not reveal the order in
-which they were created: every target chooses how (SicLang's packs pick them at random), and the
-specification does not name an id type. The operations that create it pass the caller neither
-to the incident, which carries neither the user nor the records ([`autofix.md`](autofix.md)), nor to
-`observe` ([`observability.md`](observability.md)). `sic verify` checks the ids
-([`verify.md`](verify.md)) and `tests/check_telemetry.py` the incident and the observer.
+which they were created: every backend chooses how (the examples pick them at random), and the
+specification does not name an id type. The operations that create it do not pass the caller
+to the incident, which carries neither the user nor the records ([`autofix.md`](autofix.md)).
+`sic verify` checks the ids ([`verify.md`](verify.md)).
 What the specification writes remains its own: a field with the author or a sequence number
 link the record as much as an id does. The physical order of the rows in the
-database and what its logs write remain up to the project.
+database and what its logs and its telemetry write remain up to the project.
 
 ### `crud`
 
@@ -340,7 +339,7 @@ Every access to the records of an entity is a read written this way. There is no
 navigation inside expressions (`list.items`): "the items of the list" is `all: Item` with
 `where: item.list == input.list` (D44). The language puts no cap on reads: a
 domain limit is a rule, `require` with `count`, and how many records a service
-can handle is up to the pack and the project (D45).
+can handle is up to the project (D45).
 
 ### Paged queries
 
@@ -424,9 +423,11 @@ exactly: the specification says *when*, and the project chooses the scheduler
 
 ### `logic`
 
-Free logic is not written: it is described with guarantees, and the compiler has
-the LLM generate it and verifies it. `requires` lists the conditions the input must
-meet; `guarantees` those the output always meets.
+Free logic is not written in the specification: it is described with guarantees. The AI
+writes its code in the project's backend, and `sic verify` checks it through the driver's
+`logic` request, on cases made from the IR, against the guarantees
+([`verify.md`](verify.md)). `requires` lists the conditions the input must meet;
+`guarantees` those the output always meets.
 
 ```yaml sic
 logic: OrderForShopping
@@ -542,7 +543,7 @@ Available variables:
 
 Of CEL's methods, SicLang uses `size()` (`list.size()`, `text.size()`, the same as
 `size(x)`), the three text methods and the macros above. Any other method, such as `matches`, is
-E0105: the check rejects it before the interpreter or a target finds it at runtime.
+E0105: the check rejects it before the interpreter or a backend finds it at runtime.
 
 | Method | True when |
 | --- | --- |
@@ -552,8 +553,8 @@ E0105: the check rejects it before the interpreter or a target finds it at runti
 
 On a text with `case: insensitive` they ignore case, like `==`. "Only
 company emails get in" is written `input.user.email.endsWith("@company.com")`, and an
-example tests it. Regular expressions stay out: JavaScript, Rust and Postgres
-read them differently (D37).
+example tests it. Regular expressions stay out: every language and database reads
+them differently (D37).
 
 An element of a list is read by index, counted from zero: `latest[0].body` after
 an `all` read. The index is an `Integer`.
@@ -649,8 +650,10 @@ field, and nothing is written (D51).
 
 `tests/check_variance.py` keeps these rules: it runs each relation through the compiler,
 and the accepted ones whose meaning depends on the value through the interpreter and
-every target. A change that refuses an accepted relation, accepts a refused one or makes
-a target answer differently from the interpreter fails the checks.
+through the driver's wire, as seeds, inputs and answers. A change that refuses an
+accepted relation, accepts a refused one or changes what a value means on the wire fails
+the checks. A project's backend meets these rules through its own examples and
+`sic verify`.
 
 ## Compiler checks
 
@@ -693,7 +696,7 @@ verifies that each one is reported with its code.
 | E0262 | `page<E>` on something that is not an entity, or `page` without the `page<E>` output |
 | E0263 | A `page<E>` query that does not end by returning an `all` read of `E` with `order_by`, or that returns something else before |
 | E0271 | A scheduled task with an interval that cron does not state exactly (every 7 minutes, 5 hours, 2 days), `at` on minutes or hours, or a time that does not exist (`25:00`) |
-| E0270 | `project.yaml` is missing, is not YAML or does not match its schema (`docs/project.schema.json`): an unknown key, a `language` that is not `0.1`, a badly written pack |
+| E0270 | `project.yaml` is missing, is not YAML or does not match its schema (`docs/project.schema.json`): an unknown key, a `language` that is not `0.1`, a backend command that cannot be split into words |
 | E0272 | `timezone` in the manifest is not a time zone of the IANA database |
 | E0412 | The guarantees of a `logic` admit more than one correct result |
 | E0413 | The guarantees of a `logic` admit no result, for a valid input |
@@ -725,12 +728,13 @@ Add a guarantee that picks one (a tie-break)
 
 Besides the errors declared with `require ... else`, every operation can end with an
 error that comes from the data model. The complete set for every operation is in the IR
-(`errors`), so every target exposes the same codes.
+(`errors`), so every backend exposes the same codes, each with its line
+([`runtime.md`](runtime.md#errors-and-their-line)).
 
 | Error | When |
 | --- | --- |
 | `forbidden` | `allow` is false, or a user is needed and there is none |
-| `invalid_input` | an input does not match its type or its constraints, or a `logic` receives an input outside `requires` |
+| `invalid_input` | an input does not match its type or its constraints, a value written into a field does not fit it, a record breaks an invariant at the end of the operation, or a `logic` receives an input outside `requires` |
 | `invalid_output` | the value returned, or a field of an event emitted, does not match its type or its constraints |
 | `not_found` | an input points to a record that does not exist |
 | `invalid_transition` | `apply` from a state the transition does not expect |
@@ -750,6 +754,6 @@ worded (D43).
 `language` in the manifest says which version the specification is written in, and a `sic` reads only
 its own: another version is E0270. When a version changes a form in an
 incompatible way, the old form will give an error of its own that shows the new one; the AI rewrites
-the specification starting from the errors, and `sic upgrade` changes `language` only when the
+the specification starting from the errors, and `language` in the manifest changes only when the
 check, the examples and the gates pass (D47, [#30](https://github.com/massimilianoenea/siclang/issues/30)). From 1.0 on, a minor version
 only adds.

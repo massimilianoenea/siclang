@@ -1,20 +1,19 @@
-"""The exit criterion of phase 7: a new project builds on a clean machine with only sic
-installed, fetching only the packs it names (docs/distribution.md).
+"""A new project is checked on a clean machine with only sic installed
+(docs/distribution.md): the toolchain is one distribution, siclang, and fetches nothing
+else.
 
-The machine is simulated: a fresh home, uv cache and sic cache, and an index made of the
-wheels tools/dist.py builds from this checkout (UV_FIND_LINKS, UV_NO_INDEX for the packs:
-nothing is published). sic is installed with uv tool install from its wheel and runs from
-outside the repository, so every pack comes from the index. Then:
+The machine is simulated: a fresh home and uv cache, and an index made of the wheel
+tools/dist.py builds from this checkout (UV_FIND_LINKS: nothing is published). sic is
+installed with uv tool install from its wheel and runs from outside the repository.
+Then:
 
-- a copy of the shopping list that names only typescript checks, runs its examples and
-  builds: the lock pins sic-pack-typescript and sic-pack-postgres with their hashes, the
-  cache has those two and not rust, and the build is the one a checkout makes;
-- offline, after the project's build folder is gone, it builds again from the cache;
-- a lock with a wrong hash stops the build;
-- naming typescript@0.1 locks again, at 0.1 (and the build stops: the logic in the
-  lockfile is for 0.2, sic upgrade moves it);
-- a pack of the project only (a folder) builds with nothing fetched;
-- a third-party pack (another distribution under packs) is fetched by its name;
+- the wheel declares Apache-2.0 with its two license files (D42), and holds the tools,
+  the driver's contract and the schemas, and no test tool;
+- sic --version is the toolchain's;
+- a copy of the meeting rooms, with its own backend (Python, in native/python), checks,
+  runs its examples and passes sic verify offline: the driver's contract and the gate
+  come with the toolchain;
+- a manifest with targets: (the packs, D52) says what to write instead;
 - a manifest asking for another sic says which one to install;
 - the tools read and write their files in UTF-8.
 
@@ -37,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import dist  # noqa: E402
+import sic_project  # noqa: E402
 
 UV = shutil.which("uv")
 HOME_PYTHONS = Path(os.environ.get("UV_PYTHON_INSTALL_DIR") or Path.home() / ".local/share/uv/python")
@@ -45,12 +45,8 @@ HOME_PYTHONS = Path(os.environ.get("UV_PYTHON_INSTALL_DIR") or Path.home() / ".l
 def main() -> int:
     work = Path(tempfile.mkdtemp(prefix="sic-clean-"))
     wheels = work / "index"
-    print("building the wheels...", flush=True)
+    print("building the wheel...", flush=True)
     toolchain = dist.build_toolchain(wheels)
-    for name in dist.PACKS:
-        for v in dist.versions(name):
-            dist.build_pack(name, v, wheels)
-    dist.build_pack("typescript", "0.2", wheels, distribution="acme-sic-typescript")
 
     env = {
         "PATH": f"{work / 'bin'}:{Path(UV).parent}:/usr/bin:/bin",
@@ -61,103 +57,65 @@ def main() -> int:
     print("installing sic...", flush=True)
     # the Python running this check: the one the machine has (no downloads)
     python = getattr(sys, "_base_executable", None) or sys.executable
-    r = subprocess.run([UV, "tool", "install", "--python", python, str(toolchain)], env=env, capture_output=True, text=True)
+    r = subprocess.run([UV, "tool", "install", "--python", python, str(toolchain)], env=env, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         print(r.stdout + r.stderr)
         return 1
-    packs_env = {**env, "UV_FIND_LINKS": str(wheels), "UV_NO_INDEX": "1"}
-    sic_cache = work / "cache" / "sic" / "packs"
 
     def sic(*args: str, extra: dict | None = None) -> subprocess.CompletedProcess:
-        return subprocess.run([str(work / "bin" / "sic"), *args], cwd=work, env={**packs_env, **(extra or {})},
-                              capture_output=True, text=True)
-
-    project = work / "new-project"
-    shutil.copytree(ROOT / "examples/shopping-list", project,
-                    ignore=shutil.ignore_patterns(".sic", "ui", "node_modules", "rust", "packs.txt"))
-    manifest = project / "project.yaml"
-    base = manifest.read_text(encoding="utf-8")
-    base = re.sub(r"\n  also: rust@0\.1[^\n]*", "", base)
-    base = re.sub(r"\n# The UI[^\n]*\nui: ui\n?", "\n", base)
-    manifest.write_text(base, encoding="utf-8")
+        return subprocess.run([str(work / "bin" / "sic"), *args], cwd=work, env={**env, **(extra or {})},
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     results: list[tuple[str, bool, str]] = []
 
     def expect(what: str, ok: bool, detail: str = "") -> None:
         results.append((what, ok, detail))
-        print(("OK  " if ok else "NO  ") + what + (f" | {detail[:300]}" if detail and not ok else ""), flush=True)
+        print(("OK  " if ok else "NO  ") + what + (f" | {detail[:600]}" if detail and not ok else ""), flush=True)
 
-    def licensed(wheel: Path) -> tuple[str, list[str]]:
-        """The wheel's License-Expression and License-File lines (D42)."""
-        with zipfile.ZipFile(wheel) as z:
-            meta = z.read(next(n for n in z.namelist() if n.endswith(".dist-info/METADATA"))).decode("utf-8")
-        spdx = re.search(r"^License-Expression: (.*)$", meta, re.M)
-        return (spdx[1] if spdx else ""), re.findall(r"^License-File: (.*)$", meta, re.M)
+    with zipfile.ZipFile(toolchain) as z:
+        names = z.namelist()
+        meta = z.read(next(n for n in names if n.endswith(".dist-info/METADATA"))).decode("utf-8")
+    spdx = re.search(r"^License-Expression: (.*)$", meta, re.M)
+    got = ((spdx[1] if spdx else ""), re.findall(r"^License-File: (.*)$", meta, re.M))
+    expect("siclang declares Apache-2.0 with its two license files", got == ("Apache-2.0", ["LICENSE", "LICENSE-0BSD"]),
+           str(got))
+    needed = ["siclang/tools/sic.py", "siclang/tools/sic_verify.py", "siclang/targets/driver/contract.py",
+              "siclang/docs/project.schema.json", "siclang/docs/sic.schema.json", "siclang/tools/gate/runner.mjs"]
+    unwanted = [n for n in names if n.startswith("siclang/") and (
+        n.startswith("siclang/targets/") and not n.startswith("siclang/targets/driver/")
+        or n.endswith(("tools/dist.py", "tools/sic_refdriver.py")) or "node_modules" in n)]
+    missing = [n for n in needed if n not in names]
+    expect("the wheel holds the tools, the driver's contract and the schemas, and no test tool",
+           not missing and not unwanted, f"missing {missing}, unwanted {unwanted}")
 
-    files = ["LICENSE", "LICENSE-0BSD"]
-    for wheel, spdx in [(toolchain, "Apache-2.0"), (next(wheels.glob("sic_pack_typescript-0.2.0-*.whl")), "Apache-2.0 AND 0BSD"),
-                        (next(wheels.glob("sic_pack_postgres-*.whl")), "Apache-2.0")]:
-        got = licensed(wheel)
-        expect(f"{wheel.name.split('-')[0]} declares {spdx} with its two license files", got == (spdx, files), str(got))
-    got = licensed(next(wheels.glob("acme_sic_typescript-*.whl")))
-    expect("a third-party pack declares no license of SicLang", got == ("", []), str(got))
+    r = sic("--version")
+    expect("sic --version", r.stdout.strip() == f"sic {sic_project.toolchain_version()}", r.stdout + r.stderr)
+
+    project = work / "new-project"
+    shutil.copytree(ROOT / "examples/meeting-rooms", project,
+                    ignore=shutil.ignore_patterns(".sic", "ui", "node_modules", "__pycache__"))
+    manifest = project / "project.yaml"
+    base = manifest.read_text(encoding="utf-8")
+    base = re.sub(r"\n# [^\n]*\nui: ui\n?", "\n", base)
+    # the backend's drivers with this Python: the machine's /usr/bin may have an older one
+    base = base.replace("python3 native/python/driver.py", f"{python} native/python/driver.py")
+    manifest.write_text(base, encoding="utf-8")
 
     r = sic("check", str(project))
     expect("sic check on the new project", r.returncode == 0 and "0 errors" in r.stdout, r.stdout + r.stderr)
     r = sic("test", str(project))
     expect("sic test: the examples pass", r.returncode == 0 and " 0 failed" in r.stdout, r.stdout + r.stderr)
-    r = sic("build", str(project), "typescript")
-    built = re.search(r"\(sha256:\w+\)", r.stdout)
-    expect("sic build typescript, fetching the packs", r.returncode == 0 and built is not None, r.stdout + r.stderr)
-    lock = (project / "sic.lock" / "packs.txt").read_text(encoding="utf-8") if (project / "sic.lock" / "packs.txt").exists() else ""
-    expect("the lock pins typescript 0.2.0 and postgres 0.1.0 with their hashes",
-           "sic-pack-typescript==0.2.0" in lock and "sic-pack-postgres==0.1.0" in lock and lock.count("--hash=sha256:") >= 2,
-           lock)
-    cached = sorted(p.name for p in sic_cache.glob("*/*") if p.is_dir() and not p.name.endswith(".dist-info"))
-    expect("the cache has typescript and postgres, not rust", cached == ["postgres", "typescript"], str(cached))
+    r = sic("verify", str(project), "--sessions", "1", "--steps", "100", extra={"UV_OFFLINE": "1"})
+    out = r.stdout + r.stderr
+    expect("sic verify, offline, on the project's own backend",
+           r.returncode == 0 and "OK   memory: the spec's examples" in out and "OK   sqlite: random sessions" in out, out)
 
-    checkout = subprocess.run(["uv", "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with",
-                               "cel-python", "python", str(ROOT / "tools/sic.py"), "build", str(project), "typescript"],
-                              capture_output=True, text=True)
-    same = re.search(r"\(sha256:\w+\)", checkout.stdout)
-    expect("the build is the one a checkout makes", built is not None and same is not None and built[0] == same[0],
-           f"{built and built[0]} vs {same and same[0]}")
-
-    shutil.rmtree(project / ".sic")
-    r = sic("build", str(project), "typescript", extra={"UV_OFFLINE": "1"})
-    expect("offline, from the cache", r.returncode == 0 and built is not None and built[0] in r.stdout, r.stdout + r.stderr)
-
-    lockfile = project / "sic.lock" / "packs.txt"
-    good = lockfile.read_text(encoding="utf-8")
-    digest = re.search(r"--hash=sha256:([0-9a-f]+)", good)[1]
-    lockfile.write_text(good.replace(digest, ("0" if digest[0] != "0" else "1") + digest[1:], 1), encoding="utf-8")
-    shutil.rmtree(sic_cache)
-    r = sic("build", str(project), "typescript")
-    expect("a lock with a wrong hash stops the build", r.returncode != 0 and "hash" in (r.stdout + r.stderr).lower(),
-           r.stdout + r.stderr)
-    lockfile.write_text(good, encoding="utf-8")
-
-    manifest.write_text(base.replace("typescript@0.2", "typescript@0.1"), encoding="utf-8")
-    r = sic("build", str(project), "typescript")
-    # the pack at 0.1 is loaded, and finds the logic of the lockfile written for 0.2
-    expect("typescript@0.1 locks again, at 0.1",
-           "sic-pack-typescript==0.1.0" in lockfile.read_text(encoding="utf-8") and "the project builds with typescript@0.1" in r.stdout,
-           r.stdout + r.stderr)
-
-    (project / "packs").mkdir()
-    for name in ("typescript", "postgres"):
-        shutil.copytree(ROOT / "targets" / name, project / "packs" / name, ignore=shutil.ignore_patterns("__pycache__"))
-    manifest.write_text(base + "\npacks:\n  typescript: packs/typescript\n", encoding="utf-8")
-    shutil.rmtree(sic_cache, ignore_errors=True)
-    r = sic("build", str(project), "typescript", extra={"UV_OFFLINE": "1"})
-    expect("a pack of the project only, nothing fetched",
-           r.returncode == 0 and built is not None and built[0] in r.stdout and not sic_cache.exists(), r.stdout + r.stderr)
-    shutil.rmtree(project / "packs")
-
-    manifest.write_text(base + "\npacks:\n  typescript: acme-sic-typescript\n", encoding="utf-8")
-    r = sic("build", str(project), "typescript")
-    expect("a third-party pack, by its distribution", r.returncode == 0 and "acme-sic-typescript==0.2.0" in lockfile.read_text(encoding="utf-8"),
-           r.stdout + r.stderr)
+    manifest.write_text(base + "\ntargets:\n  app: typescript@0.2\n", encoding="utf-8")
+    r = sic("check", str(project))
+    out = r.stdout + r.stderr
+    expect("a manifest with targets says what to write instead",
+           r.returncode != 0 and "E0270 targets: the packs that generated the backend are gone" in out, out)
 
     manifest.write_text(base.replace("toolchain: sic@0.1.0", "toolchain: sic@0.2.0"), encoding="utf-8")
     r = sic("check", str(project))

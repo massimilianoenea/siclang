@@ -11,6 +11,10 @@ On a copy of examples/shopping-list, the test plays the AI:
      fails, --accept is refused, --discard puts the UI back byte for byte;
   3. a generated file changed by hand (ui/openapi.json): --check fails.
 
+The screens are served, as in sic test --screens, by the example's own backend
+(project.yaml, backend:): its TypeScript code, built in each scratch copy and run
+through its first driver.
+
 Usage: python3 tests/check_design.py   (needs uv, node, npm and Chromium for Playwright)
 """
 from __future__ import annotations
