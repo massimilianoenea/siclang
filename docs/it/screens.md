@@ -1,5 +1,10 @@
 # Le schermate — contratto ui@0.1
 
+Questa pagina è il contratto tra `sic` e l'interfaccia di un progetto: cosa deve offrire
+l'interfaccia perché il gate possa eseguire attraverso di lei gli esempi della specifica.
+La leggono l'AI che scrive le schermate e quelli che le rivedono. Basta da sola: `sic
+design` dà la pagina intera all'AI, dentro il suo brief.
+
 L'interfaccia di un progetto è **codice del progetto**: la scrive l'AI, nello stack e con
 le librerie scelte per quel progetto (React o Angular, shadcn/ui o Material, ...), in una
 cartella accanto a `spec/`. SicLang non disegna niente e non ha componenti suoi: dà la
@@ -169,16 +174,20 @@ Un valore che la schermata non offre (un'opzione che la tendina non ha, una case
 manca) vale come un bottone che manca: la schermata non permette all'attore di farlo.
 
 L'esempio gira due volte, su dati nuovi: sull'interprete di riferimento, come `sic
-test`, e con la schermata, sul server del progetto: il gate esegue una volta il build
-del backend (con `SIC_IR`), poi per ogni esecuzione avvia un driver nuovo, gli chiede di
+test`, e con la schermata, sul server del progetto.
+
+Per la seconda esecuzione il gate esegue una volta il build del backend (con `SIC_IR`),
+poi per ogni esecuzione avvia un driver nuovo, gli chiede di
 servire il trasporto del progetto (`serve`), scrive i record dell'esempio (`seed`), fissa
 l'attore e l'ora (`pin`), chiede la `session` dell'attore se il progetto ce l'ha, e apre
 l'interfaccia su quel server. Un driver che risponde `no_such_call` a `serve` non ha un
 trasporto, e il gate lo dice: le schermate raggiungono il backend solo attraverso il
 trasporto del progetto. I dati dopo le due esecuzioni (`dump`) devono essere gli stessi,
-a meno della numerazione degli id. Ogni avvio del server può numerare i record
+a meno della numerazione degli id.
+Ogni avvio del server può numerare i record
 a modo suo (quelli di un'entità `unlinkable` hanno id a caso): il gate li appaia con quelli
 dell'interprete, come `sic verify`, e apre ogni avvio con i suoi.
+
 Se l'API risponde con un errore, la schermata deve mostrarlo (`data-sic-error`, e
 `aria-invalid` sui campi di cui parla), oppure non offrire l'operazione a quell'utente.
 Un esempio che chiama una query controlla l'elemento che la mostra: gli stessi record,

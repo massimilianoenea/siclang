@@ -1,17 +1,21 @@
 # The driver — sic-driver@0.1 (draft)
 
-The backend of a project is project code (D52): the AI writes it in `native/<target>/`,
-in the language and with the libraries the project chooses ([`native.md`](native.md)).
-`sic` never reads that code. It checks the backend through a **driver**: a program of
-the project's that reads one JSON request per line on stdin and answers one JSON line
-per request. Through it `sic verify` ([`verify.md`](verify.md)), the screens gate
+This page is the contract between `sic` and a project's backend. It is for whoever writes
+a backend (the AI) and for whoever wants to know exactly what `sic` sends it.
+
+The backend is project code (D52): the AI writes it in `native/<target>/`, in the language
+and with the libraries the project chooses ([`native.md`](native.md)). `sic` never reads
+that code. It checks the backend through a **driver**: a program of the project's that
+reads one JSON request per line on stdin and answers with one JSON line per request.
+
+Through the driver, `sic verify` ([`verify.md`](verify.md)), the screens gate
 ([`screens.md`](screens.md)) and `sic fix` ([`autofix.md`](autofix.md)) send the backend
-the same requests as the reference interpreter and compare the answers and the data.
-The interpreter is behind the same contract
-([`tools/sic_reference.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_reference.py)),
-and the contract's rules are in one place,
+the same requests as the reference interpreter, and compare the answers and the data. The
+interpreter is behind the same contract
+([`tools/sic_reference.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_reference.py)).
+The contract's rules are in one place,
 [`targets/driver/contract.py`](https://github.com/massimilianoenea/siclang/blob/main/targets/driver/contract.py),
-all derived from the IR.
+and all derive from the IR.
 
 ## The backend in `project.yaml`
 
@@ -40,8 +44,8 @@ its words. Every command runs in the project's folder, with `sic`'s environment 
 | `SIC_DRIVER` | `1`, for the drivers: the requests come from `sic`, not from people (the examples, for instance, keep no incidents under it) |
 | `SIC_DRIVER_OUT` | for the drivers: the file descriptor to answer on (see below) |
 
-Which language, which runtime and which libraries the commands start is the project's
-choice: `sic` only runs them. The examples: the shopping list in TypeScript on Node,
+Which language, runtime and libraries the commands start is the project's choice: `sic`
+only runs them. The examples: the shopping list in TypeScript on Node,
 the meeting rooms in Python with the standard library, no build.
 
 ## The protocol
@@ -55,10 +59,13 @@ own, a schema of its own in a database) and writes as its first line:
 
 `target` is free text, which `sic` shows; `"ids": "text"` says that its ids are texts
 (below). Then it answers every request with one line, in order, and ends when stdin ends.
-A request is one line ended by a line feed, `"\n"`, and only by it: `sic` writes
+
+A request is one line ended by a line feed, `"\n"`, and only by it. `sic` writes
 characters other than ASCII as they are, so `U+2028` and `U+2029` may arrive raw inside a
-string, and a reader that also ends a line at them (Node's `readline` does, as does
-Python's `str.splitlines()`) cuts the request in two. The integrations are not wired: every call fails and `on_failure` decides, as in the
+string. A reader that also ends a line at them (Node's `readline` does, as does Python's
+`str.splitlines()`) cuts the request in two.
+
+The integrations are not wired: every call fails and `on_failure` decides, as in the
 interpreter.
 
 Answers go to stdout or, if `SIC_DRIVER_OUT` names a file descriptor, there: `sic`
@@ -83,17 +90,18 @@ Every answer is `{"ok": value}` or `{"error": code, "detail": text, "at": line o
 null}`.
 
 `user` is nobody (`null`), the id of an existing `User`, or `{"email": e}`: the `User`
-with that email, as the project's login would say. `now` is the clock, if missing, or
-an instant.
+with that email, as the project's login would say. `now` is an instant; if it is missing,
+it is the clock.
 
 `allowed` evaluates `permission` in the IR: the operation's `allow` and, for a `crud`
 operation, the rule on the record (`allow: is_member(record.household)` becomes
 `is_member(input.record.household)`). Only the inputs the permission reads are needed:
 those are checked the way the operation checks them (a record must exist, otherwise
 `not_found`); the others may be missing, and if present they are checked only against
-their type. A permission that lets the call through does not say the operation will
-succeed: its other rules (`require`, the transitions) a user interface reads from the
-data.
+their type.
+
+A permission that lets the call through does not say the operation will succeed: a user
+interface reads the operation's other rules (`require`, the transitions) from the data.
 
 `logic` runs a `logic` block without the data: the records it takes come whole in the
 input (the logic's input types, with a record, `id` included, in place of a reference),
@@ -207,8 +215,10 @@ consecutive, nor that they come from a single counter, nor that they match the
 interpreter's: `sic` compares up to a one-to-one correspondence between the two. They are
 integers, or text (UUIDs, text keys) if the `ready` line says so with `"ids": "text"`.
 An integer id may arrive written as a float with no fractional part (`3.0`), in an input,
-a field or the request's `user`: it is the same id. An id of the right form that the driver did not give out is a record that does not
-exist (`not_found`); a reference of the other form is `invalid_input`.
+a field or the request's `user`: it is the same id.
+
+An id of the right form that the driver did not give out is a record that does not exist
+(`not_found`); a reference of the other form is `invalid_input`.
 `tests/check_backend.py` checks `sic verify` with a driver whose ids are texts.
 
 ## In production

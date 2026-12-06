@@ -60,7 +60,7 @@ flowchart TB
     S -- "sic ir" --> D
     D -- "SIC_IR" --> N
     N -- "driver<br/>sic-driver@0.1" --> V(("sic verify"))
-    U -- "marcature nella pagina" --> G(("gate delle schermate"))
+    U -- "segni nella pagina" --> G(("gate delle schermate"))
     S --> V
     S --> G
 ```
@@ -138,7 +138,7 @@ contratto `ui@0.1`:
 
 - una **mappa**, `ui/screens.yaml`: le schermate, ognuna con il suo indirizzo, le query
   che mostra e le operazioni che offre;
-- poche **marcature nella pagina** (`data-sic-op`, `data-sic-input`, ...) che dicono al
+- pochi **segni nella pagina** (`data-sic-op`, `data-sic-input`, ...) che dicono al
   gate quale form esegue quale operazione e quale campo è quale input.
 
 ```yaml
@@ -155,7 +155,7 @@ Il **gate delle schermate** (`sic test <progetto> --screens`) apre un browser ve
 preme i pulsanti e confronta quello che è successo con quello che dice l'interprete di
 riferimento. Se l'API risponde con un errore, la schermata deve mostrarlo. Se la
 specifica dice che un utente non può fare una cosa, la schermata non deve lasciargliela
-fare. Oggi il gate controlla solo interfacce web. Marcature, controlli e dettagli sono in
+fare. Oggi il gate controlla solo interfacce web. I segni, i controlli e i dettagli sono in
 [Schermate](screens.md).
 
 ## Il backend

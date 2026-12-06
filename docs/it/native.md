@@ -1,13 +1,24 @@
 # Il codice del progetto: `native/`
 
-La specifica dice cosa fa l'applicazione. Tutto quello che la mette in funzione è codice
-del progetto (D52): il backend che fa quello che la specifica dice, come lo si raggiunge
-da fuori (HTTP, WebSocket, una coda), chi fa una richiesta (il login), dove si tengono i
-dati, come si raggiungono i servizi esterni delle integrazioni, quando partono le
-attività pianificate, dove finiscono gli incidenti, come si avvia il processo. Lo scrive
-l'AI, come la specifica e le schermate, nel linguaggio e con le librerie scelte per quel
-progetto, e sta in `native/<target>/`, dove `<target>` è un nome che il progetto sceglie
-(`typescript`, `python`).
+Questa pagina dice cosa scrive un progetto oltre alla specifica e alle schermate: il
+backend e tutto quello che gli sta intorno. La leggono quelli che costruiscono o rivedono
+il codice di un progetto.
+
+La specifica dice cosa fa l'applicazione. Tutto quello che la fa funzionare è codice del
+progetto (D52):
+
+- il backend che fa quello che dice la specifica;
+- come lo si raggiunge da fuori (HTTP, WebSocket, una coda);
+- chi fa una richiesta (il login);
+- dove si tengono i dati;
+- come le integrazioni raggiungono i loro servizi esterni;
+- quando partono le attività pianificate;
+- dove finiscono gli incidenti;
+- come si avvia il processo.
+
+Lo scrive l'AI, come la specifica e le schermate, nel linguaggio e con le librerie scelte
+per quel progetto. Sta in `native/<target>/`, dove `<target>` è un nome che il progetto
+sceglie (`typescript`, `python`).
 
 ```text
 examples/shopping-list/

@@ -1,15 +1,20 @@
 # Il driver — sic-driver@0.1 (bozza)
 
-Il backend di un progetto è codice del progetto (D52): lo scrive l'AI in `native/<target>/`,
-nel linguaggio e con le librerie che il progetto sceglie ([`native.md`](native.md)).
-`sic` non legge mai quel codice. Controlla il backend attraverso un **driver**: un
-programma del progetto che legge una richiesta JSON per riga su stdin e risponde con una
-riga JSON per richiesta. Attraverso il driver `sic verify` ([`verify.md`](verify.md)), il
-gate delle schermate ([`screens.md`](screens.md)) e `sic fix` ([`autofix.md`](autofix.md))
-mandano al backend le stesse richieste dell'interprete di riferimento e confrontano le
-risposte e i dati. L'interprete sta dietro lo stesso contratto
-([`tools/sic_reference.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_reference.py)),
-e le regole del contratto stanno in un solo posto,
+Questa pagina è il contratto tra `sic` e il backend di un progetto. La leggono quelli che
+scrivono un backend (l'AI) e quelli che vogliono sapere esattamente cosa `sic` gli manda.
+
+Il backend è codice del progetto (D52): lo scrive l'AI in `native/<target>/`, nel
+linguaggio e con le librerie che il progetto sceglie ([`native.md`](native.md)). `sic` non
+legge mai quel codice. Controlla il backend attraverso un **driver**: un programma del
+progetto che legge una richiesta JSON per riga su stdin e risponde con una riga JSON per
+ogni richiesta.
+
+Attraverso il driver, `sic verify` ([`verify.md`](verify.md)), il gate delle schermate
+([`screens.md`](screens.md)) e `sic fix` ([`autofix.md`](autofix.md)) mandano al backend
+le stesse richieste dell'interprete di riferimento, e confrontano le risposte e i dati.
+Anche l'interprete sta dietro lo stesso contratto
+([`tools/sic_reference.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_reference.py)).
+Le regole del contratto stanno in un solo posto,
 [`targets/driver/contract.py`](https://github.com/massimilianoenea/siclang/blob/main/targets/driver/contract.py),
 e vengono tutte dalla IR.
 
@@ -38,11 +43,11 @@ più:
 | Variabile | Cosa |
 | --- | --- |
 | `SIC_IR` | il percorso assoluto della IR, in JSON, che `sic` ha scritto per questa esecuzione (`<project>/.sic/ir.json`): il backend ne legge le righe (`at`) e il resto della specifica, oppure ne tiene una copia sua ([`runtime.md`](runtime.md#la-ir-come-fonte)) |
-| `SIC_DRIVER` | `1`, per i driver: le richieste vengono da `sic`, non da persone (gli esempi, per esempio, non tengono incidenti in questo caso) |
+| `SIC_DRIVER` | `1`, per i driver: le richieste vengono da `sic`, non da persone (gli esempi, per esempio, in questo caso non tengono incidenti) |
 | `SIC_DRIVER_OUT` | per i driver: il descrittore di file su cui rispondere (vedi sotto) |
 
-Quale linguaggio, quale runtime e quali librerie i comandi avviano è una scelta del
-progetto: `sic` si limita a eseguirli. Gli esempi: la lista della spesa in TypeScript su
+Quale linguaggio, runtime e quali librerie avviano i comandi è una scelta del progetto:
+`sic` si limita a eseguirli. Gli esempi: la lista della spesa in TypeScript su
 Node, le sale riunioni in Python con la libreria standard, senza build.
 
 ## Il protocollo
@@ -55,12 +60,16 @@ suo, uno schema suo in un database) e scrive come prima riga:
 ```
 
 `target` è testo libero, che `sic` mostra; `"ids": "text"` dice che i suoi id sono testi
-(sotto). Poi risponde a ogni richiesta con una riga, in ordine, e finisce con la fine di
-stdin. Una richiesta è una riga chiusa da un line feed, `"\n"`, e solo da quello: `sic`
-scrive i caratteri non ASCII così come sono, quindi `U+2028` e `U+2029` possono arrivare
-dentro una stringa, e un lettore che chiude la riga anche su di loro (lo fa `readline` di
-Node, come `str.splitlines()` di Python) taglia la richiesta in due. Le integrazioni non sono collegate: ogni chiamata fallisce e decide `on_failure`,
-come nell'interprete.
+(sotto). Poi risponde a ogni richiesta con una riga, in ordine, e finisce quando finisce
+stdin.
+
+Una richiesta è una riga che termina con un a capo (line feed, `"\n"`), e solo con quello.
+`sic` scrive i caratteri non ASCII così come sono, quindi `U+2028` e `U+2029` possono
+arrivare dentro una stringa. Un lettore che va a capo anche su di loro (lo fa `readline`
+di Node, come `str.splitlines()` di Python) spezza la richiesta in due.
+
+Le integrazioni non sono collegate: ogni chiamata fallisce e decide `on_failure`, come
+nell'interprete.
 
 Le risposte vanno su stdout, oppure, se `SIC_DRIVER_OUT` nomina un descrittore di file,
 lì: `sic` ne apre sempre uno (su macOS e Linux), così stdout resta del codice del
@@ -85,16 +94,16 @@ Ogni risposta è `{"ok": valore}` oppure `{"error": codice, "detail": testo, "at
 o null}`.
 
 `user` è nessuno (`null`), l'id di un `User` che esiste, oppure `{"email": e}`: il `User`
-con quella email, come direbbe il login del progetto. `now` è l'orologio, se manca, o un
-istante.
+con quella email, come direbbe il login del progetto. `now` è un istante; se manca, è
+l'orologio.
 
 `allowed` valuta `permission` nella IR: l'`allow` dell'operazione e, per un'operazione
 del `crud`, la regola sul record (`allow: is_member(record.household)` diventa
 `is_member(input.record.household)`). Servono solo gli input che il permesso legge:
 quelli si controllano come li controlla l'operazione (un record deve esistere, altrimenti
 `not_found`); gli altri possono mancare, e se ci sono si controllano solo contro il loro
-tipo. Un permesso che lascia passare non dice che l'operazione riuscirà: le sue altre
-regole (`require`, le transizioni) un'interfaccia le legge dai dati.
+tipo. Un permesso che lascia passare non dice che l'operazione riuscirà: le altre regole
+dell'operazione (`require`, le transizioni) un'interfaccia le legge dai dati.
 
 `logic` esegue un blocco `logic` senza i dati: i record che prende arrivano interi
 nell'input (i tipi di input della logica, con un record, `id` compreso, al posto di un
@@ -209,9 +218,10 @@ consecutivi, né che vengano da un solo contatore, né che coincidano con quelli
 dell'interprete: `sic` confronta a meno di una corrispondenza uno a uno tra i due. Sono
 interi, oppure testo (UUID, chiavi di testo) se la riga `ready` lo dice con
 `"ids": "text"`. Un id intero può arrivare scritto come un float senza parte decimale
-(`3.0`), in un input, in un campo o nello `user` della richiesta: è lo stesso id. Un id
-della forma giusta che il driver non ha dato è un record che non
-esiste (`not_found`); un riferimento dell'altra forma è `invalid_input`.
+(`3.0`), in un input, in un campo o nello `user` della richiesta: è lo stesso id.
+
+Un id della forma giusta che il driver non ha dato è un record che non esiste
+(`not_found`); un riferimento dell'altra forma è `invalid_input`.
 `tests/check_backend.py` controlla `sic verify` con un driver i cui id sono testi.
 
 ## In produzione

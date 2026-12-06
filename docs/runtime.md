@@ -1,14 +1,19 @@
 # The language's semantics, for a backend — v0.1 (draft)
 
+This page states the language's semantics precisely. It is for whoever writes a
+backend (the AI): it says what every value, every error and every check must do.
+
 SicLang generates no code (D52): the backend is project code, written by the AI in
 `native/<target>/` in the language and with the libraries the project chooses
 ([`native.md`](native.md)). Whatever the language, the backend must do what the
 specification says, with the language's semantics: the same values, the same errors with
-the same lines, the same order of the checks. Written once per project, this part is
-usually a small module that knows nothing of the project's domain and reads everything
-from the IR: in the examples, `native/typescript/runtime.ts` (shopping list) and
-`native/python/siclang_rt.py` (meeting rooms). The rest of the backend (what each
-operation does, the stores, the transport, the login) uses it.
+the same lines, the same order of the checks.
+
+Written once per project, this part is usually a small module that knows nothing of the
+project's domain and reads everything from the IR. In the examples it is
+`native/typescript/runtime.ts` (shopping list) and `native/python/siclang_rt.py` (meeting
+rooms). The rest of the backend (what each operation does, the stores, the transport, the
+login) uses it.
 
 This page is the guideline the project's AI follows to write that module. It describes
 semantics and checks, never code: how to write it, and with which libraries, is the

@@ -1,10 +1,13 @@
 # Rappresentazione intermedia e interprete di riferimento — v0.1 (bozza)
 
-La IR è quello che `sic` e il backend del progetto leggono al posto del Markdown: un
-solo documento JSON, prodotto dal compilatore dopo che la specifica ha passato tutti i
-controlli. L'interprete di riferimento esegue la IR in memoria. È la semantica del
-linguaggio scritta come codice, e l'oracolo dei test: ogni backend deve comportarsi come
-lui su ogni esempio ([`runtime.md`](runtime.md)).
+Questa pagina descrive la IR e l'interprete di riferimento. La leggono quelli che scrivono
+un backend o uno strumento che legge la IR.
+
+La IR (rappresentazione intermedia) è quello che `sic` e il backend del progetto leggono
+al posto del Markdown: un solo documento JSON, prodotto dal compilatore dopo che la
+specifica ha passato tutti i controlli. L'interprete di riferimento esegue la IR in
+memoria. È la semantica del linguaggio scritta come codice, e l'oracolo dei test: ogni
+backend deve comportarsi come lui su ogni esempio ([`runtime.md`](runtime.md)).
 
 ```bash
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py ir examples/shopping-list

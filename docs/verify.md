@@ -1,11 +1,15 @@
 # The verification gate — `sic verify` (draft)
 
-`sic verify` checks that the project's backend does what the specification says. The
-backend is project code, in any language ([`native.md`](native.md)); `sic` never reads
+`sic verify` is the gate that checks that a project's backend does what the specification
+says. This page lists what it runs, what it checks on every answer, how a failure is
+reported and how much the gate can be trusted. It is for whoever writes a backend and
+whoever wants to know what "verified" means.
+
+The backend is project code, in any language ([`native.md`](native.md)); `sic` never reads
 it. It talks to it only through the drivers the manifest declares
-([`driver.md`](driver.md)), sends them and the reference interpreter the same requests,
-and compares the answers and the data. It knows nothing about the project: it derives
-everything it tests from the IR.
+([`driver.md`](driver.md)). It sends the drivers and the reference interpreter the same
+requests, and compares the answers and the data. It knows nothing about the project: it
+derives everything it tests from the IR.
 
 ```bash
 uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py verify examples/shopping-list
@@ -52,20 +56,24 @@ interpreter.
       IR on the rules of [`runtime.md`](runtime.md), on a fresh driver, each compared
       with the interpreter like any other request (the answer with its `at`, then all
       the data). It is deterministic: the same IR gives the same requests. It pins down
-      what a runtime written by hand most easily gets subtly wrong: the white space
-      `trim` removes (Python's `str.strip()`: `U+001C`–`U+001F` and `U+0085` are white
-      space, `U+FEFF` and `U+200B` are not), lengths in code points, case-insensitive
-      comparison as the interpreter does it (its lower case: `ß` is not `SS`, a final
-      `Σ`, `İ`), the order of texts by code points (and by their lower case when
-      insensitive, with missing values and ties on the first keys), the timestamps
-      accepted (0 to 3 digits of fraction, `Z`) and refused (an offset, four digits,
-      lower case, 29 February of a common year, hour 24, second 60, year 0), the edges
-      of `Integer` and `Duration` (±(2^53 - 1) accepted, one more refused, `5.0` is `5`,
-      a sum out of the range, a span that leaves years 1 to 9999), ids written as
-      integral floats (`3.0`, in inputs, fields and the user), and the order of the
-      checks (requests wrong in two ways at once). After a case whose data differ the
-      phase stops, since the next ones would compare different data. It prints
-      `OK   <driver>: the language's semantics (N cases)`.
+      what a runtime written by hand most easily gets subtly wrong:
+      - the white space `trim` removes (Python's `str.strip()`: `U+001C`–`U+001F` and
+        `U+0085` are white space, `U+FEFF` and `U+200B` are not);
+      - lengths in code points;
+      - case-insensitive comparison as the interpreter does it (its lower case: `ß` is
+        not `SS`, a final `Σ`, `İ`);
+      - the order of texts by code points (and by their lower case when insensitive,
+        with missing values and ties on the first keys);
+      - the timestamps accepted (0 to 3 digits of fraction, `Z`) and refused (an offset,
+        four digits, lower case, 29 February of a common year, hour 24, second 60,
+        year 0);
+      - the edges of `Integer` and `Duration` (±(2^53 - 1) accepted, one more refused,
+        `5.0` is `5`, a sum out of the range, a span that leaves years 1 to 9999);
+      - ids written as integral floats (`3.0`, in inputs, fields and the user);
+      - the order of the checks (requests wrong in two ways at once).
+
+      After a case whose data differ the phase stops, since the next ones would compare
+      different data. It prints `OK   <driver>: the language's semantics (N cases)`.
    4. **Random sessions.** The same random requests go to the driver and to the
       interpreter, aimed at the specification's edges ([the requests](#the-requests)).
       After each request the answer and all the data are compared: this is the

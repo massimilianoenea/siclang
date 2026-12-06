@@ -1,12 +1,16 @@
 # La distribuzione: sic
 
-Chi usa SicLang installa solo `sic`, la toolchain. Non c'è altro da scaricare: SicLang
-non genera codice e non ha pack (D52), e il backend, l'interfaccia e le loro dipendenze
-sono del progetto, installati con gli strumenti del progetto (npm, pip, cargo…).
+Questa pagina dice come si installa `sic` e cosa installa da sé un progetto. La leggono
+quelli che preparano una macchina o un deploy.
 
-SicLang non ha un registro suo: per il principio di [`CLAUDE.md`](https://github.com/massimilianoenea/siclang/blob/main/CLAUDE.md), versioni,
-download, hash, cache e indici li fa già un gestore di pacchetti affermato. `sic` è scritto
-in Python e gira con [uv](https://docs.astral.sh/uv/), quindi `sic` è un pacchetto
+Chi usa SicLang installa solo `sic`, la toolchain. Non c'è altro da scaricare: SicLang non
+genera codice e non ha pack (D52). Il backend, l'interfaccia e le loro dipendenze sono del
+progetto, e si installano con gli strumenti del progetto (npm, pip, cargo…).
+
+SicLang non ha un registro suo. Per il principio di
+[`CLAUDE.md`](https://github.com/massimilianoenea/siclang/blob/main/CLAUDE.md), versioni,
+download, hash, cache e indici li gestisce già un gestore di pacchetti affermato. `sic` è
+scritto in Python e gira con [uv](https://docs.astral.sh/uv/), quindi `sic` è un pacchetto
 Python, e uv fa tutto il resto.
 
 ## Installare sic

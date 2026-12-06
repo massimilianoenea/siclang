@@ -1,13 +1,23 @@
 # Project code: `native/`
 
-The specification says what the application does. Everything that makes it run is
-project code (D52): the backend that does what the specification says, how it is reached
-from outside (HTTP, WebSocket, a queue), who makes a request (the login), where the data
-is kept, how the external services of the integrations are reached, when the scheduled
-tasks start, where incidents end up, how the process starts. The AI writes it, like the
-specification and the screens, in the language and with the libraries chosen for that
-project, and it lives in `native/<target>/`, where `<target>` is a name the project
-chooses (`typescript`, `python`).
+This page says what a project writes besides the specification and the screens: the
+backend and everything around it. It is for whoever builds or reviews a project's code.
+
+The specification says what the application does. Everything that makes it run is project
+code (D52):
+
+- the backend that does what the specification says;
+- how it is reached from outside (HTTP, WebSocket, a queue);
+- who makes a request (the login);
+- where the data is kept;
+- how the integrations reach their external services;
+- when the scheduled tasks start;
+- where incidents end up;
+- how the process starts.
+
+The AI writes it, like the specification and the screens, in the language and with the
+libraries chosen for that project. It lives in `native/<target>/`, where `<target>` is a
+name the project chooses (`typescript`, `python`).
 
 ```text
 examples/shopping-list/

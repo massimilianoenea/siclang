@@ -1,5 +1,9 @@
 # Sintassi dei blocchi SicLang — v0.1
 
+Questa pagina è il riferimento del linguaggio: come si scrive ogni dichiarazione di una
+specifica. La leggono l'AI che scrive le specifiche e quelli che le rivedono. Non serve
+leggerla per seguire il resto della documentazione: prima viene [SicLang in breve](index.md).
+
 Riletta con il proprietario il 6 dicembre 2026 (D43–D48). L'esempio completo, che usa ogni costrutto, è in
 [`examples/shopping-list`](https://github.com/massimilianoenea/siclang/tree/main/examples/shopping-list). La forma di ogni dichiarazione è
 fissata da [`sic.schema.json`](https://github.com/massimilianoenea/siclang/blob/main/docs/sic.schema.json); il validatore è
@@ -74,22 +78,27 @@ uno strumento suo.
 ## Tipi
 
 Tipi base: `Text`, `Integer`, `Decimal`, `Boolean`, `Date`, `Timestamp`, `Duration`,
-`Email`. Un `Integer` va da -(2^53 - 1) a 2^53 - 1, i numeri che JSON e JavaScript
-tengono esatti: un conto che esce da lì e finisce in un campo fa fallire l'operazione
-con `invalid_input`, come un valore fuori da `min` o `max`. Un `Timestamp` va dall'anno 1
-all'anno 9999 (UTC) e una `Duration` non è più lunga di quell'intervallo: `days(n)`,
-`hours(n)`, `minutes(n)`, o un `+`/`-` su istanti e durate che ne escono, fanno fallire
-l'operazione con `invalid_input` alla riga dell'espressione, nell'interprete e in ogni
-backend, anche dentro una lettura ([`runtime.md`](runtime.md)). `User` è un'entità predefinita fornita dall'autenticazione, con `email` unica. La
-specifica la legge e la crea negli esempi (`given`), ma un'operazione non la crea (E0216):
-le righe di `User` le scrive il codice del progetto, quando il login riconosce una persona
-nuova o quando un amministratore la registra, con il `seed` del servizio
-([`driver.md`](driver.md)). Quello che l'applicazione sa di una persona oltre all'email
-(un ruolo, un nome) sta di solito in un'entità della specifica che punta al suo `User`.
-Se quell'entità dichiara `me: <campo>`, le espressioni leggono il record di chi chiama
-come campi di `me` (vedi [`me` e il record di chi chiama](#me-e-il-record-di-chi-chiama)).
-La sua cancellazione la gestisce l'autenticazione, che lo toglie anche dagli insiemi
-`many<User>`.
+`Email`.
+
+- Un `Integer` va da -(2^53 - 1) a 2^53 - 1, i numeri che JSON e JavaScript tengono
+  esatti. Un calcolo che esce da lì e finisce in un campo fa fallire l'operazione con
+  `invalid_input`, come un valore fuori da `min` o `max`.
+- Un `Timestamp` va dall'anno 1 all'anno 9999 (UTC) e una `Duration` non è più lunga di
+  quell'intervallo. `days(n)`, `hours(n)`, `minutes(n)`, o un `+`/`-` su istanti e durate
+  che ne escono, fanno fallire l'operazione con `invalid_input` alla riga
+  dell'espressione, nell'interprete e in ogni backend, anche dentro una lettura
+  ([`runtime.md`](runtime.md)).
+- `User` è un'entità predefinita, fornita dall'autenticazione, con `email` unica. La
+  specifica la legge e la crea negli esempi (`given`), ma un'operazione non la crea
+  (E0216). Le righe di `User` le scrive il codice del progetto, quando il login riconosce
+  una persona nuova o quando un amministratore la registra, con il `seed` del servizio
+  ([`driver.md`](driver.md)).
+- Quello che l'applicazione sa di una persona oltre all'email (un ruolo, un nome) sta di
+  solito in un'entità della specifica che punta al suo `User`. Se quell'entità dichiara
+  `me: <campo>`, le espressioni leggono il record di chi chiama come campi di `me` (vedi
+  [`me` e il record di chi chiama](#me-e-il-record-di-chi-chiama)).
+- La cancellazione di un `User` la gestisce l'autenticazione, che lo toglie anche dagli
+  insiemi `many<User>`.
 
 | Forma | Significato |
 | --- | --- |
@@ -366,7 +375,7 @@ Una query `page<E>` ha due input in più, che non si dichiarano:
 
 Il risultato ha due campi: `items`, la lista dei record della pagina, e `next`, il suo
 ultimo record se ne seguono altri, altrimenti `null`. Per la pagina dopo si manda
-`after: next`. Sull'HTTP è `{"items": [...], "next": id o null}`.
+`after: next`. Su HTTP è `{"items": [...], "next": id o null}`.
 
 La query finisce restituendo una lettura `all` di `E` con `order_by`, e non restituisce
 altro (E0263): la pagina si taglia da quella lettura, nel suo ordine (a parità di chiavi
@@ -648,11 +657,12 @@ contro il loro tipo come un input: un `Decimal` con parte frazionaria restituito
 suo tipo con nome finiscono l'operazione con `invalid_output` alla riga del `return` o del
 campo dell'evento, e non si scrive niente (D51).
 
-`tests/check_variance.py` mantiene queste regole: passa ogni relazione dal compilatore, e
-quelle accettate il cui significato dipende dal valore dall'interprete e dal filo del
-driver, come seed, input e risposte. Una modifica che rifiuta una relazione accettata, ne
-accetta una rifiutata o cambia cosa significa un valore sul filo fa fallire i controlli.
-Il backend di un progetto rispetta queste regole con i suoi esempi e `sic verify`.
+`tests/check_variance.py` mantiene queste regole. Fa passare ogni relazione dal
+compilatore. Le relazioni accettate il cui significato dipende dal valore le fa passare
+anche dall'interprete e dalle righe JSON del driver, come seed, input e risposte. Una
+modifica che rifiuta una relazione accettata, ne accetta una rifiutata o cambia cosa
+significa un valore nel JSON del driver fa fallire i controlli. Il backend di un progetto
+rispetta queste regole con i suoi esempi e `sic verify`.
 
 ## Controlli del compilatore
 

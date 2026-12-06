@@ -1,10 +1,14 @@
 # Auto-fix — v0.1 (draft)
 
-Phase 4 closes the loop: an error in production becomes a reproducible case, attributed
-to whoever must fix it. If the bug is in the backend, which is project code
-([`native.md`](native.md)), the AI working on the project fixes it and
-`sic fix --check` tests the fix against the incident: `sic` never calls a model. Not the
-specification: every change to it is decided by a person.
+`sic fix` takes an error that happened in production and tells whose bug it is. This page
+explains the incident format, the command and what each answer means. It is for whoever
+runs a backend in production and whoever writes the code that records incidents.
+
+An error in production becomes a reproducible case, attributed to whoever must fix it. If
+the bug is in the backend, which is project code ([`native.md`](native.md)), the AI working
+on the project fixes it and `sic fix --check` tests the fix against the incident: `sic`
+never calls a model. If the bug is in the specification, a person decides: every change to
+the specification is decided by a person.
 
 | Whose bug it is | How it is recognized | What `sic fix` does |
 | --- | --- | --- |

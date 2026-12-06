@@ -1,14 +1,19 @@
 # La semantica del linguaggio, per un backend — v0.1 (bozza)
 
+Questa pagina fissa con precisione la semantica del linguaggio. La leggono quelli che
+scrivono un backend (l'AI): dice cosa deve fare ogni valore, ogni errore e ogni controllo.
+
 SicLang non genera codice (D52): il backend è codice del progetto, scritto dall'AI in
 `native/<target>/` nel linguaggio e con le librerie che il progetto sceglie
 ([`native.md`](native.md)). Qualunque sia il linguaggio, il backend deve fare quello che
 la specifica dice, con la semantica del linguaggio: gli stessi valori, gli stessi errori
-con le stesse righe, lo stesso ordine dei controlli. Scritta una volta per progetto,
-questa parte è di solito un piccolo modulo che non sa niente del dominio del progetto e
-legge tutto dalla IR: negli esempi, `native/typescript/runtime.ts` (la lista della
-spesa) e `native/python/siclang_rt.py` (le sale riunioni). Il resto del backend (quello
-che fa ogni operazione, gli store, il trasporto, il login) lo usa.
+con le stesse righe, lo stesso ordine dei controlli.
+
+Scritta una volta per progetto, questa parte è di solito un piccolo modulo che non sa
+niente del dominio del progetto e legge tutto dalla IR. Negli esempi è
+`native/typescript/runtime.ts` (la lista della spesa) e `native/python/siclang_rt.py` (le
+sale riunioni). Il resto del backend (quello che fa ogni operazione, gli store, il
+trasporto, il login) lo usa.
 
 Questa pagina è la guida che l'AI del progetto segue per scrivere quel modulo. Descrive
 semantica e controlli, mai codice: come scriverlo, e con quali librerie, è una scelta del
@@ -45,7 +50,7 @@ prima la forma, poi i vincoli e i record.
 ### Testo
 
 - `trim` toglie lo spazio bianco alle due estremità, i caratteri che Unicode chiama spazio
-  bianco: tab, line feed, tab verticale, form feed, carriage return, `U+001C`–`U+001F`,
+  bianco: tab, a capo (line feed), tab verticale, avanzamento di pagina (form feed), ritorno a capo (carriage return), `U+001C`–`U+001F`,
   spazio, `U+0085`, `U+00A0`, `U+1680`, `U+2000`–`U+200A`, `U+2028`, `U+2029`, `U+202F`,
   `U+205F`, `U+3000` (lo `str.strip()` dell'interprete, in Python). `U+FEFF` (il byte
   order mark) e `U+200B` (lo spazio a larghezza zero) non sono spazio bianco. Un
@@ -60,8 +65,9 @@ prima la forma, poi i vincoli e i record.
   testi sono uguali quando è uguale il loro **minuscolo** (la mappatura minuscola
   predefinita di Unicode, come la dà lo `str.lower()` di Python, non il case folding:
   `"ß"` e `"SS"` sono diversi, `"É"` ed `"é"` sono uguali, una `"Σ"` finale diventa `"ς"`,
-  `"İ"` diventa due code point), e si ordinano per i code point del loro minuscolo. Un confronto non distingue maiuscole e
-  minuscole quando uno dei due lati non le distingue: un campo, un input o un tipo con
+  `"İ"` diventa due code point), e si ordinano per i code point del loro minuscolo.
+  Un confronto non distingue maiuscole e minuscole quando uno dei due lati non le
+  distingue: un campo, un input o un tipo con
   nome con `case: insensitive`, o un parametro di una regola di un tipo così. Lo stesso
   vale per `startsWith`, `endsWith` e `contains`, e per le chiavi `unique`.
 - Quando un valore entra in un campo o in un input: prima `trim`, poi il controllo della
@@ -71,7 +77,7 @@ prima la forma, poi i vincoli e i record.
 
 Un testo con esattamente una `@`, almeno un carattere prima e dopo, e nessuno spazio
 bianco da nessuna parte (lo schema `^[^@\s]+@[^@\s]+$`, con lo spazio bianco come sopra,
-applicato a tutto il testo: un line feed finale è `invalid_input`). Nient'altro si
+applicato a tutto il testo: un a capo finale è `invalid_input`). Nient'altro si
 controlla: nessuna regola sul dominio, nessuna lunghezza. Le email si
 confrontano tenendo conto delle maiuscole, a meno che un tipo dica altro; l'`email` del
 `User` predefinito è unica tenendo conto delle maiuscole.
@@ -120,7 +126,7 @@ giorno dell'istante `t` nel fuso orario del manifest (`timezone`, UTC se manca, 
   nell'anno, uno spazio dopo sono tutti `invalid_input` (un parser come `Date.parse` di
   JavaScript ne accetta diversi). In uscita si scrive sempre con tre cifre di
   millisecondi. Le cifre sono solo ASCII (le cifre a larghezza piena o arabo-indiane sono
-  `invalid_input`), e dopo la `Z` non viene niente, nemmeno un line feed.
+  `invalid_input`), e dopo la `Z` non viene niente, nemmeno un a capo.
 - La precisione è il millisecondo. `now` è fisso per tutta la chiamata; se manca, è
   l'orologio, tagliato al millisecondo.
 - In JSON una `Duration` è un numero intero di millisecondi, letto come un `Integer`
@@ -219,15 +225,15 @@ backend lo deve rispettare: `sic verify` confronta il codice e la riga.
 ### Una chiamata
 
 1. La riga è un oggetto JSON (`NaN` e `Infinity` non sono JSON): altrimenti
-   `invalid_input`. Una richiesta è una riga, chiusa solo da un line feed (`"\n"`):
+   `invalid_input`. Una richiesta è una riga, chiusa solo da un a capo (`"\n"`):
    `U+2028` e `U+2029` possono arrivare così come sono dentro una stringa, e non chiudono
    la riga ([`driver.md`](driver.md#il-protocollo)).
 2. Il tipo di richiesta: una chiave che il contratto non ha, o un nome che non è un
    testo, è `no_such_call`.
 3. L'ora (`now`): `invalid_input`.
 4. L'utente: `null`, l'id di un `User` che esiste (anche `3.0`), o `{"email": e}` con
-   l'email di un `User` (confrontata tenendo conto delle maiuscole). Tutto il resto, compreso un id che
-   non esiste, è `unauthenticated`. Un utente e un'ora fissati (`pin`) prendono il posto
+   l'email di un `User` (confrontata tenendo conto delle maiuscole). Tutto il resto,
+   compreso un id che non esiste, è `unauthenticated`. Un utente e un'ora fissati (`pin`) prendono il posto
    di quelli della richiesta.
 5. Il nome: `no_such_call`.
 6. La forma di **tutto** l'input, contro i suoi tipi in JSON: un oggetto, nessuna chiave

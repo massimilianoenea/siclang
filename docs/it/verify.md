@@ -1,9 +1,13 @@
 # Il gate di verifica — `sic verify` (bozza)
 
-`sic verify` controlla che il backend del progetto faccia quello che dice la specifica.
-Il backend è codice del progetto, in qualunque linguaggio ([`native.md`](native.md));
-`sic` non lo legge mai. Gli parla solo attraverso i driver che il manifest dichiara
-([`driver.md`](driver.md)), manda a loro e all'interprete di riferimento le stesse
+`sic verify` è il gate che controlla che il backend di un progetto faccia quello che dice
+la specifica. Questa pagina elenca cosa esegue, cosa controlla su ogni risposta, come
+segnala un fallimento e quanto ci si può fidare del gate. La leggono quelli che scrivono
+un backend e quelli che vogliono sapere cosa vuol dire «verificato».
+
+Il backend è codice del progetto, in qualunque linguaggio ([`native.md`](native.md)); `sic`
+non lo legge mai. Gli parla solo attraverso i driver che il manifest dichiara
+([`driver.md`](driver.md)). Manda ai driver e all'interprete di riferimento le stesse
 richieste, e confronta le risposte e i dati. Non sa niente del progetto: tutto quello che
 prova lo ricava dalla IR.
 
@@ -53,21 +57,25 @@ sull'interprete.
       dalla IR sulle regole di [`runtime.md`](runtime.md), su un driver nuovo, ognuna
       confrontata con l'interprete come ogni altra richiesta (la risposta con il suo
       `at`, poi tutti i dati). È deterministica: la stessa IR dà le stesse richieste.
-      Fissa quello che un runtime scritto a mano sbaglia più facilmente, e di poco: lo
-      spazio bianco che toglie `trim` (lo `str.strip()` di Python: `U+001C`–`U+001F` e
-      `U+0085` sono spazio bianco, `U+FEFF` e `U+200B` no), le lunghezze in code point,
-      il confronto senza maiuscole come lo fa l'interprete (il suo minuscolo: `ß` non è
-      `SS`, una `Σ` finale, `İ`), l'ordine dei testi per code point (e per il loro
-      minuscolo quando non distinguono le maiuscole, con i valori mancanti e le parità
-      sulle prime chiavi), i timestamp accettati (da 0 a 3 cifre di frazione, `Z`) e
-      rifiutati (un offset, quattro cifre, il minuscolo, il 29 febbraio di un anno non
-      bisestile, l'ora 24, il secondo 60, l'anno 0), i bordi di `Integer` e `Duration`
-      (±(2^53 - 1) accettato, uno in più rifiutato, `5.0` vale `5`, una somma fuori
-      intervallo, un intervallo che esce dagli anni da 1 a 9999), gli id scritti come
-      float interi (`3.0`, negli input, nei campi e nell'utente), e l'ordine dei
-      controlli (richieste sbagliate in due modi insieme). Dopo un caso i cui dati
-      differiscono la fase si ferma, perché i successivi confronterebbero dati diversi.
-      Stampa `OK   <driver>: the language's semantics (N cases)`.
+      Fissa quello che un runtime scritto a mano sbaglia più facilmente, e di poco:
+      - lo spazio bianco che toglie `trim` (lo `str.strip()` di Python: `U+001C`–`U+001F`
+        e `U+0085` sono spazio bianco, `U+FEFF` e `U+200B` no);
+      - le lunghezze in code point;
+      - il confronto senza distinguere le maiuscole, come lo fa l'interprete (il suo
+        minuscolo: `ß` non è `SS`, una `Σ` finale, `İ`);
+      - l'ordine dei testi per code point (e per il loro minuscolo quando le maiuscole
+        non contano, con i valori mancanti e le parità sulle prime chiavi);
+      - i timestamp accettati (da 0 a 3 cifre di frazione, `Z`) e rifiutati (un offset,
+        quattro cifre, il minuscolo, il 29 febbraio di un anno non bisestile, l'ora 24,
+        il secondo 60, l'anno 0);
+      - i bordi di `Integer` e `Duration` (±(2^53 - 1) accettato, uno in più rifiutato,
+        `5.0` vale `5`, una somma fuori intervallo, un intervallo che esce dagli anni da
+        1 a 9999);
+      - gli id scritti come float interi (`3.0`, negli input, nei campi e nell'utente);
+      - l'ordine dei controlli (richieste sbagliate in due modi insieme).
+
+      Dopo un caso i cui dati differiscono la fase si ferma, perché i successivi
+      confronterebbero dati diversi. Stampa `OK   <driver>: the language's semantics (N cases)`.
    4. **Sessioni casuali.** Le stesse richieste casuali vanno al driver e
       all'interprete, mirate ai bordi della specifica ([le richieste](#le-richieste)).
       Dopo ogni richiesta si confrontano la risposta e tutti i dati: è il test

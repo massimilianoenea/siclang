@@ -1,13 +1,17 @@
 # Distribution: sic
 
+This page says how to install `sic` and what a project installs on its own. It is for
+whoever sets up a machine or a deploy.
+
 People who use SicLang install only `sic`, the toolchain. There is nothing else to
-download: SicLang generates no code and has no packs (D52), and the backend, the user
+download: SicLang generates no code and has no packs (D52). The backend, the user
 interface and their dependencies are the project's, installed with the project's own
 tools (npm, pip, cargo…).
 
-SicLang has no registry of its own: by the principle in [`CLAUDE.md`](https://github.com/massimilianoenea/siclang/blob/main/CLAUDE.md), versions,
-downloads, hashes, caches and indexes are already handled by an established package
-manager. `sic` is written in Python and runs with [uv](https://docs.astral.sh/uv/), so
+SicLang has no registry of its own. By the principle in
+[`CLAUDE.md`](https://github.com/massimilianoenea/siclang/blob/main/CLAUDE.md), an
+established package manager already handles versions, downloads, hashes, caches and
+indexes. `sic` is written in Python and runs with [uv](https://docs.astral.sh/uv/), so
 `sic` is a Python package, and uv does everything else.
 
 ## Installing sic

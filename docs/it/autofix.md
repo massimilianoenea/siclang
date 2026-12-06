@@ -1,10 +1,15 @@
 # Auto-fix — v0.1 (bozza)
 
-La fase 4 chiude il giro: un errore in produzione diventa un caso riproducibile,
-attribuito a chi deve correggerlo. Se il bug è nel backend, che è codice del progetto
-([`native.md`](native.md)), lo corregge l'AI che lavora sul progetto e
-`sic fix --check` prova la correzione contro l'incidente: `sic` non chiama mai un
-modello. La specifica no: ogni sua modifica la decide una persona.
+`sic fix` prende un errore avvenuto in produzione e dice di chi è il bug. Questa pagina
+spiega il formato dell'incidente, il comando e cosa vuol dire ogni risposta. La leggono
+quelli che gestiscono un backend in produzione e quelli che scrivono il codice che
+registra gli incidenti.
+
+Un errore in produzione diventa un caso riproducibile, attribuito a chi deve correggerlo.
+Se il bug è nel backend, che è codice del progetto ([`native.md`](native.md)), lo corregge
+l'AI che lavora sul progetto e `sic fix --check` prova la correzione contro l'incidente:
+`sic` non chiama mai un modello. Se il bug è nella specifica, decide una persona: ogni
+modifica della specifica la decide una persona.
 
 | Di chi è il bug | Come si riconosce | Cosa fa `sic fix` |
 | --- | --- | --- |
