@@ -359,8 +359,10 @@ function scalar(v: unknown, name: string, at: string | null, wire: boolean): unk
       return instant(ms, at);
     }
     case "Duration":
-      if (typeof v !== "number" || !Number.isInteger(v)) throw bad(at, "not a duration in milliseconds");
-      return duration(v, at);
+      // milliseconds within the range of Integer, as the interpreter reads them: only a span
+      // the spec computes (days(n), a sum) must fit in years 1 to 9999
+      if (typeof v !== "number" || !Number.isInteger(v) || Math.abs(v) > MAX_INT) throw bad(at, "not a duration in milliseconds within ±(2^53 - 1)");
+      return v === 0 ? 0 : v;
   }
   throw new Error(`no scalar ${name}`);
 }

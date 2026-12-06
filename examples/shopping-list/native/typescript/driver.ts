@@ -4,7 +4,6 @@
 // on a new store; the integrations are not wired, so every call fails and on_failure
 // decides, as in the interpreter. It is never the project's server: main.ts is.
 import { existsSync, writeSync } from "node:fs";
-import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { Service, Spec, SpecError } from "./runtime.ts";
 import type { Answer } from "./runtime.ts";
@@ -74,8 +73,23 @@ async function answer(req: any): Promise<unknown> {
   return error(new SpecError("no_such_call", null, `no request ${Object.keys(req).join(", ")}`));
 }
 
+/** The lines of stdin, split on "\n" only: node:readline also ends a line at U+2028 and
+ * U+2029, which JSON writes unescaped inside a string. */
+async function* lines(input: NodeJS.ReadableStream): AsyncGenerator<string> {
+  let buffer = "";
+  input.setEncoding("utf8"); // decodes a character cut between two chunks whole
+  for await (const chunk of input) {
+    buffer += chunk;
+    for (let i = buffer.indexOf("\n"); i >= 0; i = buffer.indexOf("\n")) {
+      yield buffer.slice(0, i);
+      buffer = buffer.slice(i + 1);
+    }
+  }
+  if (buffer) yield buffer;
+}
+
 send({ ready: "sic-driver@0.1", target: service.target });
-for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+for await (const line of lines(process.stdin)) {
   if (!line.trim()) continue;
   let req: unknown;
   try {
