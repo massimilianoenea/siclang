@@ -9,11 +9,14 @@ the example's record, if the operation takes a record a list shows, and with a f
 every input the example gives. It then runs the example twice, on fresh data each time:
 
   - as a call, as `sic test` does, on the reference interpreter;
-  - through the screen, in Chromium, on the project's own server: a target's driver
-    (targets/driver/contract.py) starts the project's transport (its serve hook,
-    docs/native.md) on the service, writes the example's records (seed) and pins the
-    example's actor and time, so that every request runs as them whatever the login
-    says. The gate fills the fields, presses, confirms if asked.
+  - through the screen, in Chromium, on the project's own backend (project.yaml,
+    backend:, tools/sic_backend.py): built once, then for each run a fresh process of
+    one of its drivers (sic-driver@0.1, docs/driver.md), the first project.yaml names
+    or the one asked for, which starts the project's transport on its service
+    (`serve`), writes the example's records (`seed`), pins the example's actor and time
+    (`pin`), so that every request runs as them whatever the login says, and gives what
+    the browser needs to be the actor (`session`) when the project has a login. The gate
+    fills the fields, presses, confirms if asked.
 
 The data after the two runs must be the same, the ids paired as sic verify pairs them
 (they are opaque). When the call answers an error, the screen
@@ -166,7 +169,7 @@ class World:
 
 
 class Served:
-    """The same data on the project's own server: a fresh driver of the target, its
+    """The same data on the project's own server: a fresh driver of the backend, its
     transport started on the gate's port, the reference's records written in the given's
     order (seed), the example's actor and time pinned. ids: the pairs of the two sides'
     ids, the reference's to the server's."""
@@ -175,11 +178,11 @@ class Served:
 
     def __init__(self, gate: "Gate", ref: World):
         self.ir = gate.ir
-        self.driver = gate.build.driver("memory", None)
+        self.driver = gate.driver()
         try:
             served = self.driver.send(V.Step("serve", {"serve": {"port": gate.api_port}}))
             if "ok" not in served:
-                raise SystemExit(f"the project's transport did not start: {served.get('error')}: {served.get('detail')}")
+                raise SystemExit(no_transport(gate.backend.name, served))
             self.ids = V.Ids(self.ir, text=self.driver.text_ids)
             dump = {e: {r["id"]: r for r in rows} for e, rows in ref.dump().items()}
             for g in ref.ex["given"]:
@@ -285,28 +288,24 @@ def records(output, answer) -> tuple[str, list[int]] | None:
     return None
 
 
-def transport(project: Path, ir: dict) -> str:
-    """The target whose project code has a transport (its serve hook): the one the screens
-    are served by."""
-    import sic
-    import sic_native
-
-    targets = sic.default_targets(project, ir)
-    for target in targets:
-        mod = sic.load_pack(target, ir, project=project)
-        if getattr(mod, "SERVE", None) in sic_native.read(project, target):
-            return target
-    hooks = ", ".join(f"native/{t}/{getattr(sic.load_pack(t, ir, project=project), 'SERVE', '?')}" for t in targets)
-    raise SystemExit(f"the screens need the project's transport: none of {hooks} exists (docs/native.md)")
+def no_transport(driver: str, served: dict) -> str:
+    """Why the screens cannot reach the backend, from its driver's answer to `serve`."""
+    if served.get("error") == "no_such_call":
+        return (f"the backend has no transport: its {driver} driver answers no_such_call to serve, and the "
+                f"screens reach the service only through the project's transport (serve, docs/driver.md)")
+    return f"the project's transport did not start ({driver} driver): {served.get('error')}: {served.get('detail')}"
 
 
 # ---- running -----------------------------------------------------------------------------
 
 class Gate:
-    def __init__(self, project: Path, ir: dict, ui: sic_ui.UI, out=print, shots: Path | None = None):
+    def __init__(self, project: Path, ir: dict, ui: sic_ui.UI, out=print, shots: Path | None = None,
+                 driver: str | None = None):
         """shots: a folder for the canvas (tools/sic_canvas.py): each example is then
-        photographed before its action and after, at each width."""
+        photographed before its action and after, at each width. driver: the backend's
+        driver the screens are served by (default: the first project.yaml names)."""
         self.project, self.ir, self.ui, self.out, self.shots = project, ir, ui, out, shots
+        self.driver_name = driver
         self.n, self.current, self.last = 0, None, {}
         # what axe and the width say: the project's quality, reported, not the spec's
         self.warnings: dict[str, set[str]] = {}
@@ -323,7 +322,7 @@ class Gate:
             subprocess.run(V.program(["npx", "playwright", "install", "chromium"]), cwd=GATE, check=True)
         if self.ui.install and not (self.ui.folder / "node_modules").exists():
             subprocess.run(self.ui.install, cwd=self.ui.folder, check=True)
-        self.build = self.target()
+        self.backend = self.built()
         env = dict(os.environ, SIC_API=self.api_address())
         cmd = [a.replace("{port}", str(self.ui_port)) for a in self.ui.dev]
         # its output in a file: a pipe nobody reads fills up and stops the server
@@ -347,31 +346,44 @@ class Gate:
         return self.runner_log.read()[-1500:]
 
     def api_address(self) -> str:
-        """Where the project's transport answers, as its serve hook says: a transport
+        """Where the project's transport answers, as the driver's `serve` says: a transport
         under /api, or on https, is reached there."""
-        probe = self.build.driver("memory", None)
+        probe = self.driver()
         try:
             served = probe.send(V.Step("serve", {"serve": {"port": self.api_port}}))
         finally:
             probe.stop()
         if "ok" not in served:
-            raise SystemExit(f"the project's transport did not start: {served.get('error')}: {served.get('detail')}")
+            raise SystemExit(no_transport(self.backend.name, served))
         address = served["ok"]
         return address.rstrip("/") if isinstance(address, str) and address.startswith(("http://", "https://")) \
             else f"http://127.0.0.1:{self.api_port}"
 
-    def target(self) -> "V.Build":
-        """The target with the project's transport, built with its driver."""
-        from sic_lock import toolchain_env
+    def built(self) -> V.Backend:
+        """The project's backend (project.yaml, backend:), built with its build command,
+        and the driver the screens are served by."""
+        import sic_backend
 
-        env = toolchain_env()
-        target = transport(self.project, self.ir)
-        b = V.Build(self.project, self.ir, target, env)
-        b.dir = self.project / ".sic" / "screens" / target
-        why = b.compile()
-        if why:
-            raise SystemExit(f"the project does not build for the screens ({target}): {why}")
-        return b
+        backend = sic_backend.read(self.project)
+        if backend is None:
+            raise SystemExit("the screens need the project's backend, and project.yaml declares none "
+                             "(backend:, with the drivers that run it)")
+        name = self.driver_name or next(iter(backend.drivers))
+        if name not in backend.drivers:
+            raise SystemExit(f"the backend has no driver {name} (project.yaml names {', '.join(backend.drivers)})")
+        env = sic_backend.environment(sic_backend.write_ir(self.ir, self.project / sic_backend.IR_FILE))
+        if backend.build:
+            why = sic_backend.build(self.project, backend.build, env)
+            if why:
+                raise SystemExit(f"the project's backend does not build: {why}")
+        return V.Backend(name, backend.drivers[name], self.project, env)
+
+    def driver(self) -> V.Target:
+        """A fresh process of the backend's driver: fresh data."""
+        try:
+            return self.backend.start()
+        except V.NotStarted as e:
+            raise SystemExit(f"the {self.backend.name} driver of the backend did not start: {e}") from None
 
     def stop(self):
         """Stops the browser and the dev server with what they started (vite, chromium)."""
@@ -405,7 +417,7 @@ class Gate:
                 if world.names != names:
                     move = moved(probed, world.ids) if probed is not None else None
                     if move is None or {a: move.get(v, v) for a, v in names.items()} != world.names:
-                        raise SystemExit(f"the {self.build.target} driver numbers the same records differently from "
+                        raise SystemExit(f"the {self.backend.name} driver numbers the same records differently from "
                                          f"one run to the next ({names} then {world.names}), and the gate cannot "
                                          f"pair them")
                     run_params, run_steps = renumber(params, move), renumber(steps, move)
@@ -566,11 +578,12 @@ class Gate:
 
 
 def run_gate(project: Path, ir: dict, ui: sic_ui.UI, out=print, results: list | None = None,
-             shots: Path | None = None, states: list | None = None) -> int:
+             shots: Path | None = None, states: list | None = None, driver: str | None = None) -> int:
     """Run every example through the screens; results, if given, gets (at, name, mark,
     message) for each, mark being ok, FAIL or -- (not reachable). With shots, states gets
-    what the canvas shows of each example the screens reach."""
-    gate = Gate(project, ir, ui, out, shots=shots)
+    what the canvas shows of each example the screens reach. driver: the backend's driver
+    the screens are served by (default: the first project.yaml names)."""
+    gate = Gate(project, ir, ui, out, shots=shots, driver=driver)
     failed = reached = 0
     results = results if results is not None else []
     try:

@@ -3,19 +3,21 @@
   sic.py check <project>        language checks, plus E0412/E0413 on the logic
   sic.py ir <project> [-o FILE] write the IR (default <project>/.sic/ir.json)
   sic.py test <project>         run the examples on the reference interpreter
-  sic.py test <project> --screens
+  sic.py test <project> --screens [--driver NAME]
                                      run them through the project's UI (ui@0.1: the map
                                      ui/screens.yaml and the data-sic marks), in a
-                                     browser, against the same calls to the API. See
-                                     tools/sic_ui_gate.py
-  sic.py canvas <project> [-o FILE]
+                                     browser, on the project's backend (one of its
+                                     drivers, default the first, which serves its
+                                     transport), against the same calls to the
+                                     interpreter. See tools/sic_ui_gate.py
+  sic.py canvas <project> [-o FILE] [--driver NAME]
                                      the screens to review, in the states of the spec's
                                      examples, before and after each action, at desktop
                                      and phone widths, with each element's stable name:
                                      one HTML file (.sic/canvas.html). See
                                      tools/sic_canvas.py
   sic.py design <project> "<request>"
-  sic.py design <project> --check [--canvas] | --accept | --discard
+  sic.py design <project> --check [--canvas] [--driver NAME] | --accept | --discard
                                      a change to the UI, asked in words and made by the
                                      AI in ui/: "<request>" keeps the UI as it is aside
                                      and writes the brief (.sic/design/brief.md);
@@ -65,15 +67,17 @@
                                      trace, a panic or a log names (FILE, or stdin),
                                      through the build's sic.map.json. See
                                      tools/sic_map.py
-  sic.py fix <project> INCIDENT [--check] [--cases N] [--shrink-seconds N]
+  sic.py fix <project> INCIDENT [--check] [--driver NAME] [--cases N] [--shrink-seconds N]
                                      from an incident (sic-incident/0.1) to a
-                                     fix: reproduced on the target and the interpreter,
-                                     shrunk, and told apart: a broken guarantee of a free
-                                     logic is for the AI to write again, and --check
-                                     locks it (the incident a case of its gate, then
-                                     replayed on a fresh build); a bug of the pack or a
-                                     gap in the spec is written up for a person. See
-                                     tools/sic_fix.py
+                                     fix: reproduced on the interpreter and on the
+                                     project's backend through one of its drivers
+                                     (default the first), shrunk, and told apart: a
+                                     broken guarantee or a failure of a logic, or another
+                                     bug of the backend, is the project's code for the AI
+                                     to write again, and --check checks the fix (the
+                                     incident replayed on a fresh build, and a logic's
+                                     cases through the driver); a gap in the spec is
+                                     written up for a person. See tools/sic_fix.py
   sic.py upgrade <project> <pack>[@<version>] [--cases N] [--sessions N] [--steps N]
                        [--seed S] [--shrink-seconds N]
                                      move the project to another version of a target
@@ -220,15 +224,21 @@ def ui_ready(project: Path, out=print):
     return ui, ir
 
 
-def cmd_test_screens(project: Path) -> int:
+def cmd_test_screens(project: Path, args: list[str]) -> int:
     """The examples run through the project's UI (tools/sic_ui_gate.py)."""
+    import argparse
+
     import sic_ui_gate
 
+    p = argparse.ArgumentParser(prog="sic.py test <project> --screens")
+    p.add_argument("--screens", action="store_true")
+    p.add_argument("--driver", help="the backend's driver that serves the screens (default: the first)")
+    o = p.parse_args(args)
     ready = ui_ready(project)
     if ready is None:
         return 1
     ui, ir = ready
-    return sic_ui_gate.run_gate(project, ir, ui, out=lambda s: print(s, flush=True))
+    return sic_ui_gate.run_gate(project, ir, ui, out=lambda s: print(s, flush=True), driver=o.driver)
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -392,16 +402,18 @@ def cmd_fix(project: Path, args: list[str]) -> int:
     import sic_fix
 
     p = argparse.ArgumentParser(prog="sic.py fix <project>")
-    p.add_argument("incident", type=Path, help="an incident (sic-incident/0.1), as the project's hook kept it")
-    p.add_argument("--check", action="store_true", help="lock the fragment written again for the incident")
-    p.add_argument("--cases", type=int, default=40)
+    p.add_argument("incident", type=Path, help="an incident (sic-incident/0.1), as the project kept it")
+    p.add_argument("--check", action="store_true", help="check the backend fixed for the incident")
+    p.add_argument("--driver", help="the backend's driver to replay it on (default: the first)")
+    p.add_argument("--cases", type=int, default=40, help="with --check: the cases of the logic it names")
     p.add_argument("--shrink-seconds", type=float, default=120)
     o = p.parse_args(args)
     a, ir = load(project)
     if ir is None:
         validate_spec.print_report(a)
         return 1
-    return sic_fix.fix(project, ir, o.incident, n_cases=o.cases, shrink_seconds=o.shrink_seconds, check=o.check)
+    return sic_fix.fix(project, ir, o.incident, n_cases=o.cases, shrink_seconds=o.shrink_seconds, check=o.check,
+                       driver=o.driver)
 
 
 def cmd_lock(project: Path, args: list[str]) -> int:
@@ -439,6 +451,7 @@ def cmd_design(project: Path, args: list[str]) -> int:
     p.add_argument("--canvas", action="store_true", help="with --check: the screens before and after")
     p.add_argument("--accept", action="store_true", help="keep the change that passed its check")
     p.add_argument("--discard", action="store_true", help="put the UI back as it was")
+    p.add_argument("--driver", help="with --check: the backend's driver that serves the screens (default: the first)")
     o = p.parse_args(args)
     if o.accept or o.discard:
         return sic_design.accept(project) if o.accept else sic_design.discard(project)
@@ -447,7 +460,7 @@ def cmd_design(project: Path, args: list[str]) -> int:
         validate_spec.print_report(a)
         return 1
     if o.check:
-        r = sic_design.check(project, ir, canvas=o.canvas)
+        r = sic_design.check(project, ir, canvas=o.canvas, driver=o.driver)
         sic_design.report(r, project)
         return 0 if r.status == "passed" else 1
     if not o.request:
@@ -611,14 +624,19 @@ def command(argv: list[str]) -> int:
     if argv[1] == "design":
         return cmd_design(project, argv[3:])
     if argv[1] == "canvas":
+        import argparse
+
         import sic_canvas
 
+        p = argparse.ArgumentParser(prog="sic.py canvas <project>")
+        p.add_argument("-o", type=Path, default=project / ".sic" / "canvas.html", help="the HTML file")
+        p.add_argument("--driver", help="the backend's driver that serves the screens (default: the first)")
+        o = p.parse_args(argv[3:])
         a, ir = load(project)
         if ir is None:
             validate_spec.print_report(a)
             return 1
-        out = Path(argv[4]) if len(argv) > 4 and argv[3] == "-o" else project / ".sic" / "canvas.html"
-        return sic_canvas.canvas(project, ir, out)
+        return sic_canvas.canvas(project, ir, o.o, driver=o.driver)
     if argv[1] == "build":
         if len(argv) < 4:
             print(__doc__)
@@ -627,7 +645,7 @@ def command(argv: list[str]) -> int:
     if argv[1] == "check":
         return cmd_check(project)
     if argv[1] == "test" and "--screens" in argv[3:]:
-        return cmd_test_screens(project)
+        return cmd_test_screens(project, argv[3:])
     if argv[1] == "test":
         return cmd_test(project)
     out = Path(argv[4]) if len(argv) > 4 and argv[3] == "-o" else None
