@@ -4,21 +4,21 @@
 
 *Spec Is Code*: what the specification says is what runs, *sic*, exactly as written.
 
-SicLang is a specification language. It says **what** an application does (entities,
-operations, rules, permissions, errors, examples) and **proves** that what was built does
-it. It leaves **how** entirely open: no library, server, database, login or architecture
-is imposed. The AI writes the specification and a developer reviews it; `sic`, the
-toolchain, checks it and verifies that the backend does exactly what the specification
-says. The specification depends on no programming language: the AI writes the backend in
-the language the project chooses (the examples have one in TypeScript and one in
-Python), and `sic` verifies it the same way, through a driver that runs every example
-and thousands of random requests against the reference interpreter.
+SicLang is a specification language for applications written by an AI. A specification
+says **what** an application does (entities, operations, rules, permissions, errors,
+examples). `sic`, the toolchain, **proves** that what was built does it: the backend,
+through a driver that runs every example and thousands of random requests against the
+reference interpreter, and the web screens, through a real browser. SicLang leaves
+**how** entirely open: no library, server, database, login or architecture is imposed.
 
 SicLang is not a framework or a library, and it generates no code. It contains four
 things: the language, the checks, the language's semantics as the reference interpreter
 defines them, and the contracts that make verification possible. Everything else (the
 backend, transport, login, user interface, integrations) is project code, written by the
 AI with the libraries chosen for that project, and the gates check it.
+
+New here? Start with [SicLang in brief](docs/index.md): one page that explains how
+everything fits together, with diagrams.
 
 ## What a specification looks like
 
