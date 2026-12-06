@@ -15,11 +15,13 @@ uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python pytho
 OK   build: npm ci --prefix native/typescript --no-audit --no-fund
 OK   memory: the spec's examples (15 examples)
 OK   memory: logic OrderForShopping: 40 cases meet its guarantees
+OK   memory: the language's semantics (262 cases)
 OK   memory: random sessions
 OK   sqlite: the spec's examples (15 examples)
 OK   sqlite: logic OrderForShopping: 40 cases meet its guarantees
+OK   sqlite: the language's semantics (262 cases)
 OK   sqlite: random sessions
-3 sessions, seed 0: 1902 requests (1006 answered with an error, 476 naming the rule), 1902 answers and as many dumps compared, 0 failing
+3 sessions, seed 0: 1906 requests (998 answered with an error, 484 naming the rule), 1906 answers and as many dumps compared, 0 failing
 ```
 
 Le opzioni: `--driver` (uno o più; di default tutti i driver del manifest), `--cases`
@@ -47,16 +49,31 @@ sull'interprete.
       minuscolo) e li manda con la richiesta `logic` del driver: ogni risposta deve
       rispettare ogni garanzia. Un fallimento stampa il caso e, quando le garanzie
       ammettono un solo risultato, quel risultato.
-   3. **La semantica del linguaggio.** Casi che `sic` ricava dalla IR sulle regole di
-      [`runtime.md`](runtime.md): testi ripuliti, misurati, confrontati e ordinati come
-      fa l'interprete, timestamp in ogni forma accettata e appena fuori, interi ai loro
-      bordi, l'ordine dei controlli. Questa fase è in via di completamento
-      ([#46](https://github.com/massimilianoenea/siclang/issues/46)).
+   3. **La semantica del linguaggio.** Un elenco fisso di richieste che `sic` costruisce
+      dalla IR sulle regole di [`runtime.md`](runtime.md), su un driver nuovo, ognuna
+      confrontata con l'interprete come ogni altra richiesta (la risposta con il suo
+      `at`, poi tutti i dati). È deterministica: la stessa IR dà le stesse richieste.
+      Fissa quello che un runtime scritto a mano sbaglia più facilmente, e di poco: lo
+      spazio bianco che toglie `trim` (lo `str.strip()` di Python: `U+001C`–`U+001F` e
+      `U+0085` sono spazio bianco, `U+FEFF` e `U+200B` no), le lunghezze in code point,
+      il confronto senza maiuscole come lo fa l'interprete (il suo minuscolo: `ß` non è
+      `SS`, una `Σ` finale, `İ`), l'ordine dei testi per code point (e per il loro
+      minuscolo quando non distinguono le maiuscole, con i valori mancanti e le parità
+      sulle prime chiavi), i timestamp accettati (da 0 a 3 cifre di frazione, `Z`) e
+      rifiutati (un offset, quattro cifre, il minuscolo, il 29 febbraio di un anno non
+      bisestile, l'ora 24, il secondo 60, l'anno 0), i bordi di `Integer` e `Duration`
+      (±(2^53 - 1) accettato, uno in più rifiutato, `5.0` vale `5`, una somma fuori
+      intervallo, un intervallo che esce dagli anni da 1 a 9999), gli id scritti come
+      float interi (`3.0`, negli input, nei campi e nell'utente), e l'ordine dei
+      controlli (richieste sbagliate in due modi insieme). Dopo un caso i cui dati
+      differiscono la fase si ferma, perché i successivi confronterebbero dati diversi.
+      Stampa `OK   <driver>: the language's semantics (N cases)`.
    4. **Sessioni casuali.** Le stesse richieste casuali vanno al driver e
-      all'interprete. Dopo ogni richiesta si confrontano la risposta e tutti i dati: è il
-      test differenziale. Su ogni risposta, del backend e dell'interprete, si
-      controllano le proprietà che vengono dalle regole della specifica: è il test
-      basato sulle proprietà. Ogni tanto alcune chiamate vanno insieme (`together`), e
+      all'interprete, mirate ai bordi della specifica ([le richieste](#le-richieste)).
+      Dopo ogni richiesta si confrontano la risposta e tutti i dati: è il test
+      differenziale. Su ogni risposta, del backend e dell'interprete, si controllano le
+      proprietà che vengono dalle regole della specifica: è il test basato sulle
+      proprietà. Ogni tanto alcune chiamate vanno insieme (`together`), e
       le risposte e i dati devono essere quelli di un loro ordine seriale.
 3. Una riga per driver e fase, e un riepilogo delle sessioni. Il codice d'uscita è 1 se
    qualcosa è fallito.
@@ -123,11 +140,19 @@ Le genera la IR del progetto:
   ripeta, così ogni sessione li prova tutti;
 - **record scritti direttamente**, validi e rotti, **attività pianificate**, **nomi che
   non esistono** e **chiamate insieme**;
-- **dati ai confini** (in via di completamento con
-  [#46](https://github.com/massimilianoenea/siclang/issues/46)): valori sui confini di
-  tempo che nominano le condizioni della specifica e intorno a loro, interi ai bordi
-  nelle somme, testi che collidono per maiuscole dove un campo è `case: insensitive`,
-  record che condividono una chiave d'ordinamento.
+- **dati sui bordi della specifica**, letti dalle espressioni, dai tipi e dai vincoli
+  della IR ([`tools/sic_edges.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_edges.py)):
+  per un `Timestamp` confrontato con `now` o con `now ± intervallo` (`item.bought_at <
+  now - days(7)`), una richiesta gira esattamente all'istante sul bordo per un record, o
+  1 ms prima o dopo, dopo aver scritto prima un record sul bordo quando non ce n'è; due
+  orari sono spesso a un intervallo costante di distanza, o 1 ms in più o in meno; gli
+  operandi `Integer` di un `+` o di un `-` prendono spesso ±(2^53 - 1), così che un
+  risultato fuori intervallo venga scritto; un campo o un input `case: insensitive`
+  prende spesso un'altra grafia di un testo già nei dati, prima sotto lo stesso
+  genitore; i campi su cui ordinano un `order_by` o le garanzie di una logica prendono
+  spesso un valore che un record ha già, così che decida lo spareggio; un input
+  confrontato con un campo (`room.price_per_hour <= input.max_price`) prende spesso un
+  valore di quel campo nei dati; ogni tanto gli id si scrivono come float interi.
 
 ## Quando qualcosa non va
 
@@ -182,7 +207,18 @@ range): `sic verify` li ha trovati tutti, e [`runtime.md`](runtime.md) ora li fi
 
 ## Quanto vale il gate
 
-Per misurarlo, un backend scritto a mano per la lista della spesa è stato rotto apposta,
+`tests/check_edges.py` prova i bordi e la fase della semantica: 20 backend, ognuno
+l'interprete reso sbagliato in un modo su uno dei due esempi (un confronto con `now`
+sbagliato di uno sul suo bordo nel `where` di un'attività pianificata e in un `require`,
+una somma di `Integer` senza il controllo dell'intervallo, testi senza maiuscole
+distinti in un'unione, in una chiave `unique` e in un ordine, uno spareggio rovesciato o
+tolto, il trim, la lunghezza e l'ordine dei testi di JavaScript, i timestamp di
+`Date.parse`, ogni input controllato intero a turno, il permesso prima dell'input), e
+ognuno deve fallire il `sic verify` **di default** (3 sessioni da 300 richieste, seme
+0). I confronti con `now` li possono trovare solo le sessioni casuali; gli altri
+falliscono almeno nella fase della semantica.
+
+Prima, un backend scritto a mano per la lista della spesa è stato rotto apposta,
 un pezzo alla volta, con 64 alterazioni (permessi, vincoli, codici d'errore, testi
 confrontati senza maiuscole, numeri, ordinamento e pagine, valori mancanti, transazioni, reazioni e
 attività pianificate, effetti collaterali, righe degli errori), e si è guardato se il
@@ -202,8 +238,9 @@ una quantità vicina a 2^53 su un articolo che esiste, due nomi che differiscono
 le maiuscole nella stessa lista, due articoli nella stessa corsia pari. L'unica
 alterazione che niente ha preso, in circa 100.000 richieste, era `<=` al posto di `<`
 nella condizione di tempo di un'attività pianificata: la mostra solo un `bought_at`
-esattamente sette giorni prima di `now`. Sono i casi a cui mirano i dati ai confini e la
-fase della semantica ([#46](https://github.com/massimilianoenea/siclang/issues/46)).
+esattamente sette giorni prima di `now`. Sono i casi a cui ora mirano i bordi e la fase
+della semantica: quell'alterazione e le altre simili sono in `tests/check_edges.py`,
+prese dal gate di default.
 Righe e rami di quel backend eseguiti dal gate di default: circa 95% e 88%.
 
 ## Limiti
@@ -220,6 +257,6 @@ Righe e rami di quel backend eseguiti dal gate di default: circa 95% e 88%.
   trasporto, il gate delle schermate ([`screens.md`](screens.md)).
 - `together` controlla piccoli gruppi di chiamate cercando un ordine seriale; non è un
   test di carico dell'isolamento dello store sotto il traffico di produzione.
-- Una regola che i dati casuali raggiungono di rado (un'uguaglianza su un istante
-  esatto, una combinazione rara di stati) chiede dati ai confini o un esempio della
-  specifica.
+- Una regola che i dati casuali raggiungono di rado e che i bordi non nominano (una
+  combinazione rara di stati, un valore a cui nessun vincolo o confronto punta) chiede
+  un esempio della specifica.

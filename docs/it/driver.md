@@ -56,7 +56,10 @@ suo, uno schema suo in un database) e scrive come prima riga:
 
 `target` è testo libero, che `sic` mostra; `"ids": "text"` dice che i suoi id sono testi
 (sotto). Poi risponde a ogni richiesta con una riga, in ordine, e finisce con la fine di
-stdin. Le integrazioni non sono collegate: ogni chiamata fallisce e decide `on_failure`,
+stdin. Una richiesta è una riga chiusa da un line feed, `"\n"`, e solo da quello: `sic`
+scrive i caratteri non ASCII così come sono, quindi `U+2028` e `U+2029` possono arrivare
+dentro una stringa, e un lettore che chiude la riga anche su di loro (lo fa `readline` di
+Node, come `str.splitlines()` di Python) taglia la richiesta in due. Le integrazioni non sono collegate: ogni chiamata fallisce e decide `on_failure`,
 come nell'interprete.
 
 Le risposte vanno su stdout, oppure, se `SIC_DRIVER_OUT` nomina un descrittore di file,
@@ -119,17 +122,22 @@ il gate delle schermate lo dice.
 | `Decimal` | numero finito |
 | `Boolean` | `true` o `false` |
 | `Date` | `"2026-12-05"`: un giorno vero scritto `AAAA-MM-GG` |
-| `Timestamp` | `"2026-12-03T10:00:00.000Z"`: in ingresso con da 0 a 3 cifre di frazione, in uscita sempre con i millisecondi |
-| `Duration` | millisecondi, intero |
+| `Timestamp` | `"2026-12-03T10:00:00.000Z"`: in ingresso con da 0 a 3 cifre di frazione e `Z`, nient'altro (nessun offset), in uscita sempre con i millisecondi |
+| `Duration` | millisecondi, un numero senza parte decimale entro ±(2^53 - 1), come un `Integer` |
 | stati ed enum | stringa, uno dei valori |
-| riferimento a un record | il suo id, intero (o testo: sotto) |
+| riferimento a un record | il suo id, intero, con `3.0` che vale `3` (o testo: sotto) |
 | `list<...>`, `many<...>` | array |
 | struct | oggetto con esattamente i suoi campi |
 | `page<E>` (in uscita) | `{"items": [record], "next": id o null}` |
 
 Un valore `null` o assente è assente: vale il default dell'input, un valore facoltativo
 è `null`, uno obbligatorio è un errore. Una chiave che l'input non ha è un errore. Cosa
-accetta ogni tipo, esattamente, sta in [`runtime.md`](runtime.md#i-valori).
+accetta ogni tipo, esattamente, sta in [`runtime.md`](runtime.md#i-valori): lo spazio
+bianco che toglie `trim` (lo `str.strip()` di Python), le lunghezze in code point, i
+testi senza maiuscole confrontati sul loro minuscolo, i testi ordinati per code point.
+Alcune forme in JSON sono ancora più larghe del dovuto nell'interprete (cifre non ASCII e
+un line feed finale in un timestamp o in un'email, una `Duration` più lunga degli anni da
+1 a 9999): [#51](https://github.com/massimilianoenea/siclang/issues/51).
 
 **In uscita i record sono interi.** Se l'output è un record, o una lista di record, la
 risposta è `{"id", <campi>, "state"}` invece del solo id. I record sono letti dentro la
@@ -155,7 +163,8 @@ chiamante: il trasporto del progetto, con la politica che sceglie.
 Quale errore viene prima quando una richiesta è sbagliata in più modi, e quale riga
 (`at`) porta ogni errore, è semantica del linguaggio: [`runtime.md`](runtime.md#ordine-dei-controlli).
 In breve: l'ora, l'utente, il nome, la forma di tutto l'input (`at: null`), poi i
-vincoli e i record di ogni input in ordine (la riga dell'input), poi il permesso.
+vincoli e i record di ogni input in ordine (la riga dell'input), poi il permesso
+(`allow`).
 `detail` è testo libero: `sic` confronta il codice e `at`.
 
 Un errore dichiarato dalla specifica parla di alcuni input: `bad_interval` di
@@ -202,7 +211,9 @@ Gli id sono opachi: unici per entità, stabili. Il contratto non promette che si
 consecutivi, né che vengano da un solo contatore, né che coincidano con quelli
 dell'interprete: `sic` confronta a meno di una corrispondenza uno a uno tra i due. Sono
 interi, oppure testo (UUID, chiavi di testo) se la riga `ready` lo dice con
-`"ids": "text"`. Un id della forma giusta che il driver non ha dato è un record che non
+`"ids": "text"`. Un id intero può arrivare scritto come un float senza parte decimale
+(`3.0`), in un input, in un campo o nello `user` della richiesta: è lo stesso id. Un id
+della forma giusta che il driver non ha dato è un record che non
 esiste (`not_found`); un riferimento dell'altra forma è `invalid_input`.
 `tests/check_backend.py` controlla `sic verify` con un driver i cui id sono testi.
 

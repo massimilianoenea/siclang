@@ -47,16 +47,20 @@ first its shape, then its constraints and records.
 - `trim` removes the white space at both ends, the characters Unicode calls white space:
   tab, line feed, vertical tab, form feed, carriage return, `U+001C`–`U+001F`, space,
   `U+0085`, `U+00A0`, `U+1680`, `U+2000`–`U+200A`, `U+2028`, `U+2029`, `U+202F`,
-  `U+205F`, `U+3000` (the interpreter's `str.strip()`). A language whose own trim removes
-  a different set must not use it as it is.
-- `length` counts **code points**, not UTF-16 units nor bytes: `"😀"` is 1 long.
+  `U+205F`, `U+3000` (the interpreter's `str.strip()`, in Python). `U+FEFF` (the byte
+  order mark) and `U+200B` (zero width space) are not white space. A language whose own
+  trim removes a different set (JavaScript's `trim()` removes `U+FEFF` and keeps
+  `U+001C`–`U+001F` and `U+0085`) must not use it as it is.
+- `length` counts **code points**, not UTF-16 units nor bytes nor what a reader sees as
+  one character: `"😀"` is 1 long, an `e` followed by a combining accent is 2.
   `size()` on a text counts the same way.
 - The order of texts is the order of their code points, compared one at a time (a
   language that compares UTF-16 units orders `"😀"` and `"ﬀ"` the other way).
 - `case: insensitive` changes only comparisons: the text is kept as written. Two texts are
-  equal when their **lower case** is equal (Unicode's default lower-case mapping, not
-  case folding: `"ß"` and `"SS"` are different), and they are ordered by the code points
-  of their lower case. A comparison is insensitive when either side is: a field, an input
+  equal when their **lower case** is equal (Unicode's default lower-case mapping, as
+  Python's `str.lower()` gives it, not case folding: `"ß"` and `"SS"` are different, `"É"`
+  and `"é"` are the same, a final `"Σ"` becomes `"ς"`, `"İ"` becomes two code points), and
+  they are ordered by the code points of their lower case. A comparison is insensitive when either side is: a field, an input
   or a named type with `case: insensitive`, or a rule parameter of such a type. The same
   holds for `startsWith`, `endsWith` and `contains`, and for `unique` keys.
 - When a value enters a field or an input: first `trim`, then the length check on the
@@ -66,7 +70,8 @@ first its shape, then its constraints and records.
 
 A text with exactly one `@`, at least one character before and after it, and no white
 space anywhere (the pattern `^[^@\s]+@[^@\s]+$`, with white space as above). Nothing
-else is checked: no domain rules, no length. Emails are compared with their case, unless
+else is checked: no domain rules, no length. (The interpreter also accepts a final line
+feed after the address: [#51](https://github.com/massimilianoenea/siclang/issues/51).) Emails are compared with their case, unless
 a type says otherwise; the built-in `User`'s `email` is unique with its case.
 
 ### Integer
@@ -98,22 +103,31 @@ the instant `t` in the manifest's time zone (`timezone`, UTC without it, D38).
 
 - On the wire a `Timestamp` is `YYYY-MM-DDTHH:MM:SSZ` with 0 to 3 digits of fraction
   (`.1`, `.12`, `.123`), in UTC, and a real instant: hour 24, minute 60, second 60 or
-  February 30 are `invalid_input`. Years go from 1 to 9999. On output it is always
-  written with three digits of milliseconds.
+  February 30 are `invalid_input`. Years go from 1 to 9999. Only that form: an offset
+  (`+00:00`), four digits of fraction, a point without digits, a lower-case `z` or `t`, a
+  space for `T`, no seconds, a sign or five digits in the year, a space after are all
+  `invalid_input` (a parser like JavaScript's `Date.parse` accepts several of them). On
+  output it is always written with three digits of milliseconds. (The interpreter also
+  accepts digits other than ASCII and a final line feed: [#51](https://github.com/massimilianoenea/siclang/issues/51).)
 - The precision is the millisecond. `now` is fixed for the whole call; without one, it is
   the clock, cut to the millisecond.
-- A `Duration` is a whole number of milliseconds, no longer than the span from year 1 to
-  year 9999. `days(n)`, `hours(n)`, `minutes(n)` beyond it, and a `+` or `-` on instants
-  and durations whose result falls outside years 1 to 9999, are `invalid_input` at the
-  line of the expression (see [the line of an expression](#the-line-of-an-expression)).
+- On the wire a `Duration` is a whole number of milliseconds within ±(2^53 - 1), read as
+  an `Integer` is (`5.0` is `5`); outside it is `invalid_input`, `at: null`. A span the
+  specification computes is no longer than the span from year 1 to year 9999: `days(n)`,
+  `hours(n)`, `minutes(n)` beyond it, and a `+` or `-` on instants and durations whose
+  result falls outside years 1 to 9999, are `invalid_input` at the line of the
+  expression (see [the line of an expression](#the-line-of-an-expression)). A `Duration`
+  on the wire longer than that span is accepted today ([#51](https://github.com/massimilianoenea/siclang/issues/51)).
 
 ### Enumerations, states, references, lists
 
 - An enumeration or a state is one of its values, as text.
 - A reference is the id of a record of that entity, which must exist when the value
   enters an input or a field (`not_found` otherwise). Ids are opaque: integers within
-  ±(2^53 - 1), or texts if the driver's `ready` line says so (`"ids": "text"`). An id
-  of the wrong form, or out of range, is `invalid_input`, not `not_found`.
+  ±(2^53 - 1), or texts if the driver's `ready` line says so (`"ids": "text"`). An
+  integer id may arrive as a number with no fractional part (`3.0` is the record 3), in
+  inputs, in fields and in the request's user. An id of the wrong form, or out of range,
+  is `invalid_input`, not `not_found`.
 - A `many<...>` removes repetitions, keeping the first of each.
 - A struct has exactly its fields: a key it does not have is `invalid_input`; a missing
   optional field is missing.
@@ -190,12 +204,14 @@ backend must keep it: `sic verify` compares the code and the line.
 ### A call
 
 1. The line is a JSON object (`NaN` and `Infinity` are not JSON): otherwise
-   `invalid_input`.
+   `invalid_input`. A request is one line, ended by a line feed (`"\n"`) only: `U+2028`
+   and `U+2029` may arrive raw inside a string, and are not line ends
+   ([`driver.md`](driver.md#the-protocol)).
 2. The kind of request: a key the contract does not have, or a name that is not a text,
    is `no_such_call`.
 3. The time (`now`): `invalid_input`.
-4. The user: `null`, the id of an existing `User`, or `{"email": e}` with the email of a
-   `User` (compared with its case). Anything else, an id that does not exist included, is
+4. The user: `null`, the id of an existing `User` (`3.0` too), or `{"email": e}` with the
+   email of a `User` (compared with its case). Anything else, an id that does not exist included, is
    `unauthenticated`. A pinned user and time (`pin`) take the place of those of the
    request.
 5. The name: `no_such_call`.
@@ -330,13 +346,14 @@ passes.
 ## How `sic verify` checks it
 
 Every point of this page is exercised through the driver
-([`verify.md`](verify.md)): the specification's examples, the logic's cases, the semantic
-cases that `sic` derives from the IR on these rules (text trimmed, measured, compared and
-ordered, timestamps in every accepted form and just outside, integers at the edges, the
-order of the checks), the data at the boundaries in the random sessions (values on and
-around time boundaries, integer edges in sums, texts that collide by case, records that
-share an ordering key), and the random sessions themselves. The semantic and boundary
-cases are being completed ([#46](https://github.com/massimilianoenea/siclang/issues/46)).
+([`verify.md`](verify.md)): the specification's examples, the logic's cases, the
+language's semantics (a fixed list of requests that `sic` builds from the IR on these
+rules: the trim set, lengths in code points, case-insensitive comparison and order, the
+order of texts, the timestamps accepted and refused, the edges of `Integer` and
+`Duration`, ids written as floats, the order of the checks), and the random sessions,
+which aim at the specification's edges (times on and around a comparison with `now`,
+integer sums at the ends of the range, texts that collide by case, records that share an
+ordering key).
 
 ## Open questions
 

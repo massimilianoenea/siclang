@@ -15,11 +15,13 @@ uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python pytho
 OK   build: npm ci --prefix native/typescript --no-audit --no-fund
 OK   memory: the spec's examples (15 examples)
 OK   memory: logic OrderForShopping: 40 cases meet its guarantees
+OK   memory: the language's semantics (262 cases)
 OK   memory: random sessions
 OK   sqlite: the spec's examples (15 examples)
 OK   sqlite: logic OrderForShopping: 40 cases meet its guarantees
+OK   sqlite: the language's semantics (262 cases)
 OK   sqlite: random sessions
-3 sessions, seed 0: 1902 requests (1006 answered with an error, 476 naming the rule), 1902 answers and as many dumps compared, 0 failing
+3 sessions, seed 0: 1906 requests (998 answered with an error, 484 naming the rule), 1906 answers and as many dumps compared, 0 failing
 ```
 
 The options: `--driver` (one or more; by default every driver of the manifest),
@@ -46,15 +48,29 @@ interpreter.
       lower case) and sends them with the driver's `logic` request: every answer must
       meet every guarantee. A failure prints the case and, when the guarantees admit
       only one result, that result.
-   3. **The language's semantics.** Cases that `sic` derives from the IR on the rules of
-      [`runtime.md`](runtime.md): texts trimmed, measured, compared and ordered as the
-      interpreter does, timestamps in every accepted form and just outside, integers at
-      their edges, the order of the checks. This phase is being completed
-      ([#46](https://github.com/massimilianoenea/siclang/issues/46)).
+   3. **The language's semantics.** A fixed list of requests that `sic` builds from the
+      IR on the rules of [`runtime.md`](runtime.md), on a fresh driver, each compared
+      with the interpreter like any other request (the answer with its `at`, then all
+      the data). It is deterministic: the same IR gives the same requests. It pins down
+      what a runtime written by hand most easily gets subtly wrong: the white space
+      `trim` removes (Python's `str.strip()`: `U+001C`–`U+001F` and `U+0085` are white
+      space, `U+FEFF` and `U+200B` are not), lengths in code points, case-insensitive
+      comparison as the interpreter does it (its lower case: `ß` is not `SS`, a final
+      `Σ`, `İ`), the order of texts by code points (and by their lower case when
+      insensitive, with missing values and ties on the first keys), the timestamps
+      accepted (0 to 3 digits of fraction, `Z`) and refused (an offset, four digits,
+      lower case, 29 February of a common year, hour 24, second 60, year 0), the edges
+      of `Integer` and `Duration` (±(2^53 - 1) accepted, one more refused, `5.0` is `5`,
+      a sum out of the range, a span that leaves years 1 to 9999), ids written as
+      integral floats (`3.0`, in inputs, fields and the user), and the order of the
+      checks (requests wrong in two ways at once). After a case whose data differ the
+      phase stops, since the next ones would compare different data. It prints
+      `OK   <driver>: the language's semantics (N cases)`.
    4. **Random sessions.** The same random requests go to the driver and to the
-      interpreter. After each request the answer and all the data are compared: this is
-      the differential test. On every answer, from the backend and from the interpreter,
-      the properties that come from the specification's rules are checked: this is the
+      interpreter, aimed at the specification's edges ([the requests](#the-requests)).
+      After each request the answer and all the data are compared: this is the
+      differential test. On every answer, from the backend and from the interpreter, the
+      properties that come from the specification's rules are checked: this is the
       property-based test. Now and then a few calls go together (`together`), and the
       answers and the data must be those of some serial order of them.
 3. A line per driver and phase, and a summary of the sessions. The exit code is 1 if
@@ -121,11 +137,18 @@ The project's IR generates them:
   of a type comes out before any repeats, so every session tests them all;
 - **records written directly**, valid and broken, **scheduled tasks**, **names that do
   not exist** and **calls together**;
-- **data at the boundaries** (being completed with
-  [#46](https://github.com/massimilianoenea/siclang/issues/46)): values on and around
-  the time boundaries the specification's conditions name, integers at the edges in
-  sums, texts that collide by case where a field is `case: insensitive`, records that
-  share an ordering key.
+- **data at the specification's edges**, read from the IR's expressions, types and
+  constraints ([`tools/sic_edges.py`](https://github.com/massimilianoenea/siclang/blob/main/tools/sic_edges.py)):
+  for a `Timestamp` compared with `now` or with `now ± span` (`item.bought_at < now -
+  days(7)`), a request runs exactly at the instant on the edge for a record, or 1 ms
+  either side, after writing a record on the edge first when none is there; two times
+  are often one constant span apart, or 1 ms more or less; the `Integer` operands of a
+  `+` or `-` often take ±(2^53 - 1), so that a result out of the range gets written; a
+  `case: insensitive` field or input often takes another case of a text already in the
+  data, under the same parent first; the fields an `order_by` or a logic's guarantees
+  sort by often take a value a record already has, so that the tie-break decides; an
+  input compared with a field (`room.price_per_hour <= input.max_price`) often takes a
+  value of that field in the data; ids are now and then written as integral floats.
 
 ## When something goes wrong
 
@@ -180,7 +203,17 @@ found every one, and [`runtime.md`](runtime.md) now states them.
 
 ## How good the gate is
 
-To measure it, a backend written by hand for the shopping list was broken on purpose,
+`tests/check_edges.py` proves the edges and the semantic phase: 20 backends, each the
+interpreter made wrong in one way on one of the two examples (a comparison with `now`
+off by one on its edge in a scheduled task's `where` and in a `require`, an `Integer`
+sum without its range check, case-insensitive texts told apart in a merge, a `unique`
+key and an order, a tie-break reversed or dropped, JavaScript's own trim, length and
+order of texts, `Date.parse`'s timestamps, each input checked whole in turn, the
+permission before the input), and every one must fail the **default** `sic verify` (3
+sessions of 300 requests, seed 0). The comparisons with `now` only the random sessions
+can find; the others fail in the semantic phase at least.
+
+Before that, a backend written by hand for the shopping list was broken on purpose,
 one piece at a time, with 64 alterations (permissions, constraints, error codes,
 case-insensitive text, numbers, ordering and pages, missing values, transactions,
 reactions and scheduled tasks, side effects, error lines), and we watched whether the
@@ -199,8 +232,9 @@ What the default sessions missed needed data that chance rarely makes: a quantit
 to 2^53 on an item that exists, two names that differ only by case in the same list,
 two items in the same even aisle. The one alteration nothing caught, in about 100,000
 requests, was `<=` instead of `<` in a scheduled task's time condition: only a
-`bought_at` exactly seven days before `now` shows it. These are the cases the boundary
-data and the semantic phase target ([#46](https://github.com/massimilianoenea/siclang/issues/46)).
+`bought_at` exactly seven days before `now` shows it. These are the cases the edges and
+the semantic phase now target: that alteration and the others like it are in
+`tests/check_edges.py`, caught by the default gate.
 Lines and branches of that backend run under the default gate: about 95% and 88%.
 
 ## Limits
@@ -217,5 +251,6 @@ Lines and branches of that backend run under the default gate: about 95% and 88%
   transport, by the screens gate ([`screens.md`](screens.md)).
 - `together` checks small batches of calls for a serial order; it is not a load test of
   the store's isolation under production traffic.
-- A rule that random data rarely reaches (an equality on an exact instant, a rare
-  combination of states) needs boundary data or an example of the specification.
+- A rule that random data rarely reaches and the edges do not name (a rare combination
+  of states, a value no constraint or comparison points to) needs an example of the
+  specification.

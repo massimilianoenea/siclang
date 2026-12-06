@@ -47,16 +47,20 @@ prima la forma, poi i vincoli e i record.
 - `trim` toglie lo spazio bianco alle due estremità, i caratteri che Unicode chiama spazio
   bianco: tab, line feed, tab verticale, form feed, carriage return, `U+001C`–`U+001F`,
   spazio, `U+0085`, `U+00A0`, `U+1680`, `U+2000`–`U+200A`, `U+2028`, `U+2029`, `U+202F`,
-  `U+205F`, `U+3000` (lo `str.strip()` dell'interprete). Un linguaggio il cui trim toglie
-  un insieme diverso non deve usarlo così com'è.
-- `length` conta i **code point**, non le unità UTF-16 né i byte: `"😀"` è lungo 1.
-  `size()` su un testo conta allo stesso modo.
+  `U+205F`, `U+3000` (lo `str.strip()` dell'interprete, in Python). `U+FEFF` (il byte
+  order mark) e `U+200B` (lo spazio a larghezza zero) non sono spazio bianco. Un
+  linguaggio il cui trim toglie un insieme diverso (il `trim()` di JavaScript toglie
+  `U+FEFF` e tiene `U+001C`–`U+001F` e `U+0085`) non deve usarlo così com'è.
+- `length` conta i **code point**, non le unità UTF-16 né i byte né quello che un
+  lettore vede come un carattere: `"😀"` è lungo 1, una `e` seguita da un accento
+  combinante è lunga 2. `size()` su un testo conta allo stesso modo.
 - L'ordine dei testi è l'ordine dei loro code point, confrontati uno alla volta (un
   linguaggio che confronta unità UTF-16 ordina `"😀"` e `"ﬀ"` al contrario).
 - `case: insensitive` cambia solo i confronti: il testo si tiene come è scritto. Due
   testi sono uguali quando è uguale il loro **minuscolo** (la mappatura minuscola
-  predefinita di Unicode, non il case folding: `"ß"` e `"SS"` sono diversi), e si
-  ordinano per i code point del loro minuscolo. Un confronto non distingue maiuscole e
+  predefinita di Unicode, come la dà lo `str.lower()` di Python, non il case folding:
+  `"ß"` e `"SS"` sono diversi, `"É"` ed `"é"` sono uguali, una `"Σ"` finale diventa `"ς"`,
+  `"İ"` diventa due code point), e si ordinano per i code point del loro minuscolo. Un confronto non distingue maiuscole e
   minuscole quando uno dei due lati non le distingue: un campo, un input o un tipo con
   nome con `case: insensitive`, o un parametro di una regola di un tipo così. Lo stesso
   vale per `startsWith`, `endsWith` e `contains`, e per le chiavi `unique`.
@@ -67,7 +71,8 @@ prima la forma, poi i vincoli e i record.
 
 Un testo con esattamente una `@`, almeno un carattere prima e dopo, e nessuno spazio
 bianco da nessuna parte (lo schema `^[^@\s]+@[^@\s]+$`, con lo spazio bianco come sopra).
-Nient'altro si controlla: nessuna regola sul dominio, nessuna lunghezza. Le email si
+Nient'altro si controlla: nessuna regola sul dominio, nessuna lunghezza. (L'interprete
+accetta anche un line feed finale dopo l'indirizzo: [#51](https://github.com/massimilianoenea/siclang/issues/51).) Le email si
 confrontano tenendo conto delle maiuscole, a meno che un tipo dica altro; l'`email` del
 `User` predefinito è unica tenendo conto delle maiuscole.
 
@@ -101,15 +106,23 @@ giorno dell'istante `t` nel fuso orario del manifest (`timezone`, UTC se manca, 
 
 - In JSON un `Timestamp` è `YYYY-MM-DDTHH:MM:SSZ` con da 0 a 3 cifre di frazione (`.1`,
   `.12`, `.123`), in UTC, e un istante vero: l'ora 24, il minuto 60, il secondo 60 o il
-  30 febbraio sono `invalid_input`. Gli anni vanno da 1 a 9999. In uscita si scrive
-  sempre con tre cifre di millisecondi.
+  30 febbraio sono `invalid_input`. Gli anni vanno da 1 a 9999. Solo quella forma: un
+  offset (`+00:00`), quattro cifre di frazione, un punto senza cifre, una `z` o una `t`
+  minuscole, uno spazio al posto di `T`, i secondi mancanti, un segno o cinque cifre
+  nell'anno, uno spazio dopo sono tutti `invalid_input` (un parser come `Date.parse` di
+  JavaScript ne accetta diversi). In uscita si scrive sempre con tre cifre di
+  millisecondi. (L'interprete accetta anche cifre non ASCII e un line feed finale:
+  [#51](https://github.com/massimilianoenea/siclang/issues/51).)
 - La precisione è il millisecondo. `now` è fisso per tutta la chiamata; se manca, è
   l'orologio, tagliato al millisecondo.
-- Una `Duration` è un numero intero di millisecondi, non più lungo dell'intervallo
-  dall'anno 1 all'anno 9999. `days(n)`, `hours(n)`, `minutes(n)` oltre quel limite, e un
-  `+` o un `-` su istanti e durate il cui risultato cade fuori dagli anni da 1 a 9999,
-  sono `invalid_input` alla riga dell'espressione (vedi
-  [la riga delle espressioni](#la-riga-delle-espressioni)).
+- In JSON una `Duration` è un numero intero di millisecondi entro ±(2^53 - 1), letto come
+  un `Integer` (`5.0` vale `5`); fuori è `invalid_input`, `at: null`. Un intervallo che
+  la specifica calcola non è più lungo di quello dall'anno 1 all'anno 9999: `days(n)`,
+  `hours(n)`, `minutes(n)` oltre quel limite, e un `+` o un `-` su istanti e durate il cui
+  risultato cade fuori dagli anni da 1 a 9999, sono `invalid_input` alla riga
+  dell'espressione (vedi [la riga delle espressioni](#la-riga-delle-espressioni)). Una
+  `Duration` in JSON più lunga di quell'intervallo oggi si accetta
+  ([#51](https://github.com/massimilianoenea/siclang/issues/51)).
 
 ### Enumerazioni, stati, riferimenti, liste
 
@@ -117,7 +130,9 @@ giorno dell'istante `t` nel fuso orario del manifest (`timezone`, UTC se manca, 
 - Un riferimento è l'id di un record di quell'entità, che deve esistere quando il valore
   entra in un input o in un campo (altrimenti `not_found`). Gli id sono opachi: interi
   entro ±(2^53 - 1), o testi se la riga `ready` del driver lo dice (`"ids": "text"`). Un
-  id della forma sbagliata, o fuori intervallo, è `invalid_input`, non `not_found`.
+  id intero può arrivare come un numero senza parte decimale (`3.0` è il record 3), negli
+  input, nei campi e nell'utente della richiesta. Un id della forma sbagliata, o fuori
+  intervallo, è `invalid_input`, non `not_found`.
 - Un `many<...>` toglie le ripetizioni, tenendo la prima di ognuna.
 - Una struct ha esattamente i suoi campi: una chiave che non ha è `invalid_input`; un
   campo facoltativo mancante è mancante.
@@ -197,12 +212,14 @@ backend lo deve rispettare: `sic verify` confronta il codice e la riga.
 ### Una chiamata
 
 1. La riga è un oggetto JSON (`NaN` e `Infinity` non sono JSON): altrimenti
-   `invalid_input`.
+   `invalid_input`. Una richiesta è una riga, chiusa solo da un line feed (`"\n"`):
+   `U+2028` e `U+2029` possono arrivare così come sono dentro una stringa, e non chiudono
+   la riga ([`driver.md`](driver.md#il-protocollo)).
 2. Il tipo di richiesta: una chiave che il contratto non ha, o un nome che non è un
    testo, è `no_such_call`.
 3. L'ora (`now`): `invalid_input`.
-4. L'utente: `null`, l'id di un `User` che esiste, o `{"email": e}` con l'email di un
-   `User` (confrontata tenendo conto delle maiuscole). Tutto il resto, compreso un id che
+4. L'utente: `null`, l'id di un `User` che esiste (anche `3.0`), o `{"email": e}` con
+   l'email di un `User` (confrontata tenendo conto delle maiuscole). Tutto il resto, compreso un id che
    non esiste, è `unauthenticated`. Un utente e un'ora fissati (`pin`) prendono il posto
    di quelli della richiesta.
 5. Il nome: `no_such_call`.
@@ -336,14 +353,14 @@ una alla volta passa.
 ## Come lo controlla `sic verify`
 
 Ogni punto di questa pagina si esercita attraverso il driver
-([`verify.md`](verify.md)): gli esempi della specifica, i casi della logica, i casi
-semantici che `sic` ricava dalla IR su queste regole (testo ripulito, misurato,
-confrontato e ordinato, timestamp in ogni forma accettata e appena fuori, interi ai
-limiti, l'ordine dei controlli), i dati ai limiti nelle sessioni casuali (valori sui
-limiti di tempo e intorno, interi ai limiti nelle somme, testi che coincidono a meno
-delle maiuscole, record che condividono una chiave di ordinamento), e le sessioni casuali
-stesse. I casi semantici e ai limiti si stanno completando
-([#46](https://github.com/massimilianoenea/siclang/issues/46)).
+([`verify.md`](verify.md)): gli esempi della specifica, i casi della logica, la semantica
+del linguaggio (un elenco fisso di richieste che `sic` costruisce dalla IR su queste
+regole: l'insieme del trim, le lunghezze in code point, il confronto e l'ordine senza
+maiuscole, l'ordine dei testi, i timestamp accettati e rifiutati, i bordi di `Integer` e
+`Duration`, gli id scritti come float, l'ordine dei controlli), e le sessioni casuali, che
+mirano ai bordi della specifica (orari sopra e intorno a un confronto con `now`, somme di
+interi ai capi dell'intervallo, testi che coincidono a meno delle maiuscole, record che
+condividono una chiave di ordinamento).
 
 ## Domande aperte
 

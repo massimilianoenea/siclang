@@ -55,7 +55,10 @@ own, a schema of its own in a database) and writes as its first line:
 
 `target` is free text, which `sic` shows; `"ids": "text"` says that its ids are texts
 (below). Then it answers every request with one line, in order, and ends when stdin ends.
-The integrations are not wired: every call fails and `on_failure` decides, as in the
+A request is one line ended by a line feed, `"\n"`, and only by it: `sic` writes
+characters other than ASCII as they are, so `U+2028` and `U+2029` may arrive raw inside a
+string, and a reader that also ends a line at them (Node's `readline` does, as does
+Python's `str.splitlines()`) cuts the request in two. The integrations are not wired: every call fails and `on_failure` decides, as in the
 interpreter.
 
 Answers go to stdout or, if `SIC_DRIVER_OUT` names a file descriptor, there: `sic`
@@ -118,17 +121,22 @@ screens gate says so.
 | `Decimal` | finite number |
 | `Boolean` | `true` or `false` |
 | `Date` | `"2026-12-05"`: a real day written `YYYY-MM-DD` |
-| `Timestamp` | `"2026-12-03T10:00:00.000Z"`: on input with 0 to 3 digits of fraction, on output always with milliseconds |
-| `Duration` | milliseconds, integer |
+| `Timestamp` | `"2026-12-03T10:00:00.000Z"`: on input with 0 to 3 digits of fraction and `Z`, nothing else (no offset), on output always with milliseconds |
+| `Duration` | milliseconds, a number without a fractional part within ±(2^53 - 1), as an `Integer` |
 | states and enums | string, one of the values |
-| reference to a record | its id, an integer (or text: below) |
+| reference to a record | its id, an integer, `3.0` counting as `3` (or text: below) |
 | `list<...>`, `many<...>` | array |
 | struct | object with exactly its fields |
 | `page<E>` (on output) | `{"items": [record], "next": id or null}` |
 
 A `null` or absent value is absent: the input's default applies, an optional value is
 `null`, a required one is an error. A key the input does not have is an error. What each
-type accepts, exactly, is in [`runtime.md`](runtime.md#values).
+type accepts, exactly, is in [`runtime.md`](runtime.md#values): the white space `trim`
+removes (Python's `str.strip()`), lengths in code points, case-insensitive texts compared
+by their lower case, texts ordered by code points. A few wire forms are still looser in
+the interpreter than they should be (digits other than ASCII and a final line feed in a
+timestamp or an email, a `Duration` longer than years 1 to 9999):
+[#51](https://github.com/massimilianoenea/siclang/issues/51).
 
 **On output, records are whole.** If the output is a record, or a list of records, the
 answer is `{"id", <fields>, "state"}` instead of the id alone. The records are read
@@ -155,7 +163,7 @@ Which error comes first when a request is wrong in several ways, and which line 
 each error carries, is the language's semantics: [`runtime.md`](runtime.md#the-order-of-the-checks).
 In short: the time, the user, the name, the shape of the whole input (`at: null`), then
 the constraints and the records of each input in order (the input's line), then the
-permission. `detail` is free text: `sic` compares the code and `at`.
+permission (`allow`). `detail` is free text: `sic` compares the code and `at`.
 
 An error declared by the specification is about some inputs: `bad_interval` about
 `starts_at` and `ends_at`. The IR lists them for every operation in `error_fields`, so a
@@ -201,7 +209,8 @@ Ids are opaque: unique per entity, stable. The contract does not promise that th
 consecutive, nor that they come from a single counter, nor that they match the
 interpreter's: `sic` compares up to a one-to-one correspondence between the two. They are
 integers, or text (UUIDs, text keys) if the `ready` line says so with `"ids": "text"`.
-An id of the right form that the driver did not give out is a record that does not
+An integer id may arrive written as a float with no fractional part (`3.0`), in an input,
+a field or the request's `user`: it is the same id. An id of the right form that the driver did not give out is a record that does not
 exist (`not_found`); a reference of the other form is `invalid_input`.
 `tests/check_backend.py` checks `sic verify` with a driver whose ids are texts.
 
