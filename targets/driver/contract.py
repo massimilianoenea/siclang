@@ -97,7 +97,7 @@ PACK = "sic-driver@0.1"
 
 MAX_INT = 2**53 - 1
 
-TIME_PATTERN = r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?Z$"
+TIME_PATTERN = r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]{1,3})?Z$"
 
 
 def enum_values(ir: dict, name: str) -> list[str]:

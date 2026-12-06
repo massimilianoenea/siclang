@@ -55,7 +55,8 @@ lockfiles and indexes are those of the project's package managers.
 
 `siclang` is under Apache-2.0 and declares it (`License-Expression`), with its license
 files inside. What a project writes (the specification, the screens, `native/`) belongs to the
-project: no SicLang license touches it (D42 in [`decisions.md`](decisions.md)).
+project: no SicLang license touches it. What `sic` writes into the project's `.sic/` or
+prints for its specification is under 0BSD (D42 and D54 in [`decisions.md`](decisions.md)).
 
 ## The signature
 

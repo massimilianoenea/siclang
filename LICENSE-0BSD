@@ -1,15 +1,14 @@
 What a project receives from SicLang is under the BSD Zero Clause License (0BSD),
 not under the Apache License 2.0 of the rest of this repository (LICENSE):
 
-- the runtime files the target packs copy into a project's build, marked
-  "SPDX-License-Identifier: 0BSD" (targets/*/runtime/);
-- everything sic and its packs write into a project: the generated code, the SQL, the
-  migrations and the JSON Schema of the build (.sic/build/), and the files sic writes in
-  sic.lock/.
+- everything sic writes into a project's .sic/ folder: the IR, the canvas page with
+  its scripts and styles, the design brief, an incident's reproduction;
+- the examples sic prints for a project's specification: the smallest failing case of
+  sic verify, the reproduction of sic fix.
 
 A project may use, change and distribute them under any terms, its own included,
-without keeping this notice. A project's own files (its spec, its screens, native/ and
-the fragments in sic.lock/) are its own: no license of SicLang applies to them.
+without keeping this notice. A project's own files (its specification, its screens,
+native/) are its own: no license of SicLang applies to them.
 
 -------------------------------------------------------------------------------
 

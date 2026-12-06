@@ -341,6 +341,27 @@ steps:
   - update: input.note
     set: { count: input.i / 2 }
 ---
+operation: Divide
+input: { note: Note, d: Decimal, e: Decimal }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { ratio: input.d / input.e }
+---
+operation: Remainder
+input: { note: Note, d: Decimal, e: Decimal }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { ratio: input.d % input.e }
+---
+operation: DoubleCount
+input: { note: Note, d: Decimal }
+allow: is_member(input.note.list.household)
+steps:
+  - update: input.note
+    set: { count: input.d * 2 }
+---
 operation: SetLabels
 input: { note: Note, ts: list<Text> }
 allow: is_member(input.note.list.household)
@@ -597,6 +618,27 @@ actor: anna
 when: { call: Halve, with: { note: note, i: 7 } }
 then:
   - expect: note.count == 3
+---
+example: whole decimals divided keep the fraction
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: Divide, with: { note: note, d: 5, e: 2 } }
+then:
+  - expect: note.ratio == 2.5
+---
+example: the remainder of decimals takes the sign of the dividend
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: Remainder, with: { note: note, d: -7.5, e: 2 } }
+then:
+  - expect: note.ratio == -1.5
+---
+example: a computed whole decimal goes into an integer
+given: [{ fixture: a_note }]
+actor: anna
+when: { call: DoubleCount, with: { note: note, d: 2.5 } }
+then:
+  - expect: note.count == 5
 ---
 example: texts into labels, one too long, are refused
 given: [{ fixture: a_note }]

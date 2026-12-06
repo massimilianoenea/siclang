@@ -43,7 +43,7 @@ def integer(v, where: str) -> int:
 
 
 def parse_time(v, where: str) -> datetime:
-    m = TIME.match(v) if isinstance(v, str) else None
+    m = TIME.fullmatch(v) if isinstance(v, str) else None  # no final line feed (#51)
     if not m:
         raise bad(where, "a timestamp")
     y, mo, d, h, mi, s = (int(m.group(i)) for i in range(1, 7))
@@ -71,18 +71,21 @@ def decode(w: dict, v, where: str):
     if k == "ref":
         return run.Ref(w["entity"], integer(v, where))
     if k == "dur":
-        return timedelta(milliseconds=integer(v, where))
+        d = timedelta(milliseconds=integer(v, where))
+        if abs(d) > run.MAX_SPAN:  # no longer than years 1 to 9999 (#51)
+            raise bad(where, "a duration")
+        return d
     if k == "dec":
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise bad(where, "a number")
-        # a JSON number is a double, as the targets read it: 2^53 + 1 is 2^53
+        # a JSON number is a double: 2^53 + 1 is 2^53, and 5 is 5.0 (#50)
         try:
             f = float(v)
         except OverflowError:
             raise bad(where, "a number") from None
         if not math.isfinite(f):
             raise bad(where, "a number")
-        return v if f == v else f
+        return f
     if k == "bool":
         if not isinstance(v, bool):
             raise bad(where, "a boolean")
@@ -155,6 +158,8 @@ class Encoder:
             return int(v / timedelta(milliseconds=1))
         if k in ("text", "enum"):
             return str(v)
+        if k == "dec" and isinstance(v, float) and v.is_integer() and abs(v) <= contract.MAX_INT:
+            return int(v)  # a whole Decimal is written as JSON writes it in most languages: 5
         return v
 
 

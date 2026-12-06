@@ -70,9 +70,9 @@ prima la forma, poi i vincoli e i record.
 ### Email
 
 Un testo con esattamente una `@`, almeno un carattere prima e dopo, e nessuno spazio
-bianco da nessuna parte (lo schema `^[^@\s]+@[^@\s]+$`, con lo spazio bianco come sopra).
-Nient'altro si controlla: nessuna regola sul dominio, nessuna lunghezza. (L'interprete
-accetta anche un line feed finale dopo l'indirizzo: [#51](https://github.com/massimilianoenea/siclang/issues/51).) Le email si
+bianco da nessuna parte (lo schema `^[^@\s]+@[^@\s]+$`, con lo spazio bianco come sopra,
+applicato a tutto il testo: un line feed finale è `invalid_input`). Nient'altro si
+controlla: nessuna regola sul dominio, nessuna lunghezza. Le email si
 confrontano tenendo conto delle maiuscole, a meno che un tipo dica altro; l'`email` del
 `User` predefinito è unica tenendo conto delle maiuscole.
 
@@ -93,9 +93,17 @@ confrontano tenendo conto delle maiuscole, a meno che un tipo dica altro; l'`ema
 ### Decimal
 
 Un numero in virgola mobile binary64 (IEEE 754 double), finito: quello che un numero JSON
-è nella maggior parte dei linguaggi. L'aritmetica è quella di binary64. Un `Integer` con
-un `Decimal` dà un `Decimal`; un `Decimal` senza parte decimale va dove va un `Integer`,
-controllato sul valore (D50).
+è nella maggior parte dei linguaggi. Un `Decimal` è tale con o senza parte decimale: `5` e
+`5.0` sono lo stesso `Decimal`. L'aritmetica è quella di binary64. Un `Integer` con un
+`Decimal` dà un `Decimal`.
+
+- `/` tiene la parte decimale quando almeno un lato è un `Decimal` (`5 / 2` tra due
+  `Decimal` vale `2.5`); solo due `Integer` si dividono come interi. `%` prende il segno
+  del dividendo, come per gli interi (`-7.5 % 2` vale `-1.5`, la `fmod` del C). La
+  divisione per zero è un errore inatteso (`internal`).
+- Un `Decimal` senza parte decimale va dove va un `Integer`, controllato sul valore
+  (D50), da dovunque venga: un input, un campo o un calcolo (`2.5 * 2` in un campo
+  `Integer` vale `5`). Uno con parte decimale lì è `invalid_input`.
 
 ### Date
 
@@ -111,18 +119,17 @@ giorno dell'istante `t` nel fuso orario del manifest (`timezone`, UTC se manca, 
   minuscole, uno spazio al posto di `T`, i secondi mancanti, un segno o cinque cifre
   nell'anno, uno spazio dopo sono tutti `invalid_input` (un parser come `Date.parse` di
   JavaScript ne accetta diversi). In uscita si scrive sempre con tre cifre di
-  millisecondi. (L'interprete accetta anche cifre non ASCII e un line feed finale:
-  [#51](https://github.com/massimilianoenea/siclang/issues/51).)
+  millisecondi. Le cifre sono solo ASCII (le cifre a larghezza piena o arabo-indiane sono
+  `invalid_input`), e dopo la `Z` non viene niente, nemmeno un line feed.
 - La precisione è il millisecondo. `now` è fisso per tutta la chiamata; se manca, è
   l'orologio, tagliato al millisecondo.
-- In JSON una `Duration` è un numero intero di millisecondi entro ±(2^53 - 1), letto come
-  un `Integer` (`5.0` vale `5`); fuori è `invalid_input`, `at: null`. Un intervallo che
-  la specifica calcola non è più lungo di quello dall'anno 1 all'anno 9999: `days(n)`,
+- In JSON una `Duration` è un numero intero di millisecondi, letto come un `Integer`
+  (`5.0` vale `5`), e non più lungo dell'intervallo dall'anno 1 all'anno 9999
+  (±315537897599999 ms); fuori è `invalid_input`, `at: null`. Un intervallo che la
+  specifica calcola ha lo stesso limite: `days(n)`,
   `hours(n)`, `minutes(n)` oltre quel limite, e un `+` o un `-` su istanti e durate il cui
   risultato cade fuori dagli anni da 1 a 9999, sono `invalid_input` alla riga
-  dell'espressione (vedi [la riga delle espressioni](#la-riga-delle-espressioni)). Una
-  `Duration` in JSON più lunga di quell'intervallo oggi si accetta
-  ([#51](https://github.com/massimilianoenea/siclang/issues/51)).
+  dell'espressione (vedi [la riga delle espressioni](#la-riga-delle-espressioni)).
 
 ### Enumerazioni, stati, riferimenti, liste
 
@@ -167,10 +174,10 @@ un'attività pianificata, la riga di quel `where`.
 
 - `all` con `where` tiene i record per cui la condizione è vera. Senza `order_by` non
   promette nessun ordine: `sic verify` confronta la sua risposta come un insieme.
-- `order_by` confronta chiave per chiave. Una chiave ascendente mette i valori mancanti
-  **in fondo**. Una chiave `desc` rovescia tutto il confronto, così oggi i valori
-  mancanti vengono **per primi** in un ordine discendente: l'interprete fa così, e la
-  domanda è aperta ([#49](https://github.com/massimilianoenea/siclang/issues/49)).
+- `order_by` confronta chiave per chiave. I valori mancanti vanno **in fondo**, che la
+  chiave sia ascendente o `desc`: `desc` rovescia solo l'ordine dei valori presenti
+  (D53). Un database che di default fa diversamente (Postgres mette i `NULL` per primi in
+  un ordine `DESC`) va istruito in modo esplicito (`NULLS LAST`).
 - A chiavi uguali, viene prima il record creato prima.
 - Una pagina (`page<E>`) prende i record dopo `input.after` nell'ordine della lettura (il
   record `after` non deve più rispettare il `where`), al massimo `input.limit`; `next` è
@@ -361,8 +368,3 @@ maiuscole, l'ordine dei testi, i timestamp accettati e rifiutati, i bordi di `In
 mirano ai bordi della specifica (orari sopra e intorno a un confronto con `now`, somme di
 interi ai capi dell'intervallo, testi che coincidono a meno delle maiuscole, record che
 condividono una chiave di ordinamento).
-
-## Domande aperte
-
-- Dove vanno i valori mancanti in un `order_by` discendente: oggi per primi, come fa
-  l'interprete ([#49](https://github.com/massimilianoenea/siclang/issues/49)).

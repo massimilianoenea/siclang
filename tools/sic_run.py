@@ -19,6 +19,7 @@ from __future__ import annotations
 import copy
 import functools
 import itertools
+import math
 import random
 import re
 from dataclasses import dataclass
@@ -33,6 +34,7 @@ MAX_INT = 2**53 - 1  # the range of Integer: what JSON numbers and JavaScript ho
 MIN_TIME = datetime(1, 1, 1, tzinfo=timezone.utc)
 MAX_TIME = datetime(9999, 12, 31, 23, 59, 59, 999000, tzinfo=timezone.utc)
 MAX_SPAN = MAX_TIME - MIN_TIME
+EMAIL = re.compile(r"[^@\s]+@[^@\s]+")  # used whole (fullmatch): no final line feed (#51)
 UNITS = {"days": timedelta(days=1), "hours": timedelta(hours=1), "minutes": timedelta(minutes=1)}
 
 
@@ -118,6 +120,12 @@ class Struct:
 
     def get(self, field):
         return dict(self.items).get(field)
+
+
+def decimal(n: dict) -> bool:
+    """The checker typed this expression Decimal (an Integer with a Decimal is a Decimal)."""
+    t = n.get("type") or {}
+    return t.get("kind") == "scalar" and t.get("name") == "Decimal"
 
 
 def parse_time(text) -> datetime:
@@ -255,15 +263,24 @@ class Interpreter:
         if name in ("Text", "Email"):
             if not isinstance(value, str):
                 raise SpecError("invalid_input", f"{where} is not text")
-            if name == "Email" and not re.match(r"^[^@\s]+@[^@\s]+$", value):
+            if name == "Email" and not EMAIL.fullmatch(value):
                 raise SpecError("invalid_input", f"{where} is not an email")
             return str(value)  # a plain text: case: insensitive belongs to the type, not to the value
         if name == "Integer":
+            # a Decimal with no fraction goes where an Integer goes (D50, #50)
+            if isinstance(value, float) and math.isfinite(value) and value.is_integer():
+                value = int(value)
             if isinstance(value, bool) or not isinstance(value, int) or abs(value) > MAX_INT:
                 raise SpecError("invalid_input", f"{where} is not an integer")
             return value
         if name == "Decimal":
             if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise SpecError("invalid_input", f"{where} is not a number")
+            try:
+                value = float(value)  # a Decimal is a binary64 number, whole or not (#50)
+            except OverflowError:
+                value = math.inf
+            if not math.isfinite(value):
                 raise SpecError("invalid_input", f"{where} is not a number")
             return value
         if name == "Boolean":
@@ -277,14 +294,14 @@ class Interpreter:
                 raise SpecError("invalid_input", f"{where} is not a timestamp")
         if name == "Date":
             try:
-                if isinstance(value, str) and re.match(r"^\d{4}-\d{2}-\d{2}$", value):
+                if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
                     date.fromisoformat(value)
                     return value
             except ValueError:
                 pass
             raise SpecError("invalid_input", f"{where} is not a date (YYYY-MM-DD)")
         if name == "Duration":
-            if not isinstance(value, timedelta):
+            if not isinstance(value, timedelta) or abs(value) > MAX_SPAN:
                 raise SpecError("invalid_input", f"{where} is not a duration")
         return value
 
@@ -465,18 +482,17 @@ class Interpreter:
             return a - b
         if op == "*":
             return a * b
-        if op == "/":
-            if isinstance(a, int) and isinstance(b, int):
-                if b == 0:
-                    raise RuntimeError("division by zero")
+        if op in ("/", "%"):
+            if b == 0:
+                raise RuntimeError("division by zero")
+            if decimal(n) or isinstance(a, float) or isinstance(b, float):
+                # binary64: the fraction stays, % takes the sign of the dividend (#50)
+                return float(a) / float(b) if op == "/" else math.fmod(a, b)
+            if op == "/":
                 q = abs(a) // abs(b)
                 return q if (a >= 0) == (b >= 0) else -q
-            return a / b
-        if op == "%":
-            if isinstance(a, int) and isinstance(b, int):
-                r = abs(a) % abs(b)
-                return r if a >= 0 else -r
-            return a % b
+            r = abs(a) % abs(b)
+            return r if a >= 0 else -r
         raise Unsupported(f"operator {op}")
 
     def builtin(self, n, env):
@@ -572,7 +588,8 @@ class Interpreter:
                 b = self.eval(key["expr"], {**env, sel["row"]: y})
                 c = compare(a, b)
                 if c:
-                    return -c if key["desc"] else c
+                    # missing values last in either direction (D53): only present values reverse
+                    return -c if key["desc"] and a is not None and b is not None else c
             return compare(x, y)
 
         if keys:

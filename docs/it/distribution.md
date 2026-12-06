@@ -55,7 +55,9 @@ indici sono quelli dei gestori di pacchetti del progetto.
 
 `siclang` è sotto Apache-2.0 e lo dichiara (`License-Expression`), con dentro i suoi file
 di licenza. Quello che un progetto scrive (la specifica, le schermate, `native/`) è del
-progetto: nessuna licenza di SicLang lo tocca (D42 in [`decisions.md`](decisions.md)).
+progetto: nessuna licenza di SicLang lo tocca. Quello che `sic` scrive nella `.sic/` del
+progetto o stampa per la sua specifica è sotto 0BSD (D42 e D54 in
+[`decisions.md`](decisions.md)).
 
 ## La firma
 

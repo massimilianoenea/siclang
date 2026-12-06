@@ -10,7 +10,7 @@ dynamic = ["version"]
 description = "SicLang, the spec language, and sic, its toolchain"
 readme = "README.md"
 requires-python = ">=3.11"
-# sic is Apache-2.0; what it writes into a project is 0BSD (LICENSE-0BSD, docs/decisions.md D42)
+# sic is Apache-2.0; what it writes into a project is 0BSD (LICENSE-0BSD, docs/decisions.md D42, D54)
 license = "Apache-2.0"
 license-files = ["LICENSE", "LICENSE-0BSD"]
 dependencies = [

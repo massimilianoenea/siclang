@@ -133,10 +133,7 @@ A `null` or absent value is absent: the input's default applies, an optional val
 `null`, a required one is an error. A key the input does not have is an error. What each
 type accepts, exactly, is in [`runtime.md`](runtime.md#values): the white space `trim`
 removes (Python's `str.strip()`), lengths in code points, case-insensitive texts compared
-by their lower case, texts ordered by code points. A few wire forms are still looser in
-the interpreter than they should be (digits other than ASCII and a final line feed in a
-timestamp or an email, a `Duration` longer than years 1 to 9999):
-[#51](https://github.com/massimilianoenea/siclang/issues/51).
+by their lower case, texts ordered by code points.
 
 **On output, records are whole.** If the output is a record, or a list of records, the
 answer is `{"id", <fields>, "state"}` instead of the id alone. The records are read

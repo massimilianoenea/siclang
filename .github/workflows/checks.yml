@@ -80,3 +80,22 @@ jobs:
           name: outputs-${{ strategy.job-index }}
           path: out/
           retention-days: 7
+
+  # The one check the protection of main requires (#43). A skipped matrix job reports a
+  # single check named "checks", not "checks (1/3)" and the others, so a rule that named
+  # the groups would wait for them forever on a change to documentation pages only. This
+  # job is green when every job passed or was skipped on purpose.
+  all:
+    name: all checks
+    needs: [changes, docs, checks]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done

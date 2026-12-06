@@ -69,9 +69,9 @@ first its shape, then its constraints and records.
 ### Email
 
 A text with exactly one `@`, at least one character before and after it, and no white
-space anywhere (the pattern `^[^@\s]+@[^@\s]+$`, with white space as above). Nothing
-else is checked: no domain rules, no length. (The interpreter also accepts a final line
-feed after the address: [#51](https://github.com/massimilianoenea/siclang/issues/51).) Emails are compared with their case, unless
+space anywhere (the pattern `^[^@\s]+@[^@\s]+$`, with white space as above, matched
+against the whole text: a final line feed is `invalid_input`). Nothing else is checked:
+no domain rules, no length. Emails are compared with their case, unless
 a type says otherwise; the built-in `User`'s `email` is unique with its case.
 
 ### Integer
@@ -90,9 +90,17 @@ a type says otherwise; the built-in `User`'s `email` is unique with its case.
 ### Decimal
 
 A binary64 floating-point number (IEEE 754 double), finite: what a JSON number is in
-most languages. Arithmetic is binary64 arithmetic. An `Integer` with a `Decimal` gives a
-`Decimal`; a `Decimal` with no fraction goes where an `Integer` goes, checked on the
-value (D50).
+most languages. A `Decimal` is one whether or not it has a fraction: `5` and `5.0` are
+the same `Decimal`. Arithmetic is binary64 arithmetic. An `Integer` with a `Decimal`
+gives a `Decimal`.
+
+- `/` keeps the fraction when either side is a `Decimal` (`5 / 2` of two `Decimal`s is
+  `2.5`); only two `Integer`s divide as integers. `%` takes the sign of the dividend, as
+  for integers (`-7.5 % 2` is `-1.5`, C's `fmod`). Division by zero is an unexpected
+  error (`internal`).
+- A `Decimal` with no fraction goes where an `Integer` goes, checked on the value
+  (D50), wherever it comes from: an input, a field, or a computation (`2.5 * 2` into an
+  `Integer` field is `5`). One with a fraction is `invalid_input` there.
 
 ### Date
 
@@ -107,17 +115,18 @@ the instant `t` in the manifest's time zone (`timezone`, UTC without it, D38).
   (`+00:00`), four digits of fraction, a point without digits, a lower-case `z` or `t`, a
   space for `T`, no seconds, a sign or five digits in the year, a space after are all
   `invalid_input` (a parser like JavaScript's `Date.parse` accepts several of them). On
-  output it is always written with three digits of milliseconds. (The interpreter also
-  accepts digits other than ASCII and a final line feed: [#51](https://github.com/massimilianoenea/siclang/issues/51).)
+  output it is always written with three digits of milliseconds. The digits are ASCII
+  only (fullwidth or Arabic-Indic digits are `invalid_input`), and nothing follows the
+  `Z`, not even a line feed.
 - The precision is the millisecond. `now` is fixed for the whole call; without one, it is
   the clock, cut to the millisecond.
-- On the wire a `Duration` is a whole number of milliseconds within ±(2^53 - 1), read as
-  an `Integer` is (`5.0` is `5`); outside it is `invalid_input`, `at: null`. A span the
-  specification computes is no longer than the span from year 1 to year 9999: `days(n)`,
+- On the wire a `Duration` is a whole number of milliseconds, read as an `Integer` is
+  (`5.0` is `5`), and no longer than the span from year 1 to year 9999
+  (±315537897599999 ms); outside it is `invalid_input`, `at: null`. A span the
+  specification computes has the same limit: `days(n)`,
   `hours(n)`, `minutes(n)` beyond it, and a `+` or `-` on instants and durations whose
   result falls outside years 1 to 9999, are `invalid_input` at the line of the
-  expression (see [the line of an expression](#the-line-of-an-expression)). A `Duration`
-  on the wire longer than that span is accepted today ([#51](https://github.com/massimilianoenea/siclang/issues/51)).
+  expression (see [the line of an expression](#the-line-of-an-expression)).
 
 ### Enumerations, states, references, lists
 
@@ -161,10 +170,10 @@ task's `where`, the line of that `where`.
 
 - `all` with `where` keeps the records for which the condition is true. Without
   `order_by` it promises no order: `sic verify` compares its answer as a set.
-- `order_by` compares key by key. An ascending key puts missing values **last**. A `desc`
-  key reverses the whole comparison, so today missing values come **first** in a
-  descending order: the interpreter does so, and the question is open
-  ([#49](https://github.com/massimilianoenea/siclang/issues/49)).
+- `order_by` compares key by key. Missing values come **last**, whether the key is
+  ascending or `desc`: `desc` reverses only the order of the present values (D53). A
+  database whose default differs (Postgres puts `NULL`s first in a `DESC` order) needs it
+  said explicitly (`NULLS LAST`).
 - On equal keys, the record created first comes first.
 - A page (`page<E>`) takes the records after `input.after` in the order of the read (the
   `after` record need not match the `where` any more), at most `input.limit` of them;
@@ -354,8 +363,3 @@ order of texts, the timestamps accepted and refused, the edges of `Integer` and
 which aim at the specification's edges (times on and around a comparison with `now`,
 integer sums at the ends of the range, texts that collide by case, records that share an
 ordering key).
-
-## Open questions
-
-- Where missing values go in a descending `order_by`: today first, as the interpreter
-  does ([#49](https://github.com/massimilianoenea/siclang/issues/49)).

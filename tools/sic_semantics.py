@@ -18,10 +18,13 @@ and the records of a small world written first. Nothing names a project. The cas
     on the first keys: records copied from one a query returns, with the key changed;
   - Timestamp: the forms the wire accepts (1 to 3 fraction digits, Z) and those it
     refuses (an offset, 4 digits, no seconds, lower case, 29 February of a common year,
-    31 April, hour 24, second 60, year 0), in `now` and in the inputs and fields;
+    31 April, hour 24, second 60, year 0, digits other than ASCII, a final line feed), in
+    `now` and in the inputs and fields;
   - Integer (and Duration, in milliseconds): ±(2^53 - 1) accepted, one more refused,
     5.0 is 5, 5.5 is not; a sum of two edges refused when `+` or `-` computes it; the
-    first and the last instant, where a span added or taken leaves the range;
+    first and the last instant, where a span added or taken leaves the range; a Duration
+    as long as years 1 to 9999 accepted, one millisecond more refused;
+  - Email: a final line feed refused, in the inputs and fields;
   - ids written as integral floats (1.0 is the record 1), in inputs, users and fields;
   - the order of the checks, with requests wrong in two ways at once: the time, the
     user, the name, the shape of the whole input, then its records and constraints in
@@ -58,6 +61,10 @@ ORDER = ["\U0001F600x", "Ａx", "x", "Zx", "ax", "éx"]  # astral, fullwidth 
 WRONG = {"text": 5, "enum": 5, "int": "1", "ref": "x", "dur": "1", "dec": "1", "bool": "true",
          "time": "yesterday", "list": "x", "struct": 5}
 BAD_TIME = "2026-13-01T00:00:00Z"
+FULLWIDTH = {ord("0") + i: 0xFF10 + i for i in range(10)}
+ARABIC = {ord("0") + i: 0x0660 + i for i in range(10)}
+SPAN = run.MAX_SPAN // timedelta(milliseconds=1)  # the longest Duration: years 1 to 9999
+BAD_EMAILS = [("a final line feed", "someone@example.com\n"), ("a line feed inside", "some\none@example.com")]
 NOBODY = 999999
 
 
@@ -76,7 +83,9 @@ def time_forms(day: str, clock: str) -> list[tuple[str, str]]:
             ("second 60", f"{day}T23:59:60Z"), ("year 0", "0000-01-01T00:00:00Z"),
             ("the first instant", "0001-01-01T00:00:00Z"), ("the last instant", "9999-12-31T23:59:59.999Z"),
             ("a year of five digits", "10000-01-01T00:00:00Z"), ("a sign before the year", f"+{day}T{clock}Z"),
-            ("a space after", f"{day}T{clock}Z ")]
+            ("a space after", f"{day}T{clock}Z "), ("a final line feed", f"{day}T{clock}Z\n"),
+            ("fullwidth digits", f"{day}T{clock}Z".translate(FULLWIDTH)),
+            ("Arabic-Indic digits", f"{day}T{clock}Z".translate(ARABIC))]
 
 
 def same_instant(text: str) -> list[tuple[str, str]]:
@@ -87,7 +96,8 @@ def same_instant(text: str) -> list[tuple[str, str]]:
     forms = [("no fraction", f"{day}T{clock}Z")] if ms == "000" else []
     forms += [("fewer fraction digits", f"{day}T{clock}.{ms.rstrip('0') or '0'}Z"),
               ("an offset", f"{day}T{clock}.{ms}+00:00"), ("four fraction digits", f"{day}T{clock}.{ms}0Z"),
-              ("the last instant", "9999-12-31T23:59:59.999Z"), ("the first instant", "0001-01-01T00:00:00.000Z")]
+              ("the last instant", "9999-12-31T23:59:59.999Z"), ("the first instant", "0001-01-01T00:00:00.000Z"),
+              ("a final line feed", f"{text}\n"), ("fullwidth digits", text.translate(FULLWIDTH))]
     return forms
 
 
@@ -213,7 +223,7 @@ class Cases:
         """(label, step): label None for the records the cases start from."""
         for step in self.gen.world():
             yield None, step
-        for group in (self.texts, self.orders, self.times, self.integers, self.ids, self.checks):
+        for group in (self.texts, self.emails, self.orders, self.times, self.integers, self.ids, self.checks):
             for label, msg in group():
                 yield label, Step(msg_kind(msg), msg)
 
@@ -293,6 +303,25 @@ class Cases:
                         yield f"{at}: case-insensitive, {why} ({a!r} written first)", first
                         yield f"{at}: case-insensitive, {why} ({b!r} after {a!r})", second
 
+    def emails(self):
+        """Every Email input of a call and Email field, with the forms the wire refuses."""
+        for name in self.calls:
+            for p, spec in self.ir["operations"][name]["input"].items():
+                t, _ = sic_edges.base(self.ir, spec["type"])
+                if t.get("kind") == "scalar" and t.get("name") == "Email":
+                    for why, value in BAD_EMAILS:
+                        msg = self.with_value(("call", name), p, value)
+                        if msg:
+                            yield f"{name}.{p}: an email with {why}", msg
+        for entity, decl in self.ir["entities"].items():
+            for f, spec in decl["fields"].items():
+                t, _ = sic_edges.base(self.ir, spec["type"])
+                if t.get("kind") == "scalar" and t.get("name") == "Email":
+                    for why, value in BAD_EMAILS:
+                        msg = self.with_value(("seed", entity), f, value)
+                        if msg:
+                            yield f"{entity}.{f}: an email with {why}", msg
+
     def orders(self):
         """For each query that sorts: records copied from one it returns, the sort key
         changed (texts by code points, missing values), then the query again."""
@@ -364,8 +393,12 @@ class Cases:
                     continue
                 v = msg["input"].get(p)
                 v = v if isinstance(v, int) and not isinstance(v, bool) else 1
-                for why, value in (("2^53 - 1", MAX), ("2^53", MAX + 1), ("-(2^53 - 1)", -MAX), ("-2^53", -MAX - 1),
-                                   (f"{float(v)}", float(v)), (f"{v + 0.5}", v + 0.5)):
+                edges = [("2^53 - 1", MAX), ("2^53", MAX + 1), ("-(2^53 - 1)", -MAX), ("-2^53", -MAX - 1),
+                         (f"{float(v)}", float(v)), (f"{v + 0.5}", v + 0.5)]
+                if t.get("name") == "Duration":
+                    edges += [("as long as years 1 to 9999", SPAN), ("one millisecond longer", SPAN + 1),
+                              ("as long as years 1 to 9999, negative", -SPAN), ("one millisecond longer, negative", -SPAN - 1)]
+                for why, value in edges:
                     yield f"{name}.{p}: the {t['name']} {why}", {**msg, "input": {**msg["input"], p: value}}
                 if (name, p) in self.edges.big_inputs:
                     for n in (1, 2):

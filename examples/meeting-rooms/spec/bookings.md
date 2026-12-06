@@ -454,6 +454,47 @@ when:
 then:
   error: room_too_small
 ---
+example: a room's bookings, the latest confirmed first and the unconfirmed last
+given:
+  - fixture: agenda
+  - create: Booking
+    as: standup
+    set:
+      room: blue
+      organizer: anna
+      title: Standup
+      starts_at: "2026-01-02T09:00:00Z"
+      ends_at: "2026-01-02T09:30:00Z"
+      attendees: []
+  - create: Booking
+    as: review
+    set:
+      room: blue
+      organizer: bruno
+      title: Review
+      starts_at: "2026-01-02T10:00:00Z"
+      ends_at: "2026-01-02T11:00:00Z"
+      attendees: []
+      state: confirmed
+      confirmed_at: "2025-12-30T08:00:00Z"
+  - create: Booking
+    as: planning
+    set:
+      room: blue
+      organizer: anna
+      title: Planning
+      starts_at: "2026-01-02T14:00:00Z"
+      ends_at: "2026-01-02T15:00:00Z"
+      attendees: []
+      state: confirmed
+      confirmed_at: "2025-12-31T08:00:00Z"
+actor: anna
+when:
+  call: RoomBookings
+  with: { room: blue }
+then:
+  - expect: output == [planning, review, standup]
+---
 example: a room with bookings cannot be deleted
 given:
   - fixture: agenda

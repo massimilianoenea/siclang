@@ -135,9 +135,6 @@ Un valore `null` o assente è assente: vale il default dell'input, un valore fac
 accetta ogni tipo, esattamente, sta in [`runtime.md`](runtime.md#i-valori): lo spazio
 bianco che toglie `trim` (lo `str.strip()` di Python), le lunghezze in code point, i
 testi senza maiuscole confrontati sul loro minuscolo, i testi ordinati per code point.
-Alcune forme in JSON sono ancora più larghe del dovuto nell'interprete (cifre non ASCII e
-un line feed finale in un timestamp o in un'email, una `Duration` più lunga degli anni da
-1 a 9999): [#51](https://github.com/massimilianoenea/siclang/issues/51).
 
 **In uscita i record sono interi.** Se l'output è un record, o una lista di record, la
 risposta è `{"id", <campi>, "state"}` invece del solo id. I record sono letti dentro la
