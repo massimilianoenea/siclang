@@ -5,10 +5,13 @@ docs_language: it
 timezone: Europe/Rome   # il fuso delle attività pianificate (la pulizia delle 02:00)
 toolchain: sic@0.1.0
 
-targets:
-  app: rust@0.1
-  database: postgres@0.1
-  also: typescript@0.2   # lo stesso progetto si genera anche in TypeScript
+# Il backend: codice del progetto in native/python, Python 3 con la sola libreria standard,
+# che sic verifica attraverso il driver; non serve una build. Un driver per ogni archivio
+# scelto dal progetto: in memoria e su un file SQLite.
+backend:
+  drivers:
+    memory: python3 native/python/driver.py --store memory
+    sqlite: python3 native/python/driver.py --store sqlite
 
 # L'interfaccia: codice del progetto, scritto dall'AI; il contratto con SicLang è ui/screens.yaml.
 ui: ui
