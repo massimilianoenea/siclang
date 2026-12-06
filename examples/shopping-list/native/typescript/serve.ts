@@ -1,11 +1,11 @@
-// The transport of this project: HTTP with Hono, on the service sic generates. The spec
+// The transport of this project: HTTP with Hono, on the service (runtime.ts). The spec
 // says what each call does; how the screens reach it is this project's choice (another
 // project could speak WebSocket, gRPC or a queue). The UI is typed from ui/openapi.json,
 // which describes these routes.
 //
 //   POST /operations/<Name>, POST /queries/<Name>   the input as the JSON body: 200 with
 //                                                   the output, 204 when there is none
-//   POST /allowed/<Name>                            the operation's permission alone:
+//   POST /allowed/<Name>                            the permission alone:
 //                                                   {"allowed": true|false}
 //
 // An error is {"error": code, "detail": text}, with a status by its code. Who makes a
@@ -13,8 +13,7 @@
 // the example's actor and time on the service (docs/driver.md).
 import { Hono } from "hono";
 import { serve as listen } from "@hono/node-server";
-import type { Answer, Service, Who } from "./service.ts";
-import type { App } from "./app.ts";
+import type { Answer, Service, Who } from "./runtime.ts";
 import { authenticate } from "./authenticate.ts";
 
 const STATUS: Record<string, number> = {
@@ -47,7 +46,7 @@ function reply(answer: Answer, someone: boolean, empty = false): Response {
   return empty ? new Response(null, { status: 204 }) : Response.json(answer.value);
 }
 
-export function routes(service: Service<App>): Hono {
+export function routes(service: Service): Hono {
   const kinds = new Map(service.calls.map((c) => [c.name, c.kind]));
   const hono = new Hono();
   const input = async (request: Request): Promise<unknown> => {
@@ -58,7 +57,7 @@ export function routes(service: Service<App>): Hono {
     hono.post(`/${prefix}/:name`, async (c) => {
       const name = c.req.param("name");
       const kind = kinds.get(name);
-      const fits = prefix === "allowed" ? kind === "operation" : kind === (prefix === "queries" ? "query" : "operation");
+      const fits = prefix === "allowed" ? kind !== undefined : kind === (prefix === "queries" ? "query" : "operation");
       if (!fits) return Response.json({ error: "no_such_call", detail: `no ${prefix} ${name}` }, { status: 404 });
       let who: Who;
       try {
@@ -73,12 +72,13 @@ export function routes(service: Service<App>): Hono {
       } catch {
         return Response.json({ error: "invalid_input", detail: "the body is not JSON" }, { status: 400 });
       }
+      const someone = ((service.pinned ?? who).user ?? null) !== null; // the gate pins the example's actor
       if (prefix === "allowed") {
         const a = await service.allowed(name, body, who);
-        return a.ok ? Response.json({ allowed: a.value }) : reply(a, who.user !== null);
+        return a.ok ? Response.json({ allowed: a.value }) : reply(a, someone);
       }
       const a = await service.call(name, body, who);
-      return reply(a, who.user !== null, a.ok && a.value === null);
+      return reply(a, someone, a.ok && a.value === null);
     });
   handle("operations");
   handle("queries");
@@ -87,7 +87,7 @@ export function routes(service: Service<App>): Hono {
 }
 
 /** Listens on port (0: any free one); the address. */
-export function serve(service: Service<App>, { port }: { port: number }): Promise<string> {
+export function serve(service: Service, { port }: { port: number }): Promise<string> {
   return new Promise((resolve) => {
     listen({ fetch: routes(service).fetch, port, hostname: process.env.HOST ?? "127.0.0.1" },
       (info) => resolve(`http://${info.address}:${info.port}`));

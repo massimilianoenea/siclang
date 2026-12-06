@@ -5,14 +5,15 @@ docs_language: en        # language of the prose and of the functional view
 timezone: Europe/Rome    # the time zone of the scheduled jobs (the 03:00 cleanup)
 toolchain: sic@0.1.0
 
-targets:
-  app: typescript@0.2    # the backend
-  database: postgres@0.1 # the data on Postgres; the examples also run in memory
-  orm: drizzle@0.1       # the library TypeScript talks to the database with (Rust: SQL, for now)
-  also: rust@0.1         # the same project is also generated in Rust (phase 1 criterion)
-
-# The project's code (the login, the binding of ProductLocator) lives in native/:
-# the AI writes it, sic build copies it into the build next to the generated code.
+# The backend: project code in native/typescript, written by the AI (TypeScript on
+# Node, run with type stripping): its runtime of the language's semantics, the
+# application, the stores, the transport, the login, ProductLocator, the scheduler, the
+# incidents. sic checks it only through its driver (sic-driver@0.1), once per store.
+backend:
+  build: npm ci --prefix native/typescript --no-audit --no-fund
+  drivers:
+    memory: node native/typescript/driver.ts
+    sqlite: node native/typescript/driver.ts --store sqlite
 
 # The UI: project code, written by the AI; the contract with SicLang is ui/screens.yaml.
 ui: ui
