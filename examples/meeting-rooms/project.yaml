@@ -1,0 +1,14 @@
+# Manifest del progetto: la prenotazione delle sale riunioni di un ufficio.
+name: meeting-rooms
+language: 0.1
+docs_language: it
+timezone: Europe/Rome   # il fuso delle attività pianificate (la pulizia delle 02:00)
+toolchain: sic@0.1.0
+
+targets:
+  app: rust@0.1
+  database: postgres@0.1
+  also: typescript@0.2   # lo stesso progetto si genera anche in TypeScript
+
+# L'interfaccia: codice del progetto, scritto dall'AI; il contratto con SicLang è ui/screens.yaml.
+ui: ui

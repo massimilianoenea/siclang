@@ -1,0 +1,38 @@
+# The documentation site on GitHub Pages: English at the root, Italian in it/ (D49).
+# Built with the same commands as tests/check_docs.py, English first.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "zensical.toml", "zensical.it.toml", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/configure-pages@v6
+      - name: Build the two sites
+        run: |
+          uvx --from zensical==0.1.5 zensical build -s -c -f zensical.toml
+          uvx --from zensical==0.1.5 zensical build -s -c -f zensical.it.toml
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,305 @@
+"""The reference interpreter behind the driver contract (targets/driver/contract.py).
+
+The same requests, JSON values and errors as the drivers the target packs generate, on
+the reference interpreter, in this process: the oracle of sic verify
+(tools/sic_verify.py), of sic fix and of the screens' gate. Data in memory.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import sys
+import traceback
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "targets" / "driver"))
+sys.path.insert(0, str(ROOT / "tools"))
+import contract  # noqa: E402
+import sic_run as run  # noqa: E402
+from sic_run import SpecError  # noqa: E402
+
+TIME = re.compile(contract.TIME_PATTERN)
+
+
+def bad(where: str, what: str) -> SpecError:
+    return SpecError("invalid_input", f"{where} is not {what}")
+
+
+# Wire -> interpreter values.
+
+def integer(v, where: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise bad(where, "an integer")
+    if isinstance(v, float) and not (math.isfinite(v) and v.is_integer()):
+        raise bad(where, "an integer")
+    n = int(v)
+    if abs(n) > contract.MAX_INT:
+        raise bad(where, "an integer")
+    return n
+
+
+def parse_time(v, where: str) -> datetime:
+    m = TIME.match(v) if isinstance(v, str) else None
+    if not m:
+        raise bad(where, "a timestamp")
+    y, mo, d, h, mi, s = (int(m.group(i)) for i in range(1, 7))
+    ms = int((m.group(7) or ".0")[1:].ljust(3, "0"))
+    try:
+        return datetime(y, mo, d, h, mi, s, ms * 1000, tzinfo=timezone.utc)
+    except ValueError:
+        raise bad(where, "a timestamp")
+
+
+def decode(w: dict, v, where: str):
+    if v is None:
+        if w.get("opt") or w.get("default"):
+            return None
+        raise SpecError("invalid_input", f"{where} is required")
+    k = w["k"]
+    if k in ("text", "enum"):
+        if not isinstance(v, str):
+            raise bad(where, "text")
+        if k == "enum" and v not in w["values"]:
+            raise bad(where, f"one of {', '.join(w['values'])}")
+        return v
+    if k == "int":
+        return integer(v, where)
+    if k == "ref":
+        return run.Ref(w["entity"], integer(v, where))
+    if k == "dur":
+        return timedelta(milliseconds=integer(v, where))
+    if k == "dec":
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise bad(where, "a number")
+        # a JSON number is a double, as the targets read it: 2^53 + 1 is 2^53
+        try:
+            f = float(v)
+        except OverflowError:
+            raise bad(where, "a number") from None
+        if not math.isfinite(f):
+            raise bad(where, "a number")
+        return v if f == v else f
+    if k == "bool":
+        if not isinstance(v, bool):
+            raise bad(where, "a boolean")
+        return v
+    if k == "time":
+        return parse_time(v, where)
+    if k == "list":
+        if not isinstance(v, list):
+            raise bad(where, "a list")
+        return [decode(w["of"], x, f"{where}[{i}]") for i, x in enumerate(v)]
+    if k == "struct":
+        return decode_object(w["fields"], v, where)
+    raise SpecError("internal", f"no wire type {k}")
+
+
+def decode_object(fields: dict, v, where: str) -> dict:
+    """An object with only the given fields; absent values are left out."""
+    if not isinstance(v, dict):
+        raise bad(where, "an object")
+    for key in v:
+        if key not in fields:
+            raise SpecError("invalid_input", f"{where}.{key} is not a field")
+    out = {}
+    for f, w in fields.items():
+        x = decode(w, v.get(f), f"{where}.{f}")
+        if x is not None:
+            out[f] = x
+    return out
+
+
+# Interpreter values -> wire.
+
+def show_time(t: datetime) -> str:
+    t = t.astimezone(timezone.utc)
+    return (f"{t.year:04d}-{t.month:02d}-{t.day:02d}T{t.hour:02d}:{t.minute:02d}:{t.second:02d}"
+            f".{t.microsecond // 1000:03d}Z")
+
+
+class Encoder:
+    def __init__(self, it: run.Interpreter, ents: dict):
+        self.it = it
+        self.ents = ents
+
+    def record(self, ref: run.Ref) -> dict:
+        row = self.it.store.row(ref)
+        e = self.ents[ref.entity]
+        out = {"id": ref.id}
+        for f, w in e["fields"].items():
+            out[f] = self.value(w, row.get(f))
+        if e["states"]:
+            out["state"] = row["state"]
+        return out
+
+    def value(self, w: dict, v):
+        if v is None:
+            return None
+        k = w["k"]
+        if k == "record":
+            return self.record(v)
+        if k == "ref":
+            return v.id
+        if k == "list":
+            return [self.value(w["of"], x) for x in v]
+        if k == "struct":
+            items = dict(v.items) if isinstance(v, run.Struct) else v
+            return {f: self.value(fw, items.get(f)) for f, fw in w["fields"].items()}
+        if k == "time":
+            return show_time(v)
+        if k == "dur":
+            return int(v / timedelta(milliseconds=1))
+        if k in ("text", "enum"):
+            return str(v)
+        return v
+
+
+# The driver.
+
+def system_now() -> datetime:
+    t = datetime.now(timezone.utc)
+    return t.replace(microsecond=t.microsecond // 1000 * 1000)
+
+
+def no_constant(name):
+    raise ValueError(name)
+
+
+def parse_line(line: str):
+    """A driver line as JSON (NaN and Infinity are not JSON); ValueError otherwise."""
+    return json.loads(line, parse_constant=no_constant)
+
+
+class Driver:
+    """The requests of sic-driver@0.1 on the interpreter: a request (a dict, or a line)
+    -> its answer, {"ok": v} or {"error", "detail", "at"}. The checks come in the
+    contract's order: the time, the user, the name, the input."""
+
+    def __init__(self, ir: dict, sequence: bool = False):
+        self.ir = ir
+        self.it = run.Interpreter(ir, sequence)
+        self.calls = {c["name"]: c for c in contract.calls(ir)}
+        self.allowed = {c["name"]: c for c in contract.allowed(ir)}
+        self.ents = contract.entities(ir)
+        self.enc = Encoder(self.it, self.ents)
+        self.pinned: tuple | None = None  # (user id or None, time or None)
+
+    def line(self, line: str) -> dict:
+        try:
+            m = parse_line(line)
+        except ValueError:
+            return {"error": "invalid_input", "detail": "the line is not JSON", "at": None}
+        if not isinstance(m, dict):
+            return {"error": "invalid_input", "detail": "the line is not an object", "at": None}
+        return self.handle(m)
+
+    def handle(self, m: dict) -> dict:
+        try:
+            return {"ok": self.one(m)}
+        except SpecError as e:
+            return {"error": e.code, "detail": e.detail, "at": e.at}
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return {"error": "internal", "detail": str(e), "at": None}
+
+    def one(self, m: dict):
+        text = lambda k: m[k] if isinstance(m.get(k), str) else None  # noqa: E731
+        if text("call") is not None:
+            now = self.time(m.get("now"))
+            return self.call(m["call"], m.get("input"), m.get("user"), now)
+        if text("allowed") is not None:
+            now = self.time(m.get("now"))
+            return self.permission(m["allowed"], m.get("input"), m.get("user"), now)
+        if text("seed") is not None:
+            now = self.time(m.get("now"))
+            return self.seed(m["seed"], m.get("values"), m.get("state"), now)
+        if "dump" in m:
+            return self.dump()
+        if text("schedule") is not None:
+            now = self.time(m.get("now"))
+            me, now = self.who(None, now)
+            if m["schedule"] not in self.ir["schedules"]:
+                raise SpecError("no_such_call", f"no schedule {m['schedule']}")
+            self.it.run_schedule(m["schedule"], now)
+            return None
+        if "pin" in m:
+            p = m["pin"]
+            if p is None:
+                self.pinned = None
+                return None
+            if not isinstance(p, dict):
+                raise bad("pin", "an object")
+            user = p.get("user")
+            if user is not None:
+                user = integer(user, "pin.user")
+            self.pinned = (user, self.time(p.get("now")))
+            return None
+        if "serve" in m:
+            raise SpecError("no_such_call", "the reference interpreter has no transport")
+        raise SpecError("no_such_call", f"no request {sorted(m)}")
+
+    def time(self, v) -> datetime | None:
+        return None if v is None else parse_time(v, "now")
+
+    def who(self, user, now: datetime | None):
+        """The User and the time a call runs as: the pinned ones first."""
+        if self.pinned is not None:
+            user, now = self.pinned[0], self.pinned[1] or now
+        return self.user(user), now or system_now()
+
+    def user(self, u):
+        if u is None:
+            return None
+        if isinstance(u, dict) and set(u) == {"email"} and isinstance(u["email"], str):
+            for i, row in sorted(self.it.store.rows.get("User", {}).items()):
+                if row.get("email") == u["email"]:
+                    return run.Ref("User", i)
+            raise SpecError("unauthenticated", f"no User has the email {u['email']}")
+        try:
+            i = integer(u, "user")
+        except SpecError:
+            raise SpecError("unauthenticated", f"user: {json.dumps(u)} is not an id or an email")
+        if i < 0:
+            raise SpecError("unauthenticated", f"user: {i} is not an id")
+        if i not in self.it.store.rows.get("User", {}):
+            raise SpecError("unauthenticated", f"no User#{i}")
+        return run.Ref("User", i)
+
+    def call(self, name: str, raw, user, now):
+        me, now = self.who(user, now)
+        c = self.calls.get(name)
+        if c is None:
+            raise SpecError("no_such_call", f"no operation or query {name}")
+        inputs = decode_object(c["input"], {} if raw is None else raw, "input")
+        view = (lambda out: self.enc.value(c["output"], out)) if c["output"] else None
+        out = self.it.call(name, inputs, me, now, view)
+        return out if c["output"] else None
+
+    def permission(self, name: str, raw, user, now) -> bool:
+        me, now = self.who(user, now)
+        c = self.allowed.get(name)
+        if c is None:
+            raise SpecError("no_such_call", f"no operation {name}")
+        inputs = decode_object(c["input"], {} if raw is None else raw, "input")
+        return self.it.allowed(name, inputs, c["needs"], me, now)
+
+    def seed(self, entity: str, values, state, now) -> int:
+        now = now or system_now()
+        if entity not in self.ents:
+            raise SpecError("no_such_call", f"no entity {entity}")
+        e = self.ents[entity]
+        decoded = decode_object(e["fields"], {} if values is None else values, "values")
+        if state is not None and not isinstance(state, str):
+            raise bad("state", "text")
+        if state is not None and not e["states"]:
+            raise SpecError("invalid_input", f"state: {entity} has no states")
+        if state is not None and state not in e["states"]:
+            raise SpecError("invalid_input", f"state: {state} is not a state of {entity}")
+        return self.it.transaction(lambda: self.it.create(entity, decoded, "given", state)).id
+
+    def dump(self) -> dict:
+        return {e: [self.enc.record(ref) for ref in self.it.store.all(e)] for e in self.ents}

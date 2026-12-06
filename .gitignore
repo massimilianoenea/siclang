@@ -1,0 +1,7 @@
+.sic/
+__pycache__/
+node_modules/
+CLAUDE.local.md
+/site/
+.claude/
+.cache/

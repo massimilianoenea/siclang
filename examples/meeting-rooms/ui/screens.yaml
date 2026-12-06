@@ -1,0 +1,19 @@
+# Le schermate dell'interfaccia e cosa offre ognuna: la mappa che il gate segue per
+# eseguire gli esempi della specifica attraverso le schermate (docs/screens.md).
+contract: ui@0.1
+install: npm install --no-audit --no-fund --silent
+dev: npx vite --port {port} --strictPort --host 127.0.0.1
+check: npx tsc -p .
+# written by openapi-typescript from the project's API, never by hand
+generated: [openapi.json, src/openapi.d.ts]
+screens:
+  Home:
+    path: /
+    home: true
+    shows: [OutOfService]
+    offers: [CreateRoom, DeleteRoom]
+  Room:
+    path: /rooms/:room
+    params: {room: Room}
+    shows: [GetRoom, RoomBookings, Colleagues]
+    offers: [RequestBooking, ExtendBooking, ConfirmBooking, CancelBooking, UpdateRoom, DeleteRoom]

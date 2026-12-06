@@ -1,0 +1,171 @@
+(* Grammatica dei blocchi spec, v0.1 (bozza)
+
+   Convenzioni:
+   - NL = fine riga. INDENT e DEDENT li produce il lexer dai rientri di 2 spazi,
+     come in Python. Le righe vuote e i commenti (# ...) vengono scartati.
+   - TypeName = PascalCase. name = snake_case.
+   - Le parole tra virgolette sono parole chiave riservate.
+*)
+
+spec_block       = { declaration } ;
+
+declaration      = module_decl | use_decl | type_decl | enum_decl | entity_decl
+                 | operations_decl | rule_decl | operation_decl | query_decl
+                 | event_decl | reaction_decl | schedule_decl | logic_decl
+                 | integration_decl | fixture_decl | example_decl ;
+
+(* Moduli *)
+
+module_decl      = "module" TypeName NL ;
+use_decl         = "use" TypeName NL ;
+
+(* Tipi *)
+
+type_decl        = "type" TypeName ( "=" type_ref { "," constraint } NL
+                                   | NL INDENT field { field } DEDENT ) ;
+enum_decl        = "enum" TypeName ":" name { "," name } NL ;
+
+type_ref         = ( TypeName | "list" "of" type_ref | "many" TypeName ) [ "?" ] ;
+
+constraint       = compare_op expr
+                 | "length" INT ".." INT
+                 | "trim" | "case-sensitive" | "case-insensitive"
+                 | "default" expr
+                 | "on" "delete" ( "cascade" | "restrict" ) ;
+
+field            = name ":" type_ref { "," constraint } NL ;
+
+(* Entità *)
+
+entity_decl      = "entity" TypeName NL INDENT entity_item { entity_item } DEDENT ;
+entity_item      = field
+                 | "state" ":" name { "|" name } "," "initial" name NL
+                 | "transitions" ":" NL INDENT transition { transition } DEDENT
+                 | "unique" "(" name { "," name } ")" [ "where" expr ] NL
+                 | "invariant" name ":" expr NL ;
+transition       = name ":" name { "|" name } "->" name { "," "set" assignment } NL ;
+
+operations_decl  = "operations" TypeName ":" std_op { "," std_op } NL
+                   INDENT allow DEDENT ;
+std_op           = "create" | "update" | "delete" ;
+
+rule_decl        = "rule" name "(" param { "," param } ")" ":" expr NL ;
+param            = name ":" type_ref ;
+
+(* Operazioni e letture *)
+
+operation_decl   = "operation" TypeName NL INDENT
+                     [ input ] [ output ] allow statement { statement }
+                   DEDENT ;
+query_decl       = "query" TypeName NL INDENT
+                     [ input ] output allow return_stmt
+                   DEDENT ;
+
+input            = "input" ":" NL INDENT field { field } DEDENT ;
+output           = "output" ":" type_ref NL ;
+allow            = "allow" ":" ( "anyone" | "authenticated" | expr ) NL ;
+
+(* Eventi, reazioni, attività pianificate *)
+
+event_decl       = "event" TypeName NL INDENT field { field } DEDENT ;
+reaction_decl    = "on" TypeName NL INDENT statement { statement } DEDENT ;
+schedule_decl    = "schedule" TypeName NL INDENT
+                     "every" ":" period NL statement { statement }
+                   DEDENT ;
+period           = [ INT ] time_unit [ "at" TIME ] ;
+time_unit        = "minute" | "minutes" | "hour" | "hours"
+                 | "day" | "days" | "week" | "weeks" | "second" | "seconds" ;
+
+(* Logica libera e integrazioni *)
+
+logic_decl       = "logic" TypeName NL INDENT
+                     input output
+                     [ "requires" ":" NL INDENT guarantee { guarantee } DEDENT ]
+                     "guarantees" ":" NL INDENT guarantee { guarantee } DEDENT
+                   DEDENT ;
+guarantee        = name ":" expr NL ;
+
+integration_decl = "integration" TypeName NL INDENT
+                     action_decl { action_decl }
+                     [ "on" "failure" ":" ( "return" expr | error_ref ) NL ]
+                   DEDENT ;
+action_decl      = "action" name NL INDENT [ input ] output DEDENT ;
+
+(* Dati di prova ed esempi *)
+
+fixture_decl     = "fixture" name NL INDENT given_item { given_item } DEDENT ;
+example_decl     = "example" STRING NL INDENT
+                     [ "given" ":" NL INDENT given_item { given_item } DEDENT ]
+                     [ "as" name NL ]
+                     [ "at" TIMESTAMP NL ]
+                     "when" ( call | "schedule" TypeName ) NL
+                     "then" ":" ( error_ref NL | NL INDENT expr NL { expr NL } DEDENT )
+                   DEDENT ;
+given_item       = "fixture" name NL | create_stmt | update_stmt ;
+
+(* Istruzioni *)
+
+statement        = let_stmt | require_stmt | if_stmt | create_stmt | update_stmt
+                 | apply_stmt | delete_stmt | emit_stmt | return_stmt ;
+
+let_stmt         = "let" name "=" expr NL ;
+require_stmt     = "require" expr "else" error_ref NL ;
+error_ref        = "error" name ;
+if_stmt          = "if" expr ":" NL INDENT statement { statement } DEDENT
+                   { "else" "if" expr ":" NL INDENT statement { statement } DEDENT }
+                   [ "else" ":" NL INDENT statement { statement } DEDENT ] ;
+create_stmt      = "create" TypeName [ "as" name ] ":" assignment { "," assignment } NL ;
+update_stmt      = "update" expr ":" assignment { "," assignment } NL ;
+assignment       = name "=" expr ;
+apply_stmt       = "apply" name "to" expr NL ;
+delete_stmt      = "delete" expr NL ;
+emit_stmt        = "emit" call NL ;
+return_stmt      = "return" expr NL ;
+
+(* Espressioni, dalla precedenza più bassa alla più alta *)
+
+expr             = if_expr | for_each_expr | or_expr ;
+if_expr          = "if" or_expr "then" expr "else" expr ;
+for_each_expr    = "for" "each" ( ( "consecutive" | "pair" ) name "," name | name ) "in" postfix
+                   [ "where" or_expr ] ":" expr ;
+
+or_expr          = and_expr { "or" and_expr } ;
+and_expr         = not_expr { "and" not_expr } ;
+not_expr         = [ "not" ] cmp_expr ;
+cmp_expr         = add_expr [ compare_op add_expr
+                            | [ "not" ] "in" add_expr
+                            | "is" ( "present" | "absent" )
+                            | "has" "same" "elements" "as" add_expr ] ;
+compare_op       = "=" | "!=" | "<" | "<=" | ">" | ">=" ;
+add_expr         = mul_expr { ( "+" | "-" ) mul_expr } ;
+mul_expr         = unary { ( "*" | "/" | "mod" ) unary } ;
+unary            = [ "-" ] postfix ;
+postfix          = primary { "." name } ;
+
+primary          = literal | name | "me" | "now" | "input" | "output" | "event"
+                 | call | list_literal | quantified | set_expr | "(" expr ")" ;
+
+set_expr         = TypeName "where" or_expr
+                   [ "order" "by" order_key { "," order_key } ] ;
+order_key        = postfix [ "asc" | "desc" ] ;
+quantified       = ( "exists" | "no" | "count" | "one" | "first" )
+                   ( set_expr | "(" set_expr ")" ) ;
+
+call             = qualified_name "(" [ arg { "," arg } ] ")" ;
+qualified_name   = ( TypeName | name ) [ "." name ] ;
+arg              = [ name ":" ] expr ;
+list_literal     = "[" [ expr { "," expr } ] "]" ;
+
+literal          = STRING | INT | DECIMAL | "true" | "false"
+                 | DATE | TIMESTAMP | duration | "absent" ;
+duration         = INT time_unit ;
+
+(* Note
+
+   - for_each_expr: il corpo dopo ":" può andare a capo su una riga rientrata;
+     il lexer unisce le righe di continuazione di un'espressione (riga che finisce
+     con ":" dentro un'espressione, seguita da INDENT).
+   - Un set_expr senza "order by" è un insieme; con "order by" è una lista.
+     I parametri di tipo "list of T" accettano solo liste.
+   - Le chiamate con più di un parametro richiedono gli argomenti con nome.
+*)

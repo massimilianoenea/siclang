@@ -1,0 +1,14 @@
+[dependencies]
+axum = "0.8.9"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "net", "signal", "macros"] }
+opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto", "use_pem"] }
+cron = "0.17.0"
+chrono = "0.4.45"
+chrono-tz = "0.10.4"
+r2d2 = "0.8.10"
+r2d2_postgres = "0.18.2"
+
+[[bin]]
+name = "server"
+path = "src/bin/server.rs"

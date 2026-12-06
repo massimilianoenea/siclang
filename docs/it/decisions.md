@@ -1,0 +1,368 @@
+# SicLang – Registro delle decisioni
+
+Ogni decisione ha data, scelta e motivo, e dove serve le alternative scartate. Le
+decisioni si possono cambiare, ma qui resta traccia del perché: una decisione superata
+resta al suo posto e dice quale la sostituisce. Le nuove decisioni nascono da una issue
+con l'etichetta "decisione" e la citano. Il piano è in [`plan.md`](plan.md).
+
+Le voci da D1 a D48 vengono dalla storia del progetto prima che il repository diventasse
+pubblico: dicono la scelta e il perché, e il testo basta da solo.
+
+## D1 · Chi legge la specifica: uno sviluppatore (02/12/2026)
+- **Scelta:** la specifica la legge uno sviluppatore, non un cliente.
+- **Perché:** così si possono usare struttura, tipi, stati ed errori senza annacquarli.
+
+## D2 · Fonte di verità: solo la specifica (02/12/2026)
+- **Scelta:** il codice generato non si modifica mai a mano; si cambia la specifica e si
+  rigenera.
+- **Perché:** se il generato diverge dalla specifica, la specifica smette di dire cosa fa
+  l'applicazione. Il codice che la specifica non dice sta in `native/` (D28).
+
+## D3 · Formato: Markdown con blocchi in YAML vincolato (02–03/12/2026)
+- **Scelta:** un file di specifica è Markdown, prosa libera con dentro blocchi
+  ` ```yaml sic `. I blocchi sono YAML 1.2 senza ancore, validati da uno schema JSON
+  (`docs/sic.schema.json`).
+- **Perché:** ogni editor evidenzia lo YAML, lo schema dà validazione e completamento, ogni
+  linguaggio ha un parser. La prosa resta documentazione accanto alle regole.
+- **Scartata:** una grammatica tutta nostra, dopo lo studio dei precedenti (la lezione di
+  Wasp: un DSL nuovo costa editor, parser e strumenti).
+
+## D4 · Regole in CEL (03/12/2026)
+- **Scelta:** condizioni, permessi e invarianti si scrivono in CEL (Common Expression
+  Language), il linguaggio di espressioni di Google usato anche in Kubernetes. Le
+  interrogazioni sulle entità si scrivono con la struttura YAML.
+- **Perché:** con le regole in un linguaggio formale quasi tutto si genera con i template;
+  all'AI resta solo la logica libera, dentro un gate.
+
+## D5 · Blocchi formali in inglese, prosa in qualsiasi lingua (02/12/2026)
+- **Scelta:** parole chiave e blocchi formali solo in inglese; la prosa nella lingua del
+  team, dichiarata nel manifest.
+- **Perché:** una sola grammatica, nessuna variante per lingua.
+
+## D6 · L'ambiguità è un errore di compilazione (02/12/2026)
+- **Scelta:** se per generare il codice bisognerebbe indovinare, il compilatore si ferma.
+  La risposta finisce nella specifica, mai solo nel codice.
+- **Esempi:** E0412 (le garanzie di una logica ammettono più risultati), E0521 (una
+  migrazione che dovrebbe indovinare un rinomino).
+
+## D7 · Lo stack si sceglie per progetto (02/12/2026)
+- **Scelta:** il dominio è indipendente dallo stack; frontend, backend e database si
+  scelgono per progetto con i target pack nominati nel manifest.
+- **Perché:** Angular o Next, Node o Rust si decidono in base alle esigenze, non alle
+  competenze del team.
+
+## D8 · Una suite di strumenti; il repository di un progetto contiene solo la specifica (02/12/2026)
+- **Scelta:** compilatore, gate, auto-fix, aggiornamenti e lettore sono strumenti che si
+  adottano uno per volta. Il repository di un progetto contiene specifiche, manifest,
+  lockfile, `native/`, `ui/` e migrazioni; il codice generato non si versiona, come
+  `node_modules`. Il compilatore e i pack sono pacchetti con la versione fissata.
+
+## D9 · Build deterministico (02/12/2026)
+- **Scelta:** il build non chiama mai un modello e si ferma se il lockfile non corrisponde
+  alla specifica (E0501).
+- **Allora:** solo `generate`, in locale, poteva chiamare un modello. **Superata da D33:**
+  `sic` non chiama mai un modello.
+
+## D10 · La logica libera sta nel lockfile versionato (02–03/12/2026)
+- **Scelta:** il codice scritto dall'AI per la logica libera sta nel lockfile del progetto,
+  marcato come generato, un file per target, con l'hash delle garanzie da cui è nato. I
+  frammenti orfani si tolgono.
+- **Perché:** il build resta deterministico e riusa il codice già verificato; i conflitti di
+  merge nascono solo sulla stessa logica.
+
+## D11 · Una sola fonte, più viste (02/12/2026)
+- **Scelta:** la vista funzionale si genera dai blocchi formali e non può divergere da
+  essi; i dettagli legati al target stanno in `native/` e nel manifest.
+
+## D12 · Operazioni standard sempre dichiarate, con `crud` come scorciatoia (02/12/2026)
+- **Scelta:** creazione, modifica e cancellazione si dichiarano sempre; `crud` è una riga
+  che il compilatore espande in quattro operazioni.
+
+## D13 · Il tempo nel linguaggio fin dalla fase 0 (02/12/2026)
+- **Scelta:** utente e ora corrente sono input espliciti; durate, scadenze e attività
+  pianificate fanno parte del linguaggio.
+- **Perché:** i test restano riproducibili.
+
+## D14 · Dominio di prova: la lista della spesa (02/12/2026)
+- **Scelta:** la lista della spesa condivisa da una famiglia, con tre moduli che usano tutti
+  i costrutti. Dalla fase 2 c'è anche un secondo progetto, le sale riunioni.
+
+## D15 · Il nome: SicLang, comando `sic` (03/12/2026)
+- **Scelta:** SicLang (*Spec Is Code*); `sic` per il comando, i blocchi, le cartelle e il
+  lockfile.
+- **Scartati:** Speccast, Forma, Stele (già usato nella stessa nicchia).
+
+## D16 · Un interprete di riferimento come semantica e oracolo (03/12/2026)
+- **Scelta:** un interprete esegue la IR in memoria; è la semantica del linguaggio scritta
+  come codice e l'oracolo con cui si confrontano tutti i target.
+
+## D17 · Due target per il PoC: TypeScript e Rust (03/12/2026)
+- **Scelta:** i primi target pack sono TypeScript e Rust.
+- **Perché:** due linguaggi molto diversi provano che la specifica non dipende dal target
+  e che il gate confronta davvero comportamenti, non codice.
+
+## D18 · Le letture su Postgres passano da uno strato neutro (03/12/2026)
+- **Scelta:** `targets/postgres/plan.py` decide una volta cosa valuta il database e cosa
+  resta all'app; ogni libreria lo scrive a modo suo: Drizzle in TypeScript, SQL in Rust.
+- **Perché:** un altro ORM (Prisma, SeaORM) è solo un altro rendering degli stessi piani.
+
+## D19 · Togliere la spunta unisce i prodotti (04/12/2026)
+- **Contesto:** comprare il latte, rimetterlo in lista e togliere la spunta al primo
+  violava il vincolo `unique`.
+- **Scelta:** le quantità si sommano, come fa `AddItem`; `UnmarkBought` unisce i due
+  prodotti.
+
+## D20 · Tre scelte di sintassi dal secondo progetto (04/12/2026)
+- **Scelta:**
+  - un valore di enum si scrive da solo dove il campo è quell'enum (`change: confirmed`),
+    con E0109 se la stessa parola è anche una variabile;
+  - negli esempi una durata si scrive come in `every` (`by: 90 minutes`);
+  - `update` e `apply`, come `delete`, lavorano anche su un insieme di record.
+
+## D21 · Le regole di autonomia dell'auto-fix (04/12/2026)
+- **Scelta:**
+  - da solo si correggono solo i bug di generazione (LOGIC) con un caso riprodotto;
+  - la specifica non si tocca mai: ogni modifica la approva una persona;
+  - se la correzione non passa il gate, il lockfile torna com'era;
+  - SPEC e PACK restano a una persona, con la riproduzione come punto di partenza.
+
+## D22 · Paginazione: `page<E>` con il cursore sul record (04/12/2026)
+- **Scelta:** una query con output `page<E>` prende `after` (l'ultimo record della pagina
+  prima) e `limit`, e restituisce `items` e `next`.
+- **Perché:** come lo `starting_after` di Stripe, le pagine non saltano né ripetono record
+  se i dati cambiano, e gli esempi scrivono il cursore per nome.
+
+## D23 · SicLang dà la struttura, l'AI costruisce (04/12/2026)
+- **Scelta:** in SicLang stanno solo il linguaggio, i controlli, la traduzione meccanica e
+  i contratti. Login e sessioni, CORS, temi, componenti grafici, layout e integrazioni li
+  scrive l'AI nel progetto, con le librerie scelte per il progetto, e i gate li
+  controllano.
+- **Conseguenza:** il login esce dalla roadmap; SicLang offre solo l'aggancio, e le regole
+  d'ingresso vanno nella specifica.
+
+## D24 · L'interfaccia è codice del progetto; SicLang chiede il contratto `ui@0.1` (04/12/2026)
+- **Scelta:** l'interfaccia la scrive l'AI con lo stack del progetto (negli esempi React,
+  shadcn/ui, Tailwind). SicLang chiede solo la mappa `ui/screens.yaml` e i segni
+  `data-sic-*` nella pagina, e il gate esegue gli esempi attraverso l'interfaccia.
+- **Scartati:** il catalogo di 19 componenti, il formato JSON delle schermate su
+  json-render, il pack `react-shadcn` e `sic screens`: costruiti e poi tolti, perché
+  facevano di SicLang un framework (D23).
+
+## D25 · Il canvas è solo per rivedere (04/12/2026)
+- **Scelta:** `sic canvas` mostra le foto degli esempi, con i nomi degli elementi da usare
+  parlando all'AI. Niente editor: chi usa SicLang non modifica mai i file a mano.
+
+## D26 · Gli aggiornamenti prima del design system; versioni dei pack affiancate (04/12/2026)
+- **Scelta:** la fase 6 passa prima perché più piccola e senza scelte di sintassi. Ogni
+  target pack ha versioni affiancate, ognuna con la sua toolchain; `sic upgrade` sposta il
+  progetto solo se tutti i gate passano.
+
+## D27 · Nessun registro nostro: `sic` e i pack sono pacchetti Python via uv (04/12/2026)
+- **Scelta:** si installa solo `sic`; ogni versione di un pack è un pacchetto
+  `sic-pack-<nome>`, fissato con il suo hash in `sic.lock/packs.txt`. Indice, download,
+  cache e verifica sono quelli di uv; la provenienza la daranno le attestazioni Sigstore di
+  PyPI.
+- **Perché:** esistono già strumenti affermati che lo fanno (D23).
+
+## D28 · Il codice del progetto sta in `native/` (04/12/2026)
+- **Scelta:** quello che la specifica non dice e l'applicazione richiede lo scrive l'AI in
+  `native/<target>/`; `sic build` lo copia e non scrive mai lì dentro. Un file con il
+  percorso di un file generato ferma il build (E0510); le dipendenze si uniscono a quelle
+  del pack (E0511).
+
+## D29 · Le migrazioni: niente si indovina, le applica il deploy (04–05/12/2026)
+- **Scelta:** `sic migrate` scrive la migrazione successiva nel progetto; rinomini ed
+  eliminazioni li dice chi cambia la specifica (`--rename`, `--drop`), altrimenti E0521.
+  Le migrazioni le applica il deploy del progetto con librerie affermate (drizzle-kit,
+  refinery, Flyway), non i server all'avvio.
+
+## D30 · Regola vincolante: SicLang non diventa mai una libreria né un framework (05/12/2026)
+- **Scelta:** SicLang dice *cosa* fa un'applicazione e prova che quello che è stato
+  costruito lo fa; lascia totale libertà su *come*. Ogni modifica passa quattro controlli
+  prima di scrivere codice (in quale delle quattro cose rientra, se è scritta nella
+  specifica, se una libreria la fa già, se vincola un'implementazione). Un pezzo che non
+  li passa si toglie, anche se funziona.
+- **Dove:** [`CLAUDE.md`](https://github.com/massimilianoenea/siclang/blob/main/CLAUDE.md), prima di ogni altra istruzione.
+- **Conseguenza:** un audit indipendente del repository ha trovato otto pezzi da togliere o
+  cambiare; le correzioni sono D31–D36.
+
+## D31 · Lo scheduler è del progetto; il «server concorrente» esce dalla roadmap (05/12/2026)
+- **Scelta:** la specifica dice *quando* (`every`, `at`, `timezone` nel manifest; solo gli
+  intervalli che un'espressione cron dice esattamente, E0271 ed E0272). Il codice generato
+  dà la lista con l'espressione cron e `run`; lo scheduler lo sceglie il progetto in
+  `native/` (croner, il crate `cron`).
+- **Scartato:** un motore delle attività scritto da noi dentro i server generati.
+- **Anche:** quante richieste servire insieme è una scelta del progetto, non della
+  specifica.
+
+## D32 · Servizio e driver: trasporto, login e telemetria sono del progetto (05/12/2026)
+- **Scelta:** i pack generano l'applicazione come un servizio senza trasporto (chiamate per
+  nome con valori JSON) e un driver `sic-driver@0.1` (una riga JSON per richiesta su stdin
+  e stdout). Attraverso il driver passano `sic verify`, `sic fix`, `sic lock` e il gate
+  delle schermate. Trasporto, avvio, login, scheduler, incidenti e tracing sono codice del
+  progetto in `native/`; l'unico aggancio per nome è `serve`.
+- **Scartati:** il server HTTP generato (`http@0.1`), il punto d'ingresso, la modalità di
+  sviluppo, `sic serve`, `sic openapi`, gli span OpenTelemetry nei pack. Il servizio dà
+  solo l'aggancio `observe` con i nomi e le righe della specifica.
+
+## D33 · `sic` non chiama mai un modello (05/12/2026)
+- **Scelta:** scrive l'AI della sessione, `sic` controlla. La logica libera la scrive l'AI
+  e `sic lock` la prova contro le garanzie; `sic design` apre il lavoro e `--check` lo
+  prova con il gate; `sic fix --check` riprova un frammento contro l'incidente.
+- **Perché:** quale modello usare, come e quando chiamarlo non è scritto nella specifica.
+- **Sostituisce:** D9 nella parte su `generate`.
+
+## D34 · Gli id sono opachi (05/12/2026)
+- **Scelta:** `sic verify` confronta gli id a meno di una corrispondenza uno a uno con
+  quelli dell'interprete.
+- **Perché:** come un target numera i record è una scelta sua; `tests/check_ids.py` lo
+  prova con un pack che numera ogni entità per conto suo.
+
+## D35 · Gli incidenti li consegna l'aggancio `report` (05/12/2026)
+- **Scelta:** il servizio prepara l'incidente nel formato `sic-incident/0.1` che `sic fix`
+  legge e lo consegna all'aggancio `report`; dove tenerlo lo decide il progetto.
+- **Scartato:** i server che scrivono file di incidenti.
+
+## D36 · Le integrazioni non hanno `timeout` (05/12/2026)
+- **Scelta:** il `timeout` esce dalla sintassi delle integrazioni.
+- **Perché:** quanto aspettare un servizio esterno è un comportamento a runtime che la
+  specifica non nomina: lo decide il progetto con la sua libreria. La specifica dice solo
+  il ripiego (`on_failure`).
+
+## D37 · I testi: `startsWith`, `endsWith`, `contains`, senza espressioni regolari (05/12/2026)
+- **Scelta:** le espressioni hanno i tre metodi standard di CEL sui testi. Su un testo
+  con `case: insensitive` non distinguono maiuscole e minuscole, come `==`. «Entrano solo le
+  email @azienda.it» si scrive `input.user.email.endsWith("@azienda.it")` e un esempio lo
+  prova.
+- **Scartato:** `matches`. JavaScript, Rust e Postgres leggono le espressioni regolari in
+  modo diverso, e lo stesso esempio darebbe risultati diversi su target diversi.
+
+## D38 · `date(now)`: il giorno nel fuso del progetto (05/12/2026)
+- **Scelta:** `date(now)` dà la `Date` di un istante nel fuso orario del manifest
+  (`timezone`, UTC senza); `date("2026-12-05")` scrive una data. Una `Date` si confronta
+  solo con una `Date` (E0210), e un input `Date` deve essere un giorno vero.
+  Sommare giorni a una data non c'è ancora: si aggiungerà quando un progetto lo chiederà.
+- **Perché:** «niente date future» è specifica, e gli esempi fissano `now`: la regola si
+  prova, invece di finire in un input riempito dal trasporto.
+
+## D39 · `me.<campo>`: il record di chi chiama (05/12/2026)
+- **Scelta:** un'entità dichiara di essere il record di un utente con `me: <campo>`, dove
+  il campo è il suo `User` e un vincolo `unique` lo rende unico. Allora `me.<campo
+  dell'entità>` legge il record di chi chiama, anche in `allow`: `allow: me.role ==
+  "admin"`. Se chi chiama non ha quel record la risposta è `forbidden`. Un solo
+  `me:` per progetto.
+- **Perché:** il permesso per ruolo si scrive dove si legge, e `allowed` risponde secondo
+  il ruolo: l'interfaccia lo usa per il menu invece di rifarlo a mano.
+- **Scartato:** letture dentro `allow`, che renderebbero un permesso un piccolo programma.
+
+## D40 · `unlinkable`: record che non si collegano a chi li crea (05/12/2026)
+- **Scelta:** un'entità `unlinkable: true` promette che i suoi id non rivelano l'ordine in
+  cui i record sono nati, e che le operazioni che la creano non passano chi chiama né
+  all'incidente né a `observe`. Ogni pack sceglie come mantenerla; la specifica non nomina
+  un tipo di id. `sic verify` la prova su quello che si vede: gli id nelle risposte e gli
+  incidenti.
+- **Fuori:** l'ordine fisico delle righe nel database e cosa scrivono i log del progetto
+  sono del progetto (`native/`).
+
+## D41 · `sic build` descrive le chiamate in JSON Schema (05/12/2026)
+- **Scelta:** il build scrive una descrizione JSON Schema degli input, delle risposte e
+  degli errori di ogni chiamata del driver. È traduzione meccanica della specifica; se e
+  con che strumento ricavarne i tipi dell'interfaccia lo decide il progetto.
+- **Scartato:** un client generato, funzioni o hook per un framework dell'interfaccia.
+
+## D42 · La licenza: Apache-2.0, e 0BSD per quello che va nel progetto (06/12/2026)
+- **Scelta:** `sic`, i pack e il resto del repository sono sotto Apache-2.0
+  ([`LICENSE`](https://github.com/massimilianoenea/siclang/tree/main/LICENSE)). Quello che un progetto riceve da SicLang è sotto 0BSD
+  ([`LICENSE-0BSD`](https://github.com/massimilianoenea/siclang/tree/main/LICENSE-0BSD)): i runtime che i pack copiano nel build (con la riga
+  `SPDX-License-Identifier: 0BSD`) e tutto quello che `sic` e i pack scrivono nel
+  progetto (codice generato, SQL, migrazioni, JSON Schema). La specifica, le schermate,
+  `native/` e i frammenti di `sic.lock/` sono del progetto: nessuna licenza di SicLang li
+  tocca, e il pack non scrive la licenza nel `package.json` o nel `Cargo.toml` del build.
+  I pacchetti la dichiarano (`License-Expression`).
+- **Perché:** Apache-2.0 è permissiva e dà la licenza sui brevetti, che conta per uno
+  strumento nelle pipeline di altri. Con Apache o MIT anche sul build, chi distribuisce
+  la sua applicazione dovrebbe portarsi dietro la nota di SicLang: un vincolo sul
+  progetto, contro la regola vincolante. 0BSD non chiede nemmeno la nota, come
+  l'eccezione di Bison per il codice che genera.
+- **Scartato:** MIT su tutto (niente brevetti, e la nota da tenere nel build); GPL o AGPL
+  (condizioni sui progetti degli altri); restare privati (niente pubblicazione, [#3](https://github.com/massimilianoenea/siclang/issues/3)).
+
+## D43 · Il testo degli errori sta nell'interfaccia (06/12/2026)
+- **Scelta:** la specifica nomina gli errori con un codice (`require ... else: room_busy`)
+  e la riga della regola; il testo che una persona legge lo scrive l'AI nell'interfaccia
+  del progetto, con la libreria di traduzioni che il progetto sceglie. Il gate delle
+  schermate controlla che ogni errore si veda (`data-sic-error`), non con quali parole
+ .
+- **Perché:** il testo è presentazione: cambia con la lingua, il tono e lo schermo, e la
+  specifica ha una sola lingua (`docs_language`). Un'altra interfaccia, o un client
+  dell'API, dà agli stessi codici le sue parole.
+- **Scartato:** un `message:` accanto a `else`. Se un giorno le parole esatte saranno un
+  requisito (un testo imposto dalla legge), sarà una questione nuova.
+
+## D44 · Niente navigazione inversa: le letture restano esplicite (06/12/2026)
+- **Scelta:** «i prodotti di una lista» si scrive come lettura `all: Item` con
+  `where: item.list == input.list`; non esiste `list.items` nelle espressioni.
+- **Perché:** le letture di entità sono struttura YAML, mai nascoste dentro
+  un'espressione: chi legge vede ogni accesso al database, e un pack lo traduce in una
+  query sola. C'è un solo modo di dirlo, e la specifica la scrive l'AI: la brevità conta
+  poco.
+
+## D45 · Nessun tetto alle letture nel linguaggio (06/12/2026)
+- **Scelta:** il linguaggio non mette un massimo alle letture `all` dentro le
+  operazioni. Un limite del dominio («al massimo 50 liste per famiglia») è una
+  regola: `require` con `count`, provata dagli esempi. Quanti record un servizio regge è
+  del pack e del progetto: le letture girano già nel database.
+- **Scartato:** un tetto obbligatorio, che sarebbe un comportamento a runtime che la
+  specifica non nomina; `limit: N` sulle letture («le ultime tre note»), che si
+  aggiungerà quando un progetto lo chiederà.
+
+## D46 · Nessun formattatore di SicLang (06/12/2026)
+- **Scelta:** SicLang non ha un formattatore. Le forme YAML che cambierebbero il
+  significato sono errori di `sic check` (E0001, E0002); il resto è stile, che l'AI
+  segue da `docs/syntax.md`. Un progetto che vuole uno stile fisso usa uno strumento
+  suo, per esempio prettier sui blocchi `yaml`.
+- **Perché:** sarebbe un pezzo da mantenere che non prova niente; la specifica non la
+  scrive una persona a mano.
+
+## D47 · Le versioni del linguaggio: una per `sic`, errori che guidano (06/12/2026)
+- **Scelta:** `language` nel manifest dice la versione della specifica, e un `sic`
+  legge solo la sua (E0270 per le altre). Quando una versione cambia una forma in modo
+  incompatibile, la forma vecchia dà un errore suo che mostra quella nuova; l'AI
+  riscrive la specifica guidata dagli errori, e `sic upgrade` cambia `language` solo
+  quando `check`, gli esempi e i gate passano, come fa oggi per i pack. Dopo la 1.0 una
+  versione minore aggiunge soltanto ([#30](https://github.com/massimilianoenea/siclang/issues/30)).
+- **Scartato:** più versioni lette insieme, come le edition di Rust: il compilatore
+  dovrebbe portarsele dietro tutte. Una riscrittura automatica, come
+  `cargo fix --edition`: un motore in più, per un lavoro che l'AI fa partendo dagli
+  errori.
+
+## D48 · Le mappe nelle espressioni hanno il tipo che il contesto aspetta (06/12/2026)
+- **Scelta:** una mappa scritta in un'espressione (`{"aisle": 1, "shelf": 2}`) è un
+  valore del tipo con campi che il contesto aspetta: un campo in `set`, un input in
+  `with`, l'altro lato di un `==`. Una chiave che il tipo non ha, un campo obbligatorio
+  che manca o un valore del tipo sbagliato sono errori del controllo; una mappa dove non
+  si aspetta un tipo con campi è E0210.
+- **Perché:** oggi una mappa sbagliata passa `sic check` e si scopre solo a runtime.
+- **Scartato:** vietarle, che toglierebbe a un'operazione il modo di scrivere da sola un
+  valore con campi.
+
+## D49 · Documentazione in due lingue, un sito, un repository pubblico (06/12/2026)
+- **Scelta:** la documentazione, il README e il sito sono in italiano e in inglese, e si
+  tengono allineati: l'inglese sta ai percorsi che il codice cita (`docs/<nome>.md`, che
+  `sic design` legge), l'italiano in `docs/it/`, con gli stessi nomi di file; una prova
+  controlla che le due versioni abbiano le stesse pagine, le stesse sezioni e gli stessi
+  blocchi di codice. Il sito si costruisce con Zensical e va su GitHub Pages, una
+  versione per lingua. La lista della spesa è in inglese; le sale riunioni restano in
+  italiano, perché la prosa di una specifica può essere in qualsiasi lingua. Issue,
+  commenti e bacheca sono in inglese. Il repository pubblico parte da una storia nuova
+  ([#31](https://github.com/massimilianoenea/siclang/issues/31)).
+- **Perché:** SicLang si legge anche fuori dall'Italia; chi lo usa in italiano trova la
+  stessa documentazione. Zensical, dei creatori di Material for MkDocs che ora è in sola
+  manutenzione, legge il Markdown di `docs/` così com'è ed è uno strumento del
+  repository, non dei progetti che usano SicLang.
+- **Scartato:** solo inglese; una traduzione automatica a ogni build, che nessuno
+  rilegge.
+
+## Rimandati (05/12/2026)
+- I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
+  idee finché un progetto non li chiede di nuovo.

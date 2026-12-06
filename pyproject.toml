@@ -1,0 +1,43 @@
+# The toolchain, sic, as a Python distribution (docs/distribution.md). The packs are
+# distributions of their own (sic-pack-<name>), built by tools/dist.py and fetched by
+# sic when a project's manifest names them.
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "siclang"
+dynamic = ["version"]
+description = "SicLang, the spec language, and sic, its toolchain"
+readme = "README.md"
+requires-python = ">=3.11"
+# sic is Apache-2.0; what it writes into a project is 0BSD (LICENSE-0BSD, docs/decisioni.md D42)
+license = "Apache-2.0"
+license-files = ["LICENSE", "LICENSE-0BSD"]
+dependencies = [
+    "ruamel.yaml>=0.19.1,<0.20",
+    "jsonschema>=4.26.0,<5",
+    "cel-python>=0.5.0,<0.6",
+    # imported by the checks (sic_check.py), not only through cel-python
+    "lark>=1.2,<2",
+    # the tz database where the system has none (a slim container): zoneinfo reads it
+    "tzdata>=2025.2",
+]
+# macOS and Linux (docs/distribution.md): Windows is not supported, WSL is Linux
+classifiers = [
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+]
+
+[tool.hatch.version]
+path = "tools/sic_packs.py"
+
+[project.scripts]
+sic = "siclang.tools:main"
+
+# The wheel keeps the repository's layout under siclang/: the tools find the schema, the
+# prompts, the gate and the driver contract next to them, as in a checkout.
+[tool.hatch.build.targets.wheel]
+only-include = ["tools", "docs/sic.schema.json", "docs/project.schema.json", "docs/screens.md", "targets/driver"]
+exclude = ["**/node_modules", "**/__pycache__", "*.pyc", "tools/dist.py"]
+sources = {"" = "siclang"}

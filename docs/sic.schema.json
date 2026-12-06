@@ -1,0 +1,1385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sic.dev/schema/0.1/declaration.json",
+  "title": "SicLang declaration, language 0.1",
+  "description": "One YAML document inside a ```yaml sic block. The key that names the declaration kind (entity, operation, ...) picks the definition.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/module"
+    },
+    {
+      "$ref": "#/$defs/type"
+    },
+    {
+      "$ref": "#/$defs/entity"
+    },
+    {
+      "$ref": "#/$defs/crud"
+    },
+    {
+      "$ref": "#/$defs/rule"
+    },
+    {
+      "$ref": "#/$defs/operation"
+    },
+    {
+      "$ref": "#/$defs/query"
+    },
+    {
+      "$ref": "#/$defs/event"
+    },
+    {
+      "$ref": "#/$defs/reaction"
+    },
+    {
+      "$ref": "#/$defs/schedule"
+    },
+    {
+      "$ref": "#/$defs/logic"
+    },
+    {
+      "$ref": "#/$defs/integration"
+    },
+    {
+      "$ref": "#/$defs/fixture"
+    },
+    {
+      "$ref": "#/$defs/example"
+    }
+  ],
+  "$defs": {
+    "TypeName": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "typeRef": {
+      "description": "T, T?, list<T>, many<E>, optionally followed by ? for optional.",
+      "type": "string",
+      "pattern": "^((list|many)<[A-Z][A-Za-z0-9]*>|[A-Z][A-Za-z0-9]*)\\??$"
+    },
+    "pageRef": {
+      "description": "page<E>: a page of records of E, only as the output of a query.",
+      "type": "string",
+      "pattern": "^page<[A-Z][A-Za-z0-9]*>$"
+    },
+    "range": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.\\.[0-9]+$"
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^[0-9]+(ms|s|m|h|d)$"
+    },
+    "expr": {
+      "description": "A CEL expression. A YAML sequence is a CEL list literal whose items are expressions; a YAML mapping is a value of a type with fields, its values expressions (D48).",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/expr"
+          }
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/expr"
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "one"
+                ]
+              },
+              {
+                "required": [
+                  "all"
+                ]
+              },
+              {
+                "required": [
+                  "count"
+                ]
+              },
+              {
+                "required": [
+                  "exists"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "namedExprs": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/expr"
+      },
+      "minProperties": 1
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/name"
+      },
+      "minItems": 1
+    },
+    "fieldSpec": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/typeRef"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "$ref": "#/$defs/typeRef"
+            },
+            "length": {
+              "$ref": "#/$defs/range"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "trim": {
+              "type": "boolean"
+            },
+            "case": {
+              "enum": [
+                "sensitive",
+                "insensitive"
+              ]
+            },
+            "default": {},
+            "on_delete": {
+              "enum": [
+                "cascade",
+                "restrict",
+                "clear"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "fields": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/fieldSpec"
+      },
+      "minProperties": 1
+    },
+    "allow": {
+      "description": "anyone, authenticated, or a CEL expression that must be true.",
+      "type": "string",
+      "minLength": 1
+    },
+    "module": {
+      "type": "object",
+      "required": [
+        "module"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "module": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TypeName"
+          }
+        }
+      }
+    },
+    "type": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "base"
+          ]
+        },
+        {
+          "required": [
+            "fields"
+          ]
+        },
+        {
+          "required": [
+            "values"
+          ]
+        }
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "base": {
+          "$ref": "#/$defs/typeRef"
+        },
+        "length": {
+          "$ref": "#/$defs/range"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "trim": {
+          "type": "boolean"
+        },
+        "case": {
+          "enum": [
+            "sensitive",
+            "insensitive"
+          ]
+        },
+        "fields": {
+          "$ref": "#/$defs/fields"
+        },
+        "values": {
+          "$ref": "#/$defs/names"
+        }
+      }
+    },
+    "entity": {
+      "type": "object",
+      "required": [
+        "entity",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "fields": {
+          "$ref": "#/$defs/fields"
+        },
+        "states": {
+          "type": "object",
+          "required": [
+            "values",
+            "initial"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "values": {
+              "$ref": "#/$defs/names"
+            },
+            "initial": {
+              "$ref": "#/$defs/name"
+            },
+            "transitions": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/$defs/name"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/name"
+                      },
+                      {
+                        "$ref": "#/$defs/names"
+                      }
+                    ]
+                  },
+                  "to": {
+                    "$ref": "#/$defs/name"
+                  },
+                  "set": {
+                    "$ref": "#/$defs/namedExprs"
+                  },
+                  "clear": {
+                    "$ref": "#/$defs/names"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "unique": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "fields"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "fields": {
+                "$ref": "#/$defs/names"
+              },
+              "where": {
+                "$ref": "#/$defs/expr"
+              }
+            }
+          }
+        },
+        "invariants": {
+          "$ref": "#/$defs/namedExprs"
+        },
+        "me": {
+          "description": "The field of type User that makes this entity the caller's record: me.<field> reads it (D39).",
+          "$ref": "#/$defs/name"
+        },
+        "unlinkable": {
+          "description": "Its ids do not reveal the order of creation, and the operations that create it do not pass the caller on (D40).",
+          "type": "boolean"
+        }
+      }
+    },
+    "crud": {
+      "type": "object",
+      "required": [
+        "crud",
+        "actions",
+        "allow"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "crud": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "create",
+              "read",
+              "update",
+              "delete"
+            ]
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "allow": {
+          "$ref": "#/$defs/allow"
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": [
+        "rule",
+        "expr"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/name"
+        },
+        "params": {
+          "$ref": "#/$defs/fields"
+        },
+        "expr": {
+          "$ref": "#/$defs/expr"
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "required": [
+        "operation",
+        "allow",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "input": {
+          "$ref": "#/$defs/fields"
+        },
+        "output": {
+          "$ref": "#/$defs/typeRef"
+        },
+        "allow": {
+          "$ref": "#/$defs/allow"
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        }
+      }
+    },
+    "query": {
+      "type": "object",
+      "required": [
+        "query",
+        "output",
+        "allow",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "input": {
+          "$ref": "#/$defs/fields"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/typeRef"
+            },
+            {
+              "$ref": "#/$defs/pageRef"
+            }
+          ]
+        },
+        "allow": {
+          "$ref": "#/$defs/allow"
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        },
+        "page": {
+          "description": "The largest page of a page<E> query, and the size of a page when the client does not ask for less (default 50).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "event",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "fields": {
+          "$ref": "#/$defs/fields"
+        }
+      }
+    },
+    "reaction": {
+      "type": "object",
+      "required": [
+        "reaction",
+        "on_event",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "reaction": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "on_event": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        }
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "required": [
+        "schedule",
+        "every",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schedule": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "every": {
+          "type": "string",
+          "pattern": "^([0-9]+ )?(minute|hour|day|week)s?$"
+        },
+        "at": {
+          "description": "Time of day, always quoted: YAML 1.1 reads 03:00 as a number.",
+          "type": "string",
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        }
+      }
+    },
+    "logic": {
+      "type": "object",
+      "required": [
+        "logic",
+        "input",
+        "output",
+        "guarantees"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "logic": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "input": {
+          "$ref": "#/$defs/fields"
+        },
+        "output": {
+          "$ref": "#/$defs/typeRef"
+        },
+        "requires": {
+          "$ref": "#/$defs/namedExprs"
+        },
+        "guarantees": {
+          "$ref": "#/$defs/namedExprs"
+        }
+      }
+    },
+    "integration": {
+      "type": "object",
+      "required": [
+        "integration",
+        "actions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "integration": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "actions": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "output"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "$ref": "#/$defs/fields"
+              },
+              "output": {
+                "$ref": "#/$defs/typeRef"
+              }
+            }
+          }
+        },
+        "on_failure": {
+          "oneOf": [
+            {
+              "const": "absent"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "return"
+              ],
+              "properties": {
+                "return": {
+                  "$ref": "#/$defs/expr"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "$ref": "#/$defs/name"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "minItems": 1
+    },
+    "step": {
+      "description": "One step. Its first key (let, require, if, create, update, apply, delete, emit, return) picks the form.",
+      "type": "object",
+      "anyOf": [
+        {
+          "required": [
+            "let"
+          ]
+        },
+        {
+          "required": [
+            "require"
+          ]
+        },
+        {
+          "required": [
+            "if"
+          ]
+        },
+        {
+          "required": [
+            "create"
+          ]
+        },
+        {
+          "required": [
+            "update"
+          ]
+        },
+        {
+          "required": [
+            "apply"
+          ]
+        },
+        {
+          "required": [
+            "delete"
+          ]
+        },
+        {
+          "required": [
+            "emit"
+          ]
+        },
+        {
+          "required": [
+            "return"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "let"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/letStep"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "require"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/requireStep"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "if"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/ifStep"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "create"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/createStep"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "update"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/updateStep"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "apply"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/applyStep"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "delete"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/deleteStep"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "emit"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/emitStep"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "return"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/returnStep"
+          }
+        }
+      ]
+    },
+    "selection": {
+      "description": "Reads entities. The row is bound to `as`, by default the entity name in snake_case (Item -> item).",
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "one"
+          ]
+        },
+        {
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "required": [
+            "count"
+          ]
+        },
+        {
+          "required": [
+            "exists"
+          ]
+        }
+      ],
+      "properties": {
+        "one": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "all": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "count": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "exists": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        },
+        "where": {
+          "$ref": "#/$defs/expr"
+        },
+        "order_by": {
+          "$ref": "#/$defs/orderBy"
+        }
+      }
+    },
+    "letStep": {
+      "type": "object",
+      "required": [
+        "let"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "one"
+          ]
+        },
+        {
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "required": [
+            "count"
+          ]
+        },
+        {
+          "required": [
+            "exists"
+          ]
+        }
+      ],
+      "properties": {
+        "let": {
+          "$ref": "#/$defs/name"
+        },
+        "value": {
+          "$ref": "#/$defs/expr"
+        },
+        "one": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "all": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "count": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "exists": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        },
+        "where": {
+          "$ref": "#/$defs/expr"
+        },
+        "order_by": {
+          "$ref": "#/$defs/orderBy"
+        }
+      }
+    },
+    "requireStep": {
+      "type": "object",
+      "required": [
+        "require",
+        "else"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "require": {
+          "$ref": "#/$defs/expr"
+        },
+        "else": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "ifStep": {
+      "type": "object",
+      "required": [
+        "if",
+        "then"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "if": {
+          "$ref": "#/$defs/expr"
+        },
+        "then": {
+          "$ref": "#/$defs/steps"
+        },
+        "else": {
+          "$ref": "#/$defs/steps"
+        }
+      }
+    },
+    "createStep": {
+      "type": "object",
+      "required": [
+        "create",
+        "set"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "create": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        },
+        "set": {
+          "$ref": "#/$defs/namedExprs"
+        }
+      }
+    },
+    "updateStep": {
+      "type": "object",
+      "required": [
+        "update"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "set"
+          ]
+        },
+        {
+          "required": [
+            "clear"
+          ]
+        }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "update": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/expr"
+            },
+            {
+              "$ref": "#/$defs/selection"
+            }
+          ]
+        },
+        "set": {
+          "$ref": "#/$defs/namedExprs"
+        },
+        "clear": {
+          "$ref": "#/$defs/names"
+        }
+      }
+    },
+    "applyStep": {
+      "type": "object",
+      "required": [
+        "apply",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "apply": {
+          "$ref": "#/$defs/name"
+        },
+        "to": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/expr"
+            },
+            {
+              "$ref": "#/$defs/selection"
+            }
+          ]
+        }
+      }
+    },
+    "deleteStep": {
+      "type": "object",
+      "required": [
+        "delete"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "delete": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/selection"
+            }
+          ]
+        }
+      }
+    },
+    "emitStep": {
+      "type": "object",
+      "required": [
+        "emit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "emit": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "with": {
+          "$ref": "#/$defs/namedExprs"
+        }
+      }
+    },
+    "returnStep": {
+      "type": "object",
+      "required": [
+        "return"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "return": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/expr"
+            },
+            {
+              "$ref": "#/$defs/selection"
+            }
+          ]
+        }
+      }
+    },
+    "data": {
+      "description": "Test data: plain values typed by the target field. Entity fields take the name of a record created earlier.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      }
+    },
+    "given": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "fixture"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "fixture": {
+                "$ref": "#/$defs/name"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "create",
+              "as",
+              "set"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "create": {
+                "$ref": "#/$defs/TypeName"
+              },
+              "as": {
+                "$ref": "#/$defs/name"
+              },
+              "set": {
+                "$ref": "#/$defs/data"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "fixture": {
+      "type": "object",
+      "required": [
+        "fixture",
+        "given"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "fixture": {
+          "$ref": "#/$defs/name"
+        },
+        "given": {
+          "$ref": "#/$defs/given"
+        }
+      }
+    },
+    "check": {
+      "description": "One check after the example ran: expect, count, exists or none.",
+      "type": "object",
+      "anyOf": [
+        {
+          "required": [
+            "expect"
+          ]
+        },
+        {
+          "required": [
+            "count"
+          ]
+        },
+        {
+          "required": [
+            "exists"
+          ]
+        },
+        {
+          "required": [
+            "none"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "expect"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/expectCheck"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "count"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/countCheck"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "exists"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/existsCheck"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "none"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/noneCheck"
+          }
+        }
+      ]
+    },
+    "example": {
+      "type": "object",
+      "required": [
+        "example",
+        "when",
+        "then"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "example": {
+          "type": "string",
+          "minLength": 1
+        },
+        "given": {
+          "$ref": "#/$defs/given"
+        },
+        "actor": {
+          "$ref": "#/$defs/name"
+        },
+        "now": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?Z$"
+        },
+        "when": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "call"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "call": {
+                  "$ref": "#/$defs/TypeName"
+                },
+                "with": {
+                  "$ref": "#/$defs/data"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "schedule"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "schedule": {
+                  "$ref": "#/$defs/TypeName"
+                }
+              }
+            }
+          ]
+        },
+        "then": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "$ref": "#/$defs/name"
+                }
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/check"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "orderBy": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "desc"
+            ],
+            "properties": {
+              "desc": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "expectCheck": {
+      "type": "object",
+      "required": [
+        "expect"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "expect": {
+          "$ref": "#/$defs/expr"
+        }
+      }
+    },
+    "countCheck": {
+      "type": "object",
+      "required": [
+        "count",
+        "equals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        },
+        "where": {
+          "$ref": "#/$defs/expr"
+        },
+        "equals": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "existsCheck": {
+      "type": "object",
+      "required": [
+        "exists"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "exists": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        },
+        "where": {
+          "$ref": "#/$defs/expr"
+        }
+      }
+    },
+    "noneCheck": {
+      "type": "object",
+      "required": [
+        "none"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "none": {
+          "$ref": "#/$defs/TypeName"
+        },
+        "as": {
+          "$ref": "#/$defs/name"
+        },
+        "where": {
+          "$ref": "#/$defs/expr"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siclang.dev/schema/project.schema.json",
+  "title": "project.yaml, the manifest of a SicLang project (docs/syntax.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "language"
+  ],
+  "properties": {
+    "name": {
+      "description": "The project's name: the package and the crate take it.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "language": {
+      "description": "The version of the language the spec is written in.",
+      "enum": [
+        0.1,
+        "0.1"
+      ]
+    },
+    "docs_language": {
+      "description": "The language of the prose and of the functional view (it, en ...).",
+      "type": "string",
+      "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+    },
+    "timezone": {
+      "description": "A zone of the tz database: the schedules and date(t) run in it.",
+      "type": "string"
+    },
+    "toolchain": {
+      "description": "The version of sic the project is built with.",
+      "type": "string",
+      "pattern": "^sic@\\d+\\.\\d+\\.\\d+$"
+    },
+    "targets": {
+      "description": "The packs the project is translated with: app, also, database, orm.",
+      "type": "object",
+      "properties": {
+        "app": {
+          "$ref": "#/$defs/pack"
+        },
+        "also": {
+          "$ref": "#/$defs/pack"
+        },
+        "database": {
+          "$ref": "#/$defs/pack"
+        },
+        "orm": {
+          "$ref": "#/$defs/pack"
+        }
+      },
+      "additionalProperties": false
+    },
+    "packs": {
+      "description": "Where a pack comes from: a folder of the project or a distribution.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "ui": {
+      "description": "The folder of the project's interface (ui/screens.yaml inside it).",
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "pack": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(@\\d+\\.\\d+)?$"
+    }
+  }
+}

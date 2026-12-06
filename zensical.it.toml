@@ -1,0 +1,62 @@
+# The Italian site, built after the English one (zensical.toml), into site/it.
+[project]
+site_name = "SicLang"
+site_description = "Un linguaggio di specifica che prova che quello che è stato costruito fa quello che dice"
+site_url = "https://massimilianoenea.github.io/siclang/it/"
+repo_url = "https://github.com/massimilianoenea/siclang"
+repo_name = "massimilianoenea/siclang"
+edit_uri = "edit/main/docs/it/"
+copyright = "Apache-2.0"
+docs_dir = "docs/it"
+site_dir = "site/it"
+nav = [
+  { "Home" = "index.md" },
+  { "Sintassi" = "syntax.md" },
+  { "IR" = "ir.md" },
+  { "Target" = "targets.md" },
+  { "Driver" = "driver.md" },
+  { "Verifica" = "verify.md" },
+  { "Codice del progetto" = "native.md" },
+  { "Schermate" = "screens.md" },
+  { "Osservabilità" = "observability.md" },
+  { "Auto-fix" = "autofix.md" },
+  { "Aggiornamenti" = "upgrade.md" },
+  { "Migrazioni" = "migrations.md" },
+  { "Distribuzione" = "distribution.md" },
+  { "Piano" = "plan.md" },
+  { "Decisioni" = "decisions.md" },
+]
+
+[project.theme]
+language = "it"
+features = ["content.code.copy", "navigation.footer", "search.highlight", "toc.follow"]
+
+[[project.extra.alternate]]
+name = "English"
+link = "/siclang/"
+lang = "en"
+
+[[project.extra.alternate]]
+name = "Italiano"
+link = "/siclang/it/"
+lang = "it"
+
+[project.markdown_extensions.abbr]
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.def_list]
+[project.markdown_extensions.footnotes]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.toc]
+permalink = true
+[project.markdown_extensions."pymdownx.betterem"]
+[project.markdown_extensions."pymdownx.details"]
+[project.markdown_extensions."pymdownx.highlight"]
+anchor_linenums = true
+line_spans = "__span"
+pygments_lang_class = true
+[project.markdown_extensions."pymdownx.inlinehilite"]
+# relaxed_headers: a spec block opens with ```yaml sic, which superfences would
+# otherwise not take as a fence
+[project.markdown_extensions."pymdownx.superfences"]
+relaxed_headers = true

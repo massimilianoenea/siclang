@@ -1,0 +1,10 @@
+{
+  "name": "sic-ui-gate",
+  "private": true,
+  "type": "module",
+  "description": "The browser side of the screens' gate (tools/sic_ui_gate.py): Playwright and axe, installed once next to the runner",
+  "dependencies": {
+    "playwright": "1.65.2",
+    "@axe-core/playwright": "4.14.1"
+  }
+}

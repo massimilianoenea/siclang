@@ -1,0 +1,66 @@
+# SicLang's checks (tests/run_all.py) on every push to main and by hand, in four groups
+# of about the same length. Each group has what the checks need: uv, Node.js, Rust,
+# Chromium for the screens' gate and Postgres at SIC_DATABASE_URL.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ["1/4", "2/4", "3/4", "4/4"]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: sic
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SIC_DATABASE_URL: postgres://postgres:sic@localhost:55432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Crates downloaded by earlier runs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: crates-${{ hashFiles('targets/rust/generate.py') }}
+          restore-keys: crates-
+      - name: Chromium for the screens' gate
+        working-directory: tools/gate
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Checks, group ${{ matrix.group }}
+        run: python3 tests/run_all.py --group ${{ matrix.group }} --keep out
+      - name: Outputs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: outputs-${{ strategy.job-index }}
+          path: out/
+          retention-days: 7

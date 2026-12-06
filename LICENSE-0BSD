@@ -1,0 +1,26 @@
+What a project receives from SicLang is under the BSD Zero Clause License (0BSD),
+not under the Apache License 2.0 of the rest of this repository (LICENSE):
+
+- the runtime files the target packs copy into a project's build, marked
+  "SPDX-License-Identifier: 0BSD" (targets/*/runtime/);
+- everything sic and its packs write into a project: the generated code, the SQL, the
+  migrations and the JSON Schema of the build (.sic/build/), and the files sic writes in
+  sic.lock/.
+
+A project may use, change and distribute them under any terms, its own included,
+without keeping this notice. A project's own files (its spec, its screens, native/ and
+the fragments in sic.lock/) are its own: no license of SicLang applies to them.
+
+-------------------------------------------------------------------------------
+
+Copyright (C) 2026 by Massimiliano Enea
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or
+without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO
+THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO
+EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL
+DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
+AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
