@@ -1,19 +1,20 @@
-"""sic-driver@0.1: how sic talks to a target's code to check it, the same for every target.
+"""sic-driver@0.1: how sic talks to a project's backend to check it, whatever its language.
 
-A target pack generates the application as a service without a transport: calls that
-take and give JSON values, the same in every target (the reference interpreter included,
-tools/sic_reference.py). How the application is reached from outside (HTTP, WebSocket, a
-queue, a command line) is the project's choice, written in native/ with the libraries it
-picks (docs/native.md). sic checks the service itself, through a driver: a program each
-pack generates, that reads one JSON object per line on stdin and writes one per line on
+The backend is the project's own code (project.yaml, `backend:`; docs/native.md), which
+sic sees as a service without a transport: calls that take and give JSON values, the
+same as the reference interpreter's (tools/sic_reference.py). How the application is
+reached from outside (HTTP, WebSocket, a queue, a command line) is the project's choice,
+with the libraries it picks. sic checks the service itself, through a driver: a program
+of the project that reads one JSON object per line on stdin and writes one per line on
 stdout. The contract comes from the IR alone.
 
-Starting. The driver builds the application on a fresh store: in memory, or on a
-Postgres schema of its own when SIC_DATABASE_URL is set (dropped at exit). Integrations
-are not bound: every call fails and on_failure decides, as in the interpreter. Its first
-line is {"ready": "sic-driver@0.1", "target": "<pack>@<version>"}. It ends at the end of
-stdin. When SIC_DRIVER_OUT names a file descriptor (sic opens one), the answers go there
-and stdout is the project's code's, for its logs; otherwise on stdout.
+Starting. The driver starts the application on a fresh store, the one its command names
+(memory, a file, a database: the project's choice), with no data of an earlier run.
+Integrations are not bound: every call fails and on_failure decides, as in the
+interpreter. Its first line is {"ready": "sic-driver@0.1", "target": "<free text>"}. It
+ends at the end of stdin. When SIC_DRIVER_OUT names a file descriptor (sic opens one),
+the answers go there and stdout is the project's code's, for its logs; otherwise on
+stdout.
 
 Requests, one per line, each answered by one line in order:
   {"call": Name, "input": v, "user": u, "now": t}
@@ -49,7 +50,7 @@ Requests, one per line, each answered by one line in order:
                           answers and the data must be those of some serial order of the
                           calls not retried: a service that runs them one after the other
                           passes.
-When sic starts the driver of a project's backend (project.yaml, `backend:`), SIC_IR is
+When sic starts a driver (and the backend's build), SIC_IR is
 the absolute path of the IR, as JSON, that sic wrote for this run: the backend may read
 the spec's lines (`at`) and anything else from it, or keep its own copy.
 `user` is null (nobody), the id of a User (which must exist), or {"email": e} (the User
@@ -84,7 +85,7 @@ operation then checks its constraints and records in the order of its input. An 
 that is a record, or a list of records, carries the whole records, read inside the
 operation's transaction, before its reactions.
 
-Ids are opaque: each target numbers its records as it likes, and sic pairs them with the
+Ids are opaque: each backend numbers its records as it likes, and sic pairs them with the
 interpreter's (docs/verify.md). They are integers, or text when the ready line says
 "ids": "text" (UUIDs, text keys). An id of the right form that the driver has not given
 is a record that does not exist; a reference of the other form is invalid_input.

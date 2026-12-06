@@ -1,6 +1,5 @@
-# The toolchain, sic, as a Python distribution (docs/distribution.md). The packs are
-# distributions of their own (sic-pack-<name>), built by tools/dist.py and fetched by
-# sic when a project's manifest names them.
+# The toolchain, sic, as a Python distribution (docs/distribution.md): the whole of
+# SicLang, with nothing else to fetch (tools/dist.py builds its wheel).
 [build-system]
 requires = ["hatchling==1.29.0"]
 build-backend = "hatchling.build"
@@ -11,7 +10,7 @@ dynamic = ["version"]
 description = "SicLang, the spec language, and sic, its toolchain"
 readme = "README.md"
 requires-python = ">=3.11"
-# sic is Apache-2.0; what it writes into a project is 0BSD (LICENSE-0BSD, docs/decisioni.md D42)
+# sic is Apache-2.0; what it writes into a project is 0BSD (LICENSE-0BSD, docs/decisions.md D42)
 license = "Apache-2.0"
 license-files = ["LICENSE", "LICENSE-0BSD"]
 dependencies = [
@@ -30,7 +29,7 @@ classifiers = [
 ]
 
 [tool.hatch.version]
-path = "tools/sic_packs.py"
+path = "tools/sic_project.py"
 
 [project.scripts]
 sic = "siclang.tools:main"

@@ -1,6 +1,6 @@
 """The reference interpreter behind the driver contract (targets/driver/contract.py).
 
-The same requests, JSON values and errors as the drivers the target packs generate, on
+The same requests, JSON values and errors as the drivers of a project's backend, on
 the reference interpreter, in this process: the oracle of sic verify
 (tools/sic_verify.py), of sic fix and of the screens' gate. Data in memory.
 """
