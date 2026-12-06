@@ -511,6 +511,8 @@ class Gen:
                 # Option<String> (a Text or a Date) against a literal: compare as &str
                 return f"({a}.as_deref() {op} Some({b}))"
             lo, ro = self.is_opt(l), self.is_opt(r) and not is_str(r)
+            if not lo and not ro:
+                a, b = self.numbers(l, r, a, b)
             if lo and not ro:
                 b = f"Some({b})"
             elif ro and not lo:
@@ -518,7 +520,7 @@ class Gen:
             return f"({a} {op} {b})"
         if op == "in":
             return f"{self.ex(r, env)}.contains(&{self.ex(l, env)})"
-        a, b = self.ex(l, env), self.ex(r, env)
+        a, b = self.numbers(l, r, self.ex(l, env), self.ex(r, env))
         lt = l.get("type") or {}
         if op in ("<", "<=", ">", ">="):
             for side, other in ((l, r), (r, l)):
@@ -537,6 +539,15 @@ class Gen:
             check = "in_time" if rt == "Timestamp" else "in_span"
             return f"{check}({a} {op} {b}, {rs_str(n.get('at') or '')})?"
         return f"({a} {op} {b})"
+
+    def numbers(self, l: dict, r: dict, a: str, b: str) -> tuple[str, str]:
+        """An Integer with a Decimal: the Integer as f64, as both are numbers."""
+        names = [(x.get("type") or {}).get("name") for x in (l, r)]
+        if names == ["Integer", "Decimal"]:
+            return f"({a} as f64)", b
+        if names == ["Decimal", "Integer"]:
+            return a, f"({b} as f64)"
+        return a, b
 
     def call(self, n: dict, env: dict) -> str:
         fn, args = n["fn"], n["args"]
@@ -677,7 +688,19 @@ class Gen:
             if ao != bo:
                 a, b = (a, f"Some({b})") if ao else (f"Some({a})", b)
             return f"(if {self.ex(node['if'], env)} {{ {a} }} else {{ {b} }})", ao or bo
-        return self.ex(node, env), self.is_opt(node)
+        code, opt = self.ex(node, env), self.is_opt(node)
+        if self.ci_type(node.get("type")) and not self.ci_type(t) and t["kind"] in ("scalar", "alias"):
+            # a case-insensitive text written where a plain text goes: the value, without the case rule
+            code = f"{code}.map(String::from)" if opt else f"String::from({code})"
+        return code, opt
+
+    def ci_type(self, t: dict | None) -> bool:
+        """t is a text compared without case (a CiText in Rust)."""
+        if not t:
+            return False
+        if t.get("kind") == "alias":
+            return self.is_ci_alias(t["name"])
+        return t.get("kind") == "scalar" and self.is_ci_alias(t.get("alias"))
 
     def entity_value(self, entity: str, values: dict, env: dict, at: str, state: str | None = None,
                      data: bool = False, names: dict | None = None) -> str:
@@ -819,6 +842,11 @@ class Gen:
                 out.append(f"{pad}events.push(Event::{s['event']}({s['event']}Event {{ {', '.join(parts)} }}));")
             elif op == "return":
                 value = self.read(s["read"], env) if "read" in s else self.ex(s["value"]["ast"], env)
+                out_t = getattr(self, "returns", None)
+                if "read" not in s and out_t and out_t["kind"] in ("scalar", "alias") \
+                        and self.ci_type(s["value"]["ast"].get("type")) and not self.ci_type(out_t):
+                    # a case-insensitive text returned as a plain text
+                    value = f"{value}.map(String::from)" if self.is_opt(s["value"]["ast"]) else f"String::from({value})"
                 out.append(f"{pad}return Ok({value});")
         return out
 
@@ -2045,7 +2073,9 @@ class Gen:
         L.append("    })")
         L.append("}")
         L.append(f"fn {fn}_steps(app: &mut App, ctx: &Ctx, input: &{name}Args, events: &mut Vec<Event>) -> Res<{out_t}> {{")
+        self.returns = op.get("output")
         L += self.steps(op["steps"], env, 1)
+        self.returns = None
         if out_t == "()":
             L.append("    Ok(())")
         else:
