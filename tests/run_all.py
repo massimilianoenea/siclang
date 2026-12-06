@@ -2,11 +2,11 @@
 examples. One line per check with its exit code and time; the output of a failing check
 is printed whole at the end. Exits 1 if any check fails.
 
-The checks need uv, Node.js, a Rust toolchain and, for the database cases, Postgres at
-SIC_DATABASE_URL (without it some checks start one with Docker, others skip Postgres).
+The checks need uv, Node.js (the shopping list's backend and the UIs) and, for the
+screens' gate, Chromium for Playwright (tools/gate).
 
 Usage: python3 tests/run_all.py [--only NAME ...] [--group N/M] [--keep DIR]
-  --only   run only these checks (check_targets, examples, ...)
+  --only   run only these checks (check_backend, examples, ...)
   --group  run the N-th of M groups of about the same length (for CI)
   --keep   write each check's output to DIR/<name>.txt
 """
@@ -22,17 +22,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-PY = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python",
-      "--with", "psycopg[binary]", "python"]
+PY = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "python"]
 
-# Minutes each takes in CI (4 cores), to split them into groups of about the same length.
+# Minutes each takes in CI (4 cores), to split them into groups of about the same length:
+# measured locally (December 2026) and scaled by 1.5, as the screens' gate is in CI.
 CHECKS = {
-    "check_screens_gate": 4, "check_targets": 5.6, "check_autofix": 0.5, "check_design": 2.5,
-    "examples": 3.3, "check_native": 2.5, "check_upgrade": 2.4, "check_ids": 2, "check_telemetry": 1.9,
-    "check_schedules": 1.5, "check_maps": 0.9, "check_drizzle": 0.5, "check_mutations": 0.5,
-    "check_concurrency": 0.4, "check_migrations": 0.4, "check_distribution": 0.1, "check_pack": 0.1,
-    "check_api_schema": 0.1, "check_sql": 0.1, "check_docs": 0.1, "check_screens": 0.1,
-    "check_variance": 1.8, "check_backend": 0.4,
+    "check_screens_gate": 3.9, "check_design": 2.5, "check_ids": 0.8, "check_backend": 0.6, "check_mutations": 0.5,
+    "examples": 0.4, "check_variance": 0.4, "check_autofix": 0.3, "check_distribution": 0.3, "check_docs": 0.3,
+    "check_maps": 0.1, "check_schedules": 0.1, "check_screens": 0.1,
 }
 
 

@@ -1,6 +1,6 @@
-"""A driver with text ids, for tests/check_ids.py: it runs another driver and
-gives its records ids like "t7" instead of 7, as a pack on a database with UUID or text
-keys would. Every id in a request goes back to the inner driver's integers; every id in
+"""A driver with text ids, for tests/check_ids.py and tests/check_backend.py: it runs
+another driver and gives its records ids like "t7" instead of 7, as a backend on a
+database with UUID or text keys would. Every id in a request goes back to the inner driver's integers; every id in
 an answer becomes text. The ready line says "ids": "text".
 
 Usage: python text_ids_driver.py PROJECT TOOLS COMMAND...   (sic verify starts it)

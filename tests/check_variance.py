@@ -1,35 +1,35 @@
 """How SicLang relates one type to another (variance), and that it does not change between
 releases: the rules are in docs/syntax.md, "How types relate".
 
-Three groups of cases, all on a copy of the shopping list with a module of its own:
+Two groups of cases, both on a copy of the shopping list with a module of its own:
 
 1. STATIC: one operation per case, through the compiler (in process, as `sic check`). Each
    case says the relation it tries (a value of type A where B is expected) and the verdict:
    accepted, or rejected with its code. A changed verdict fails the gate.
 2. AGREED: the accepted relations whose meaning depends on the value (a Text into an
    ItemName, a Decimal into an Integer field, a list into a set, an ItemName into a Text):
-   their examples say what happens, and `sic test` and `sic verify` check that the
-   interpreter, TypeScript and Rust do it the same way (Postgres too with SIC_DATABASE_URL).
-3. KNOWN: accepted relations that a target does not do yet, each with its issue. The gate
-   runs them and expects the target to fail as recorded; when one starts passing, the gate
-   says so, and the case moves to AGREED.
+   their examples say what happens. `sic test` checks that the interpreter does it, and
+   `sic verify` sends the examples and random sessions through the driver's wire, with
+   the reference interpreter as the backend (tests/reference_backend.py), so the values
+   keep their meaning as seeds, inputs and answers. A backend's runtime meets these
+   relations through its project's own examples and `sic verify`.
 
-Usage: python3 tests/check_variance.py [--static]   (needs uv, node and npm, cargo)
-  --static  only the compiler's verdicts (seconds, no target built)
+Usage: python3 tests/check_variance.py [--static]   (needs uv)
+  --static  only the compiler's verdicts
 """
 from __future__ import annotations
 
-import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import reference_backend as B  # noqa: E402
+
+B.under_uv(__file__)
+sys.path.insert(0, str(B.TOOLS))
 
 PRELUDE = """# Variance
 
@@ -232,7 +232,7 @@ STATIC = [
      "  - return:\n      all: Item\n      where: item.list == input.list", "list<ShoppingList>", "E0210"),
 ]
 
-# Accepted relations whose meaning depends on the value: every target does what the
+# Accepted relations whose meaning depends on the value: every backend does what the
 # examples say, as the interpreter does.
 AGREED = """# Variance at runtime
 
@@ -824,25 +824,8 @@ then:
 ```
 """
 
-# Accepted relations that a target does not do yet, each with its issue:
-# (case, issue, target, how it fails today: "build" or "examples", a whole module).
-# A case moves to AGREED when its issue is fixed. None today.
-KNOWN: list[tuple[str, int, str, str, str]] = []
-
-
-def sic(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with",
-                           "cel-python", "--with", "psycopg[binary]", "python", str(ROOT / "tools" / "sic.py"), *args],
-                          capture_output=True, text=True)
-
-
 def copy_project(tmp: Path, name: str) -> Path:
-    project = tmp / name
-    shutil.copytree(ROOT / "examples" / "shopping-list", project,
-                    ignore=shutil.ignore_patterns(".sic", "node_modules", "ui"))
-    manifest = project / "project.yaml"
-    manifest.write_text(manifest.read_text(encoding="utf-8").replace("\nui: ui\n", "\n"), encoding="utf-8")
-    return project
+    return B.copy("shopping-list", tmp / name)
 
 
 def static(project: Path) -> int:
@@ -879,30 +862,14 @@ def main() -> int:
 
     project = copy_project(tmp, "agreed")
     (project / "spec" / "variance.md").write_text(AGREED, encoding="utf-8")
-    r = sic("test", str(project))
+    r = B.sic("test", project)
     expect("sic test: the interpreter does what the examples say", r.returncode == 0 and " 0 failed" in r.stdout,
            r.stdout + r.stderr)
-    for target in ("typescript", "rust"):
-        r = sic("verify", str(project), "--target", target, "--sessions", "1", "--steps", "150")
-        out = r.stdout + r.stderr
-        expect(f"sic verify on {target}: the accepted relations mean the same as in the interpreter",
-               r.returncode == 0 and "FAIL" not in out, out)
-        print("\n".join("     " + line[5:] for line in out.splitlines() if line.startswith("OK   ")), flush=True)
-
-    for i, (case, issue, target, how, spec) in enumerate(KNOWN):
-        project = copy_project(tmp, f"known-{i}")
-        (project / "spec" / "variance.md").write_text(spec, encoding="utf-8")
-        r = sic("test", str(project))
-        expect(f"known {case}: the interpreter does what the example says", r.returncode == 0 and " 0 failed" in r.stdout,
-               r.stdout + r.stderr)
-        r = sic("verify", str(project), "--target", target, "--sessions", "0")
-        out = r.stdout + r.stderr
-        failed = "FAIL" in out and ((how == "build" and "build" in out.split("FAIL", 1)[1][:40]) or
-                                    (how == "examples" and "examples" in out.split("FAIL", 1)[1][:60]))
-        if r.returncode == 0 and "FAIL" not in out:
-            expect(f"known {case} (#{issue}) now passes on {target}: move it from KNOWN to AGREED", False, out)
-        else:
-            expect(f"known {case} (#{issue}): {target} still fails its {how}, as recorded", failed, out)
+    r = B.sic("verify", project, "--sessions", "1", "--steps", "150")
+    out = r.stdout + r.stderr
+    expect("sic verify through the driver's wire: the accepted relations keep their meaning",
+           r.returncode == 0 and "FAIL" not in out and "OK   memory: the spec's examples" in out, out)
+    print("\n".join("     " + line[5:] for line in out.splitlines() if line.startswith("OK   ")), flush=True)
     shutil.rmtree(tmp, ignore_errors=True)
     return 1 if bad else 0
 
