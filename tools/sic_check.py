@@ -455,6 +455,9 @@ class Checker:
         t = self.infer(ast, env, guards)
         if want is not None:
             self.assign(want, t, what)
+            values = self.p.enum_values(want.solid())
+            if values is not None and ast[0] == "lit" and ast[1] == "string" and ast[2] not in values:
+                self.err("E0241", f"'{ast[2]}' is not one of {', '.join(values)}")
         if any(self.maps.values()):
             self.err("E0210", "a map is a value of a type with fields: write it where one is expected "
                      "(a field in set, an input, a side of ==)")
@@ -546,18 +549,20 @@ class Checker:
         if k == "bin":
             return self.binary(n, env, guards)
         if k == "not":
-            self.infer(n[1], env, guards)
+            self.boolean(self.infer(n[1], env, guards), "!")
             return BOOL
         if k == "neg":
             t = self.infer(n[1], env, guards)
             self.need_value(t, n[1])
+            if t.kind != "any" and t.solid() != DURATION and not (t.kind == "scalar" and CATEGORY.get(t.name) == "number"):
+                self.err("E0210", f"'-' applies to a number or a Duration, not to {t.solid().show()}")
             return t
         if k == "cond":
             pos, neg = facts(n[1])
-            self.infer(n[1], env, guards)
+            self.boolean(self.infer(n[1], env, guards), "the condition of ? :")
             a = self.infer(n[2], env, guards | pos)
-            self.infer(n[3], env, guards | neg)
-            return a
+            b = self.infer(n[3], env, guards | neg)
+            return self.branches(a, b)
         if k == "map":
             entries, bad = [], []
             for key, value in n[1]:
@@ -580,7 +585,12 @@ class Checker:
             if any(t.kind == "map" for t in items):
                 return Ty("list", elem=items[0], fields=tuple(("", t) for t in items))
             known = [t for t in items if t.kind not in ("any", "null")]
-            return Ty("list", elem=known[0] if known else ANY)
+            for t in known[1:]:
+                if not (compatible(known[0], t) or compatible(t, known[0])):
+                    self.err("E0210", f"a list mixes {known[0].show()} and {t.show()}: its elements have one type")
+                    break
+            elem = next((t for t in known if t.kind == "scalar" and t.name == "Decimal"), known[0] if known else ANY)
+            return Ty("list", elem=elem)
         if k == "call":
             return self.call(n, env, guards)
         if k == "mcall":
@@ -616,8 +626,8 @@ class Checker:
         op, left, right = n[1], n[2], n[3]
         if op in ("&&", "||"):
             pos, neg = facts(left)
-            self.infer(left, env, guards)
-            self.infer(right, env, guards | (pos if op == "&&" else neg))
+            self.boolean(self.infer(left, env, guards), op)
+            self.boolean(self.infer(right, env, guards | (pos if op == "&&" else neg)), op)
             return BOOL
         lt = self.infer(left, env, guards)
         rt = self.infer(right, env, guards)
@@ -638,28 +648,81 @@ class Checker:
                     self.err("E0241", f"'{other[2]}' is not one of {', '.join(values)}")
             return BOOL
         if op == "in":
+            r = rt.solid()
+            if r.kind not in ("list", "any"):
+                self.err("E0210", f"'in' looks for a value in a list, not in {r.show()}")
+            elif r.kind == "list" and r.elem is not None:
+                self.comparable("in", lt, r.elem, left, ("list",))
             return BOOL
         self.need_value(lt, left)
         self.need_value(rt, right)
         if op in ("<", "<=", ">", ">="):
             self.comparable(op, lt, rt, left, right)
             return BOOL
-        if lt.kind == "list":
+        return self.arithmetic(op, lt, rt)
+
+    def arithmetic(self, op, lt: Ty, rt: Ty) -> Ty:
+        """`+ - * / %`: numbers with numbers, a text + a text, a list + a list of the
+        same elements, instants and durations as in docs/syntax.md. Integer with Decimal is
+        Decimal."""
+        a, b = lt.solid(), rt.solid()
+        if "any" in (a.kind, b.kind):
+            return a if b.kind == "any" else b if a.kind == "any" else a
+        if a.kind == "list":
+            if op != "+" or b.kind != "list" or not (compatible(a, b) or compatible(b, a)):
+                self.err("E0210", f"'{op}' between {a.show()} and {b.show()}: a list adds (+) a list of the same elements")
             return lt
-        if lt.solid() == TIME and rt.solid() == DURATION:
+        if a == TIME and b == DURATION and op in ("+", "-"):
             return TIME
-        if op == "+" and lt.solid() == DURATION and rt.solid() == TIME:
+        if op == "+" and a == DURATION and b == TIME:
             return TIME
-        if op == "-" and lt.solid() == TIME and rt.solid() == TIME:
+        if op == "-" and a == TIME and b == TIME:
             return DURATION
-        return lt.solid()
+        if a == DURATION and b == DURATION and op in ("+", "-"):
+            return a
+        ca, cb = (CATEGORY.get(t.name) if t.kind == "scalar" else None for t in (a, b))
+        if ca == cb == "number":
+            return Ty("scalar", "Decimal") if "Decimal" in (a.name, b.name) else a
+        if ca == cb == "text" and op == "+":
+            return a
+        self.err("E0210", f"'{op}' between {a.show()} and {b.show()}")
+        return a
+
+    def boolean(self, t: Ty, where: str):
+        if t.kind != "any" and not (t.solid() == BOOL):
+            self.err("E0210", f"{where} needs a Boolean, got {t.show()}")
+
+    def branches(self, a: Ty, b: Ty) -> Ty:
+        """The type of `c ? a : b`: both branches of one type; a null branch makes it optional."""
+        if a.kind == "null" and b.kind not in ("any", "null", "map"):
+            return replace(b, opt=True)
+        if b.kind == "null" and a.kind not in ("any", "null", "map"):
+            return replace(a, opt=True)
+        if "any" in (a.kind, b.kind) or "map" in (a.kind, b.kind) or "null" in (a.kind, b.kind):
+            return a
+        x, y = a.solid(), b.solid()
+        if not (compatible(x, y) or compatible(y, x)):
+            self.err("E0210", f"the two branches of ? : are {x.show()} and {y.show()}: they have one type")
+            return a
+        wide = y if y.kind == "scalar" and y.name == "Decimal" else x
+        return replace(wide, opt=a.opt or b.opt)
 
     def comparable(self, op, lt: Ty, rt: Ty, left, right):
-        """Two scalars compared with == or an order: of the same kind (a Date is not a
+        """Two values compared with ==, an order or in: of the same type (a Date is not a
         Timestamp, a number is not a text). A text literal written as a date or an instant
         ("2026-12-05", "2026-12-05T09:00:00Z") stands for one."""
         a, b = lt.solid(), rt.solid()
-        if a.kind != "scalar" or b.kind != "scalar" or compatible(a, b):
+        if "any" in (a.kind, b.kind) or "null" in (a.kind, b.kind) or "map" in (a.kind, b.kind):
+            return
+        if a.kind != "scalar" or b.kind != "scalar":
+            text = lambda t: t.kind == "scalar" and CATEGORY.get(t.name) == "text"  # noqa: E731
+            if (a.kind == "enum" and text(b)) or (b.kind == "enum" and text(a)) or \
+                    (a.kind == b.kind and a.kind not in ("record",) and compatible(a, b) and compatible(b, a)) or \
+                    a.kind == b.kind == "record":
+                return
+            self.err("E0210", f"'{op}' compares {a.show()} with {b.show()}")
+            return
+        if compatible(a, b):
             return
         for side, other in ((a, right), (b, left)):
             if other[0] == "lit" and other[1] == "string" and \
@@ -747,6 +810,7 @@ class Checker:
             body = self.infer(args[1], {**env, args[0][1]: elem}, guards)
             if name == "map":
                 return Ty("list", elem=body)
+            self.boolean(body, f"the expression of .{name}()")
             return ot if name == "filter" else BOOL
         types = [self.infer(a, env, guards) for a in args]
         if name == "size":

@@ -601,6 +601,50 @@ of the expression (D48).
 - `one` returns `null` if it finds nothing: you check it with `existing != null`.
 - To empty a field you use `clear`, never an assignment to `null`.
 
+### How types relate
+
+A value goes where a type is expected (a field in `set` or `create`, an input, the
+argument of a rule or a `logic`, a field of an event, the returned value, a side of `==`)
+when the compiler can tell it is of that type, or when that type only adds constraints,
+which are then checked on the value. Where a type is expected, a value of:
+
+| Value | Where it goes | Where it is E0210 (E0221 for `T?`) |
+| --- | --- | --- |
+| a named type (`ItemName` over `Text`) | its base type and every type over the same base, both ways; the constraints are checked on the value (`invalid_input`) | a type over another base |
+| `Integer` | `Decimal`, and a `Decimal` goes where an `Integer` goes if it has no fraction | `Text`, `Boolean` |
+| `Date` | `Date` | `Timestamp` (and back) |
+| `T` | `T?` | |
+| `T?` | `T` after `has()` or `!= null` | `T` without a guard (E0221) |
+| `null` | `T?` (in `set` it empties the field: write it with `clear`) | `T` |
+| an entity, a type with fields, an enumeration | the same name | another name, even with the same fields or values |
+| a map | the type with fields its place expects (D48) | anything else |
+| `Text` | an enumeration, checked on the value; a text literal that is not a value is E0241 | |
+| an enumeration | the same enumeration | `Text` |
+| `list<A>` | `list<B>` and `many<B>` when `A` goes where `B` goes (a `many` drops repetitions) | `list<B>` when `A` does not go where `B` goes |
+
+Inside an expression:
+
+- `==`, `!=`, the orders and `in` compare values of one type: an `Integer` with a `Decimal`,
+  an enumeration with a `Text`, a `Date` or a `Timestamp` with a text written as one.
+  Two different entities, two different enumerations, a number with a text are E0210.
+- `+ - * / %` work on numbers (an `Integer` with a `Decimal` gives a `Decimal`, an
+  `Integer` divided by an `Integer` stays an `Integer`); `+` also joins two texts and two
+  lists of the same elements; `Timestamp ± Duration`, `Timestamp - Timestamp` and
+  `Duration ± Duration` as above. `Text + Integer`, `Date + Duration` are E0210.
+- `!`, `&&`, `||`, the condition of `? :` and the expression of `all`, `exists`,
+  `exists_one` and `filter` are `Boolean`. The two branches of `? :` are of one type (a
+  `null` branch makes it optional), and so are the elements of a list.
+- `case: insensitive` belongs to the type, not to the value: an `ItemName` written into
+  a `Text` field is compared with its case, and a `Text` passed to a parameter of type
+  `ItemName` is compared without it. The argument of a rule is not checked against the
+  constraints of its parameter.
+
+`tests/check_variance.py` keeps these rules: it runs each relation through the compiler,
+and the accepted ones whose meaning depends on the value through the interpreter and
+every target. Still open:
+[a `Decimal` into an `Integer`, a `Text` into an enumeration](https://github.com/massimilianoenea/siclang/issues/34)
+and [a value returned or emitted that its output or event field does not allow](https://github.com/massimilianoenea/siclang/issues/35).
+
 ## Compiler checks
 
 `tools/sic.py check` performs all the checks below. First it checks the shape
@@ -629,7 +673,7 @@ verifies that each one is reported with its code.
 | E0207 | A reference points to a deletable entity without `on_delete` |
 | E0208 | Required field not assigned in a creation, an event, a call or a value with fields |
 | E0209 | `clear` on a non-optional field |
-| E0210 | Wrong type; a comparison between different types (a `Date` with a `Timestamp`); a text method on a non-text; `date()` on anything other than an instant or a date written `YYYY-MM-DD`; a map where the context does not expect a type with fields |
+| E0210 | Wrong type; a comparison between different types (a `Date` with a `Timestamp`); a text method on a non-text; `date()` on anything other than an instant or a date written `YYYY-MM-DD`; a map where the context does not expect a type with fields; an operator, a condition, a branch of `? :` or an element of a list of the wrong type (see [How types relate](#how-types-relate)) |
 | E0215 | `one` used where no `unique` constraint guarantees a single result |
 | E0216 | `create: User` in an operation: users come from the project's login (in `given` they are created) |
 | E0217 | `me:` on a field that is not a required `User`, without its `unique`, or in more than one entity |

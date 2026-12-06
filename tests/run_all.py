@@ -32,6 +32,7 @@ CHECKS = {
     "check_schedules": 1.5, "check_maps": 0.9, "check_drizzle": 0.5, "check_mutations": 0.5,
     "check_concurrency": 0.4, "check_migrations": 0.4, "check_distribution": 0.1, "check_pack": 0.1,
     "check_api_schema": 0.1, "check_sql": 0.1, "check_docs": 0.1, "check_screens": 0.1,
+    "check_variance": 1.8,
 }
 
 

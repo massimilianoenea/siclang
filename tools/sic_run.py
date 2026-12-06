@@ -261,7 +261,7 @@ class Interpreter:
                 raise SpecError("invalid_input", f"{where} is not text")
             if name == "Email" and not re.match(r"^[^@\s]+@[^@\s]+$", value):
                 raise SpecError("invalid_input", f"{where} is not an email")
-            return value
+            return str(value)  # a plain text: case: insensitive belongs to the type, not to the value
         if name == "Integer":
             if isinstance(value, bool) or not isinstance(value, int) or abs(value) > MAX_INT:
                 raise SpecError("invalid_input", f"{where} is not an integer")
@@ -291,6 +291,15 @@ class Interpreter:
             if not isinstance(value, timedelta):
                 raise SpecError("invalid_input", f"{where} is not a duration")
         return value
+
+    def cased(self, spec: dict, value):
+        """A text passed to a parameter declared `case: insensitive` (or of such a type) is
+        compared without case inside, as the parameter's type says: the targets type it so."""
+        t = spec.get("type") or {}
+        ci = (spec.get("constraints") or {}).get("case") == "insensitive" or (
+            t.get("kind") == "alias"
+            and (self.ir["types"][t["name"]].get("constraints") or {}).get("case") == "insensitive")
+        return CIText(value) if ci and isinstance(value, str) else value
 
     def constrain(self, value, c: dict, where):
         if not c or value is None:
@@ -375,7 +384,8 @@ class Interpreter:
         if k == "rule":
             rule = self.ir["rules"][n["name"]]
             args = [self.ev(a, env) for a in n["args"]]
-            local = {"me": env.get("me"), "now": env.get("now"), **dict(zip(rule["params"], args))}
+            local = {"me": env.get("me"), "now": env.get("now"),
+                     **{p: self.cased(spec, a) for (p, spec), a in zip(rule["params"].items(), args)}}
             return bool(self.eval(rule["expr"], local))
         if k == "logic":
             return self.logic(n["name"], [self.ev(a, env) for a in n["args"]], env)
@@ -708,7 +718,7 @@ class Interpreter:
             elif op == "emit":
                 decl = self.ir["events"][s["event"]]
                 payload = {f: located(decl["fields"][f].get("at"), lambda f=f, e=e: self.coerce(
-                               decl["fields"][f]["type"], self.eval(e, env), None, f))
+                               decl["fields"][f]["type"], self.eval(e, env), decl["fields"][f].get("constraints"), f))
                            for f, e in s["with"].items()}
                 self.events.append((s["event"], payload))
             elif op == "return":
