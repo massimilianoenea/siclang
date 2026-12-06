@@ -12,7 +12,7 @@ A command is a string, split into words as a POSIX shell splits them (shlex: quo
 backslashes, but no pipes, variables or globs: nothing runs through a shell), or the
 list of its words. Every command runs in the project's folder, with the environment sic
 runs with plus SIC_IR, the absolute path of the IR sic wrote for this run (JSON, in the
-project's .sic/). The drivers also get SIC_DRIVER=1 and SIC_DRIVER_OUT (docs/driver.md).
+project's .sic/). The drivers also get SIC_DRIVER=1 and SIC_DRIVER_OUT (docs/native.md).
 What the commands are, and which language and libraries they start, is the project's
 choice: sic only runs them.
 """
