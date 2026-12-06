@@ -222,6 +222,7 @@ class Served:
         """Reads the data after the screen, in the reference's ids, and stops."""
         try:
             srv = self.dump()
+            self.ids.forget(ref_after or {}, srv)
             self.ids.learn(ref_after or {}, srv)
             self.after = self.ids.dump(srv)
         finally:

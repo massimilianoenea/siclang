@@ -1055,8 +1055,23 @@ class Ids:
         return answer
 
     def learn(self, ref: dict, srv: dict) -> None:
-        """Pairs the records the two sides made since the last time; forgets the pairs whose
-        records are gone from both."""
+        """Pairs the records the two sides made since the last time. The pairs of records
+        gone from both stay until forget: an answer may still name them (a record a query
+        returned before a call run together with it deleted it)."""
+        if not isinstance(ref, dict) or not isinstance(srv, dict):
+            return
+        while True:
+            paired = 0
+            for entity in self.ents:
+                paired += self._pair(entity, ref.get(entity) or [], srv.get(entity) or [], by_order=False)
+            if not paired:
+                break
+        for entity in self.ents:
+            self._pair(entity, ref.get(entity) or [], srv.get(entity) or [], by_order=True)
+
+    def forget(self, ref: dict, srv: dict) -> None:
+        """Drops the pairs whose records are gone from both sides' data: a store may give
+        a deleted record's id to a new one."""
         if not isinstance(ref, dict) or not isinstance(srv, dict):
             return
         for entity in self.ents:
@@ -1066,15 +1081,7 @@ class Ids:
             for i, j in list(pairs.items()):
                 if i not in r_ids and j not in s_ids:
                     del pairs[i]
-                    self.ref[entity].pop(j, None)
-        while True:
-            paired = 0
-            for entity in self.ents:
-                paired += self._pair(entity, ref.get(entity) or [], srv.get(entity) or [], by_order=False)
-            if not paired:
-                break
-        for entity in self.ents:
-            self._pair(entity, ref.get(entity) or [], srv.get(entity) or [], by_order=True)
+                    self.ref.setdefault(entity, {}).pop(j, None)
 
     def _pair(self, entity: str, ref: list, srv: list, by_order: bool) -> int:
         pairs, back = self.srv.setdefault(entity, {}), self.ref.setdefault(entity, {})
@@ -1143,10 +1150,12 @@ def exchange(server, ids: Ids, step, ref_dump: dict):
         raw = server.send(step)
         shown = server.sent[-1]
     dump = server.send(DUMP)
-    if isinstance(dump.get("ok"), dict):
-        ids.learn(ref_dump, dump["ok"])
-        dump = {"ok": ids.dump(dump["ok"])}
-    return ids.answer(shown, raw), dump
+    if not isinstance(dump.get("ok"), dict):
+        return ids.answer(shown, raw), dump
+    ids.learn(ref_dump, dump["ok"])
+    answer = ids.answer(shown, raw)  # before forget: it may name a record the request deleted
+    ids.forget(ref_dump, dump["ok"])
+    return answer, {"ok": ids.dump(dump["ok"])}
 
 
 def by_id(dump):
@@ -1357,8 +1366,11 @@ def together(i: int, step: Step, reference, server, ids: Ids, props: Properties)
         got_dump = s_dump
         if isinstance(s_dump.get("ok"), dict):
             trial.learn(e_dump, s_dump["ok"])
-            got_dump = {"ok": trial.dump(s_dump["ok"])}
+        # the answers before forget: one may name a record another call of the batch deleted
         got = [trial.answer(s, a) for s, a in zip(inner, answers)]
+        if isinstance(s_dump.get("ok"), dict):
+            trial.forget(e_dump, s_dump["ok"])
+            got_dump = {"ok": trial.dump(s_dump["ok"])}
         wrong = next((k for k in rest if not agree(expected[k], got[k], loose_for(props.ir, inner[k]))), None)
         if wrong is None and got_dump == {"ok": by_id(e_dump)}:
             ids.srv, ids.ref = trial.srv, trial.ref
