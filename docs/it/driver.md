@@ -123,7 +123,7 @@ Postgres la pagina la taglia il database quando sa dire tutta la lettura
 
 I codici sono quelli della IR (ogni operazione elenca i suoi in `errors`: quelli che la
 specifica dichiara, come `already_member`, e quelli del linguaggio, `forbidden`,
-`not_found`, `conflict`, `invalid_transition`, `restricted`, `internal`), più tre del
+`not_found`, `conflict`, `invalid_transition`, `restricted`, `invalid_output`, `internal`), più tre del
 driver: `invalid_input` quando un valore non è del suo tipo, `unauthenticated` per un
 utente che non è un `User`, `no_such_call` per un nome che l'applicazione non ha. In più
 `retry`: le chiamate girano insieme, ognuna nella sua transazione serializzabile, e
@@ -164,7 +164,7 @@ I due esempi hanno scelto HTTP, con le stesse rotte:
 Le rotte sono `POST /operations/<Nome>`, `POST /queries/<Nome>` e `POST
 /allowed/<Nome>`, con l'input nel corpo; gli errori sono `{"error", "detail"}` con uno
 stato per codice (400 per `invalid_input`, 401 per `unauthenticated` e per `forbidden`
-senza utente, 403, 404, 409, 422 per gli errori dichiarati, 500). L'interfaccia è tipata
+senza utente, 403, 404, 409, 422 per gli errori dichiarati, 500 per `internal` e `invalid_output`). L'interfaccia è tipata
 da `ui/openapi.json`, che descrive queste rotte ed è un file del progetto come loro.
 
 ## La verifica

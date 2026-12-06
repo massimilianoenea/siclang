@@ -319,6 +319,8 @@ class Gen:
         if k == "entity":
             return names[value]
         if k == "list":
+            if not value:  # an empty list: Rust needs its element type
+                return f"Vec::<{self.rust_type(t['of'], raw=True)}>::new()"
             return "vec![" + ", ".join(self.raw_literal(t["of"], x, names) for x in value) + "]"
         if k == "struct":
             fields = self.ir["types"][t["name"]]["fields"]
@@ -338,6 +340,8 @@ class Gen:
         if k == "entity":
             return names[value]
         if k == "list":
+            if not value:  # an empty list: Rust needs its element type
+                return f"Vec::<{self.rust_type(t['of'], raw=True)}>::new()"
             return "vec![" + ", ".join(self.value_literal(t["of"], x, names) for x in value) + "]"
         if k == "struct":
             fields = self.ir["types"][t["name"]]["fields"]
@@ -409,10 +413,20 @@ class Gen:
             return f"!({self.ex(n['of'], env)})"
         if k == "neg":
             return f"-({self.ex(n['of'], env)})"
-        if k == "cond":
-            return f"(if {self.ex(n['if'], env)} {{ {self.ex(n['then'], env)} }} else {{ {self.ex(n['else'], env)} }})"
+        if k == "cond":  # both branches of the node's type (an ItemName and a Text: a Text)
+            t = n.get("type") or {}
+            branches = []
+            for b in (n["then"], n["else"]):
+                if b.get("k") == "lit" and b.get("value") is None:
+                    branches.append("None")
+                    continue
+                code = self.convert(self.ex(b, env), b.get("type"), t, self.is_opt(b))
+                branches.append(f"Some({code})" if t.get("optional") and not self.is_opt(b) else code)
+            return f"(if {self.ex(n['if'], env)} {{ {branches[0]} }} else {{ {branches[1]} }})"
         if k == "list":
-            return "vec![" + ", ".join(self.ex(a, env) for a in n["items"]) + "]"
+            of = (n.get("type") or {}).get("of")
+            return "vec![" + ", ".join(self.convert(self.ex(a, env), a.get("type"), of, self.is_opt(a))
+                                      for a in n["items"]) + "]"
         if k == "struct":  # a value of a type with fields written in the expression (D48), each field checked
             name = n["type"]["name"]
             parts = []
@@ -429,11 +443,15 @@ class Gen:
             return f"{self.ex(n['of'], env)}[({self.ex(n['key'], env)}) as usize].clone()"
         if k == "call":
             return self.call(n, env)
-        if k == "rule":
-            args = "".join(", " + self.ex(a, env) for a in n["args"])
-            return f"{n['name']}(app, ctx{args})?"
+        if k == "rule":  # rule_<name>: a query LongLabel and a rule long_label do not meet
+            params = list(self.ir["rules"][n["name"]]["params"].values())
+            args = "".join(", " + self.convert(self.ex(a, env), a.get("type"), s["type"], self.is_opt(a))
+                           for a, s in zip(n["args"], params))
+            return f"rule_{n['name']}(app, ctx{args})?"
         if k == "logic":
-            args = "".join(", " + self.ex(a, env) for a in n["args"])
+            params = list(self.ir["logic"][n["name"]]["input"].values())
+            args = "".join(", " + self.convert(self.ex(a, env), a.get("type"), s["type"], self.is_opt(a))
+                           for a, s in zip(n["args"], params))
             return f"{snake(n['name'])}(app, ctx{args})?"
         if k == "integration":
             decl = self.ir["integrations"][n["integration"]]
@@ -511,15 +529,16 @@ class Gen:
                 # Option<String> (a Text or a Date) against a literal: compare as &str
                 return f"({a}.as_deref() {op} Some({b}))"
             lo, ro = self.is_opt(l), self.is_opt(r) and not is_str(r)
-            if not lo and not ro:
-                a, b = self.numbers(l, r, a, b)
+            a, b = self.numbers(l, r, a, b, lo, ro)
+            a, b = self.texts(l, r, a, b, lo, ro)
             if lo and not ro:
                 b = f"Some({b})"
             elif ro and not lo:
                 a = f"Some({a})"
             return f"({a} {op} {b})"
         if op == "in":
-            return f"{self.ex(r, env)}.contains(&{self.ex(l, env)})"
+            of = (r.get("type") or {}).get("of")
+            return f"{self.ex(r, env)}.contains(&{self.convert(self.ex(l, env), l.get('type'), of, self.is_opt(l))})"
         a, b = self.numbers(l, r, self.ex(l, env), self.ex(r, env))
         lt = l.get("type") or {}
         if op in ("<", "<=", ">", ">="):
@@ -540,13 +559,35 @@ class Gen:
             return f"{check}({a} {op} {b}, {rs_str(n.get('at') or '')})?"
         return f"({a} {op} {b})"
 
-    def numbers(self, l: dict, r: dict, a: str, b: str) -> tuple[str, str]:
+    def texts(self, l: dict, r: dict, a: str, b: str, lo: bool = False, ro: bool = False) -> tuple[str, str]:
+        """An enumeration with a text: the enumeration as its text (D50), in a list too; an
+        ItemName with a Text: the Text as an ItemName, so the case is ignored, as in the
+        other targets."""
+        sa, sb = self.shape(l.get("type")), self.shape(r.get("type"))
+
+        def has_enum(x):
+            return isinstance(x, tuple) and (x[0] == "enum" or has_enum(x[1]))
+
+        def has_text(x):
+            return x in ("text", "ci") or (isinstance(x, tuple) and x[0] == "list" and has_text(x[1]))
+
+        if has_enum(sa) and has_text(sb):
+            return self.convert(a, l.get("type"), r.get("type"), lo), b
+        if has_enum(sb) and has_text(sa):
+            return a, self.convert(b, r.get("type"), l.get("type"), ro)
+        if sa == "ci" and sb == "text" and not ro:
+            return a, f"CiText::from({b})"
+        if sb == "ci" and sa == "text" and not lo:
+            return f"CiText::from({a})", b
+        return a, b
+
+    def numbers(self, l: dict, r: dict, a: str, b: str, lo: bool = False, ro: bool = False) -> tuple[str, str]:
         """An Integer with a Decimal: the Integer as f64, as both are numbers."""
         names = [(x.get("type") or {}).get("name") for x in (l, r)]
         if names == ["Integer", "Decimal"]:
-            return f"({a} as f64)", b
+            return (f"{a}.map(|x_| x_ as f64)" if lo else f"({a} as f64)"), b
         if names == ["Decimal", "Integer"]:
-            return a, f"({b} as f64)"
+            return a, (f"{b}.map(|x_| x_ as f64)" if ro else f"({b} as f64)")
         return a, b
 
     def call(self, n: dict, env: dict) -> str:
@@ -689,18 +730,62 @@ class Gen:
                 a, b = (a, f"Some({b})") if ao else (f"Some({a})", b)
             return f"(if {self.ex(node['if'], env)} {{ {a} }} else {{ {b} }})", ao or bo
         code, opt = self.ex(node, env), self.is_opt(node)
-        if self.ci_type(node.get("type")) and not self.ci_type(t) and t["kind"] in ("scalar", "alias"):
-            # a case-insensitive text written where a plain text goes: the value, without the case rule
-            code = f"{code}.map(String::from)" if opt else f"String::from({code})"
-        return code, opt
+        return self.convert(code, node.get("type"), t, opt), opt
 
-    def ci_type(self, t: dict | None) -> bool:
-        """t is a text compared without case (a CiText in Rust)."""
+    def shape(self, t: dict | None):
+        """What a value of type t is in Rust, for convert: ci (CiText), text (String),
+        int, dec, ("enum", rust name), ("list", shape of the elements), or None."""
         if not t:
-            return False
-        if t.get("kind") == "alias":
-            return self.is_ci_alias(t["name"])
-        return t.get("kind") == "scalar" and self.is_ci_alias(t.get("alias"))
+            return None
+        k = t.get("kind")
+        if k == "alias":
+            return "ci" if self.is_ci_alias(t["name"]) else self.shape(self.ir["types"][t["name"]]["base"])
+        if k == "scalar":
+            if self.is_ci_alias(t.get("alias")):
+                return "ci"
+            return {"Text": "text", "Email": "text", "Integer": "int", "Decimal": "dec"}.get(t["name"])
+        if k == "enum":
+            return ("enum", self.enum_rust(t["name"]))
+        if k == "list":
+            inner = self.shape(t.get("of"))
+            return ("list", inner) if inner else None
+        return None
+
+    def convert(self, code: str, got: dict | None, want: dict | None, opt: bool) -> str:
+        """code, a value of type got (an Option if opt), as a value of type want: an ItemName
+        as a Text and back, an Integer as a Decimal, and the conversions that check the value
+        (D50): a Decimal as an Integer, a Text as an enumeration, element by element in a list."""
+        conv = self.converter(self.shape(got), self.shape(want))
+        if conv is None:
+            return code
+        if opt:
+            return f"(match {code} {{ Some(x_) => Some({conv('x_')}), None => None }})"
+        return conv(code)
+
+    def converter(self, a, b):
+        """A function from Rust code of shape a to code of shape b, or None when they are one."""
+        if a is None or b is None or a == b:
+            return None
+        if b == "text" and a == "ci":
+            return lambda v: f"String::from({v})"
+        if b == "ci" and a == "text":
+            return lambda v: f"CiText::from({v})"
+        if b in ("text", "ci") and isinstance(a, tuple) and a[0] == "enum":
+            wrap = "CiText::from" if b == "ci" else "String::from"
+            return lambda v: f"{wrap}({v}.as_str())"
+        if isinstance(b, tuple) and b[0] == "enum" and a in ("text", "ci"):
+            return lambda v: f"{b[1]}::parse(&String::from({v}))?"
+        if b == "dec" and a == "int":
+            return lambda v: f"(({v}) as f64)"
+        if b == "int" and a == "dec":
+            return lambda v: f"whole({v})?"
+        if isinstance(a, tuple) and isinstance(b, tuple) and a[0] == b[0] == "list":
+            inner = self.converter(a[1], b[1])
+            if inner is None:
+                return None
+            return lambda v: (f"{v}.into_iter().map(|e_| -> Res<_> {{ Ok({inner('e_')}) }})"
+                              f".collect::<Res<Vec<_>>>()?")
+        return None
 
     def entity_value(self, entity: str, values: dict, env: dict, at: str, state: str | None = None,
                      data: bool = False, names: dict | None = None) -> str:
@@ -832,9 +917,13 @@ class Gen:
                 ev = self.ir["events"][s["event"]]
                 parts = []
                 for f, e in s["with"].items():
-                    v, _ = self.slot(ev["fields"][f]["type"], e["ast"], env)
-                    if ev["fields"][f]["type"].get("optional") and not self.is_opt(e["ast"]):
-                        v = f"Some({v})"
+                    spec = ev["fields"][f]
+                    v, v_opt = self.slot(spec["type"], e["ast"], env)
+                    if spec["type"].get("optional") and not v_opt:
+                        v, v_opt = f"Some({v})", True
+                    if f in (s.get("check") or []):  # the event's type checks the value: invalid_output (D51)
+                        checked = self.check(spec["type"], spec.get("constraints"), "v_", v_opt, rs_str(f))
+                        v = f"outgoing(&{rs_str(spec.get('at') or s['at'])}, (|| -> Res<_> {{ let v_ = {v}; Ok({checked}) }})())?"
                     parts.append(f"{field(f)}: {v}")
                 for f, spec in ev["fields"].items():
                     if f not in s["with"]:
@@ -843,10 +932,18 @@ class Gen:
             elif op == "return":
                 value = self.read(s["read"], env) if "read" in s else self.ex(s["value"]["ast"], env)
                 out_t = getattr(self, "returns", None)
-                if "read" not in s and out_t and out_t["kind"] in ("scalar", "alias") \
-                        and self.ci_type(s["value"]["ast"].get("type")) and not self.ci_type(out_t):
-                    # a case-insensitive text returned as a plain text
-                    value = f"{value}.map(String::from)" if self.is_opt(s["value"]["ast"]) else f"String::from({value})"
+                if "read" not in s and out_t:
+                    node = s["value"]["ast"]
+                    if node.get("k") == "lit" and node.get("value") is None:
+                        value = "None"
+                    else:
+                        opt = self.is_opt(node)
+                        value = self.convert(value, node.get("type"), out_t, opt)
+                        if out_t.get("optional") and not opt:
+                            value, opt = f"Some({value})", True
+                        if s.get("check"):  # the output's type checks the value: invalid_output (D51)
+                            checked = self.check(out_t, None, "v_", opt, rs_str("output"))
+                            value = (f"outgoing(&{rs_str(s['at'])}, (|| -> Res<_> {{ let v_ = {value}; Ok({checked}) }})())?")
                 out.append(f"{pad}return Ok({value});")
         return out
 
@@ -1940,7 +2037,7 @@ class Gen:
             params = "".join(f", {var(p)}: {self.rust_type(s['type'])}" for p, s in r["params"].items())
             env = {**base_env, **{p: (var(p), bool(s["type"].get("optional"))) for p, s in r["params"].items()}}
             L.append(f"// {r['at']}: rule {name}")
-            L.append(f"pub fn {name}(app: &App, ctx: &Ctx{params}) -> Res<bool> {{")
+            L.append(f"pub fn rule_{name}(app: &App, ctx: &Ctx{params}) -> Res<bool> {{")
             L.append(f"    Ok({self.ex(r['expr']['ast'], env)})")
             L.append("}")
             L.append("")

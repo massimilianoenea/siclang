@@ -59,6 +59,17 @@ export async function located<T>(at: string, f: () => Promise<T> | T): Promise<T
   }
 }
 
+/** f() checks a value an operation returns or emits: a value that does not fit its type is
+ * the specification's fault, not the caller's, so invalid_input becomes invalid_output (D51). */
+export async function outgoing<T>(at: string, f: () => Promise<T> | T): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    if (e instanceof SpecError && e.code === "invalid_input") throw new SpecError("invalid_output", e.detail, e.at ?? at);
+    throw e;
+  }
+}
+
 export function timestamp(text: string): Timestamp {
   const t = Date.parse(text);
   if (Number.isNaN(t)) throw new SpecError("invalid_input", `${text} is not a timestamp`);

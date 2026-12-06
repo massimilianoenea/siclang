@@ -483,10 +483,20 @@ class Gen:
                     entity = s["target"]["type"]["name"]
                     out.append(f'{pad}await store.remove("{entity}", ({self.ex(s["target"]["ast"], env)})!);')
             elif op == "emit":
-                values = ", ".join(f"{f}: {self.ex(e['ast'], env)}" for f, e in s["with"].items())
-                out.append(f'{pad}emit({{ type: "{s["event"]}", {values} }});')
+                fields = self.ir["events"][s["event"]]["fields"]
+                parts = []
+                for f, e in s["with"].items():
+                    v = self.ex(e["ast"], env)
+                    if f in (s.get("check") or []):  # the event's type checks the value (D51)
+                        spec = fields[f]
+                        v = (f"(await outgoing({js(spec['at'])}, async () => "
+                             f"{self.check(spec['type'], spec.get('constraints'), v, js(f))}))")
+                    parts.append(f"{f}: {v}")
+                out.append(f'{pad}emit({{ type: "{s["event"]}", {", ".join(parts)} }});')
             elif op == "return":
                 value = self.read(s["read"], env) if "read" in s else self.ex(s["value"]["ast"], env)
+                if s.get("check") and getattr(self, "returns", None):  # the output's type checks the value (D51)
+                    value = f"(await outgoing({js(s['at'])}, async () => {self.check(self.returns, None, value, js('output'))}))"
                 out.append(f"{pad}return {value};")
         return out
 
@@ -696,7 +706,7 @@ class Gen:
             "import {",
             "  SpecError, transaction, reacting, readAll, readOne, readPage, eq, includes, compareText, textHas, dateOf, mine, permitted, sameElements, allDistinct,",
             "  consecutive, idiv, every, some, exactlyOne, map, filter, callIntegration, DAY, HOUR, MINUTE, span, inRange,",
-            "  text, day, email, integer, number, boolean, time, oneOf, list, optional, ref, prefetched, located,",
+            "  text, day, email, integer, number, boolean, time, oneOf, list, optional, ref, prefetched, located, outgoing,",
             '} from "./runtime.ts";',
             'import type { Id, Page, Timestamp, Duration, Event } from "./runtime.ts";',
             'import { Base, load } from "./model.ts";',
@@ -839,7 +849,9 @@ class Gen:
         elif allow["kind"] == "expr":
             L.append(f"    if (ctx.me === null || !({self.ex(allow['expr']['ast'], env)})) throw new SpecError(\"forbidden\", {js(op['at'])}, {js(allow.get('at'))});")
         L.append(f"    const out = await (async (): Promise<{out_t}> => {{")
+        self.returns = op.get("output")
         L += ["  " + line for line in self.steps(op["steps"], env, 2)]
+        self.returns = None
         L.append("      void emit; void input;")
         if out_t != "void":
             L.append(f'      throw new Error("{name} ended without return");')

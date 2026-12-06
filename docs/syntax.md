@@ -605,8 +605,10 @@ of the expression (D48).
 
 A value goes where a type is expected (a field in `set` or `create`, an input, the
 argument of a rule or a `logic`, a field of an event, the returned value, a side of `==`)
-when the compiler can tell it is of that type, or when that type only adds constraints,
-which are then checked on the value. Where a type is expected, a value of:
+when the compiler can tell it is of that type, or when the value can be of that type
+and is then checked (D50). The check fails with `invalid_input` at the line of the step,
+or with `invalid_output` for a value returned or emitted (D51). Where a type is expected,
+a value of:
 
 | Value | Where it goes | Where it is E0210 (E0221 for `T?`) |
 | --- | --- | --- |
@@ -619,7 +621,7 @@ which are then checked on the value. Where a type is expected, a value of:
 | an entity, a type with fields, an enumeration | the same name | another name, even with the same fields or values |
 | a map | the type with fields its place expects (D48) | anything else |
 | `Text` | an enumeration, checked on the value; a text literal that is not a value is E0241 | |
-| an enumeration | the same enumeration | `Text` |
+| an enumeration | the same enumeration, and `Text` as its value's text | another enumeration |
 | `list<A>` | `list<B>` and `many<B>` when `A` goes where `B` goes (a `many` drops repetitions) | `list<B>` when `A` does not go where `B` goes |
 
 Inside an expression:
@@ -639,11 +641,16 @@ Inside an expression:
   `ItemName` is compared without it. The argument of a rule is not checked against the
   constraints of its parameter.
 
+The value an operation returns and the fields of an event it emits are checked against
+their type like an input: a `Decimal` with a fraction returned as an `Integer`, a text
+that is not a value of the enumeration, a text outside the constraints of its named type
+end the operation with `invalid_output` at the line of the `return` or of the event's
+field, and nothing is written (D51).
+
 `tests/check_variance.py` keeps these rules: it runs each relation through the compiler,
 and the accepted ones whose meaning depends on the value through the interpreter and
-every target. Still open:
-[a `Decimal` into an `Integer`, a `Text` into an enumeration](https://github.com/massimilianoenea/siclang/issues/34)
-and [a value returned or emitted that its output or event field does not allow](https://github.com/massimilianoenea/siclang/issues/35).
+every target. A change that refuses an accepted relation, accepts a refused one or makes
+a target answer differently from the interpreter fails the checks.
 
 ## Compiler checks
 
@@ -724,6 +731,7 @@ error that comes from the data model. The complete set for every operation is in
 | --- | --- |
 | `forbidden` | `allow` is false, or a user is needed and there is none |
 | `invalid_input` | an input does not match its type or its constraints, or a `logic` receives an input outside `requires` |
+| `invalid_output` | the value returned, or a field of an event emitted, does not match its type or its constraints |
 | `not_found` | an input points to a record that does not exist |
 | `invalid_transition` | `apply` from a state the transition does not expect |
 | `conflict` | at the end of the operation two records violate a `unique` constraint |

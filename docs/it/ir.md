@@ -104,7 +104,7 @@ Ogni nodo ha il suo `type`. Per i record (`input`, `event`) il tipo è solo
 `{"kind": "record"}`: i campi sono nella dichiarazione, e ogni lettura di campo ha il suo
 tipo. Il tipo di un'espressione è quello di base (`ItemName` diventa `Text`): i vincoli di
 un alias si applicano quando un valore entra in un campo o in un input dichiarati con
-quell'alias.
+quell'alias, e, dove `check` lo dice, quando si restituisce o si emette (`invalid_output`).
 
 ### Passi
 
@@ -117,8 +117,8 @@ quell'alias.
 | `update` | `target` oppure `read`, `set`, `clear`, e `only_present` nelle operazioni del `crud` |
 | `apply` | `transition`, `entity`, `target` oppure `read` |
 | `delete` | `target` oppure `read` |
-| `emit` | `event`, `with` |
-| `return` | `value` oppure `read` |
+| `emit` | `event`, `with`, `check`: i campi il cui valore il tipo dell'evento deve controllare (D51) |
+| `return` | `value` oppure `read`; `check`: vero quando il tipo dell'output deve controllare il valore (D51) |
 
 Una lettura (`read`) è `{"mode", "entity", "row", "where", "order_by": [{"expr", "desc"}]}`,
 con `mode` tra `one`, `all`, `count`, `exists` e, nei controlli degli esempi, `none`.

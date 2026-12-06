@@ -325,6 +325,8 @@ class Lowering:
             elif kind == "emit":
                 step["event"] = s["emit"]
                 step["with"] = {f: self.expr(p + ["with", f]) for f in s.get("with") or {}}
+                # fields whose value the event's type checks: invalid_output if it does not fit (D51)
+                step["check"] = [f for f in step["with"] if (id(self.decl), tuple(p + ["with", f])) in self.p.narrowed]
             elif kind == "return":
                 value = s["return"]
                 mode = next((k for k in ("one", "all", "count", "exists") if k in value), None) \
@@ -333,6 +335,8 @@ class Lowering:
                     step["read"] = self.selection(value, mode, p + ["return"])
                 else:
                     step["value"] = self.expr(p + ["return"])
+                    # the output's type checks the value: invalid_output if it does not fit (D51)
+                    step["check"] = (id(self.decl), tuple(p + ["return"])) in self.p.narrowed
             out.append(step)
         return out
 
@@ -643,7 +647,7 @@ def error_fields(op: dict) -> dict[str, list[str]]:
     return {code: [i for i in op["input"] if i in found[code]] for code in sorted(found)}
 
 
-TRANSPORT_ERRORS = {"forbidden", "not_found", "invalid_input", "unauthenticated", "conflict",
+TRANSPORT_ERRORS = {"forbidden", "not_found", "invalid_input", "invalid_output", "unauthenticated", "conflict",
                     "invalid_transition", "restricted", "internal"}
 
 

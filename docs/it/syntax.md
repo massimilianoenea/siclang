@@ -605,8 +605,10 @@ dell'espressione (D48).
 
 Un valore va dove ci si aspetta un tipo (un campo in `set` o `create`, un input,
 l'argomento di una regola o di una `logic`, un campo di un evento, il valore restituito,
-un lato di `==`) quando il compilatore sa che è di quel tipo, o quando quel tipo aggiunge
-solo vincoli, che allora si controllano sul valore. Dove ci si aspetta un tipo, un valore di:
+un lato di `==`) quando il compilatore sa che è di quel tipo, o quando il valore può
+essere di quel tipo e allora si controlla (D50). Il controllo fallisce con `invalid_input`
+alla riga del passo, o con `invalid_output` per un valore restituito o emesso (D51). Dove
+ci si aspetta un tipo, un valore di:
 
 | Valore | Dove va | Dove è E0210 (E0221 per `T?`) |
 | --- | --- | --- |
@@ -619,7 +621,7 @@ solo vincoli, che allora si controllano sul valore. Dove ci si aspetta un tipo, 
 | un'entità, un tipo con campi, un'enumerazione | lo stesso nome | un altro nome, anche con gli stessi campi o valori |
 | una mappa | il tipo con campi che il suo posto si aspetta (D48) | qualunque altra cosa |
 | `Text` | un'enumerazione, controllato sul valore; un testo letterale che non è un valore è E0241 | |
-| un'enumerazione | la stessa enumerazione | `Text` |
+| un'enumerazione | la stessa enumerazione, e `Text` come il testo del suo valore | un'altra enumerazione |
 | `list<A>` | `list<B>` e `many<B>` quando `A` va dove va `B` (un `many` toglie le ripetizioni) | `list<B>` quando `A` non va dove va `B` |
 
 Dentro un'espressione:
@@ -639,11 +641,16 @@ Dentro un'espressione:
   tipo `ItemName` si confronta senza. L'argomento di una regola non si controlla contro i
   vincoli del suo parametro.
 
+Il valore che un'operazione restituisce e i campi di un evento che emette si controllano
+contro il loro tipo come un input: un `Decimal` con parte frazionaria restituito come
+`Integer`, un testo che non è un valore dell'enumerazione, un testo fuori dai vincoli del
+suo tipo con nome finiscono l'operazione con `invalid_output` alla riga del `return` o del
+campo dell'evento, e non si scrive niente (D51).
+
 `tests/check_variance.py` mantiene queste regole: passa ogni relazione dal compilatore, e
 quelle accettate il cui significato dipende dal valore dall'interprete e da ogni target.
-Ancora aperte:
-[un `Decimal` in un `Integer`, un `Text` in un'enumerazione](https://github.com/massimilianoenea/siclang/issues/34)
-e [un valore restituito o emesso che il suo output o campo di evento non ammette](https://github.com/massimilianoenea/siclang/issues/35).
+Una modifica che rifiuta una relazione accettata, ne accetta una rifiutata o fa rispondere
+un target diversamente dall'interprete fa fallire i controlli.
 
 ## Controlli del compilatore
 
@@ -724,6 +731,7 @@ errore che viene dal modello dei dati. L'insieme completo di ogni operazione è 
 | --- | --- |
 | `forbidden` | `allow` è falso, o serve un utente e non c'è |
 | `invalid_input` | un input non rispetta il suo tipo o i suoi vincoli, o una `logic` riceve un input fuori da `requires` |
+| `invalid_output` | il valore restituito, o un campo di un evento emesso, non rispetta il suo tipo o i suoi vincoli |
 | `not_found` | un input punta a un record che non esiste |
 | `invalid_transition` | `apply` da uno stato che la transizione non prevede |
 | `conflict` | alla fine dell'operazione due record violano un vincolo `unique` |

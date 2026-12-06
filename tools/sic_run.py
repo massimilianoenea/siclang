@@ -717,12 +717,15 @@ class Interpreter:
                     self.delete(ref)
             elif op == "emit":
                 decl = self.ir["events"][s["event"]]
-                payload = {f: located(decl["fields"][f].get("at"), lambda f=f, e=e: self.coerce(
-                               decl["fields"][f]["type"], self.eval(e, env), decl["fields"][f].get("constraints"), f))
-                           for f, e in s["with"].items()}
+                values = {f: self.eval(e, env) for f, e in s["with"].items()}
+                payload = {f: located(decl["fields"][f].get("at"), lambda f=f, v=v: outgoing(lambda: self.coerce(
+                               decl["fields"][f]["type"], v, decl["fields"][f].get("constraints"), f)))
+                           for f, v in values.items()}
                 self.events.append((s["event"], payload))
             elif op == "return":
                 value = self.read(s["read"], env) if "read" in s else self.eval(s["value"], env)
+                if ctx.get("output") is not None and value is not None:
+                    value = located(s["at"], lambda: outgoing(lambda: self.coerce(ctx["output"], value, None, "output")))
                 return True, value
         return False, None
 
@@ -780,9 +783,7 @@ class Interpreter:
                 raise SpecError("forbidden", "no user", allow.get("at"))
             if allow["kind"] == "expr" and (me is None or not self.eval(allow["expr"], env)):
                 raise SpecError("forbidden", f"allow is false at {op['at']}", allow.get("at"))
-            _, value = self.run_steps(op["steps"], env, {})
-            if op.get("output") is not None and value is not None:
-                value = self.coerce(op["output"], value, None, "output")
+            _, value = self.run_steps(op["steps"], env, {"output": op.get("output")})
             return view(value) if view is not None else value
 
         value = self.transaction(body)
@@ -834,6 +835,17 @@ class Interpreter:
         s = self.ir["schedules"][name]
         self.transaction(lambda: self.run_steps(s["steps"], {"now": now}, {}))
         self.react(now)
+
+
+def outgoing(check):
+    """check() of a value an operation returns or emits: a value that does not fit its type
+    is the specification's fault, not the caller's, so invalid_input becomes invalid_output (D51)."""
+    try:
+        return check()
+    except SpecError as e:
+        if e.code == "invalid_input":
+            raise SpecError("invalid_output", e.detail, e.at) from None
+        raise
 
 
 def equal(a, b) -> bool:

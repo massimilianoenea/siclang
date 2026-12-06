@@ -363,6 +363,35 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scartato:** solo inglese; una traduzione automatica a ogni build, che nessuno
   rilegge.
 
+## D50 · Un valore che può essere di un tipo ci va, controllato (06/12/2026)
+- **Scelta:** dove ci si aspetta un tipo, un valore il cui tipo può contenerne uno si
+  accetta e si controlla quando l'operazione gira: un `Decimal` va dove va un `Integer` se
+  non ha parte frazionaria, un `Text` dove va un'enumerazione se è uno dei suoi valori, in
+  ogni posizione (un campo, un input, l'argomento di una regola, una lista).
+  Un'enumerazione va dove va un `Text`, come il testo del suo valore. Ogni target fa lo
+  stesso, e `tests/check_variance.py` lo mantiene
+  ([#34](https://github.com/massimilianoenea/siclang/issues/34)).
+- **Perché:** l'interprete e il target TypeScript accettavano già questi valori, il target
+  Rust non li compilava: il linguaggio aveva una risposta per target. Controllare il valore
+  tiene corte le specifiche (nessuna funzione di conversione da scrivere) e non perde
+  niente, perché un valore che non va è un errore alla sua riga.
+- **Scartato:** rifiutare il restringimento in compilazione, che chiederebbe conversioni
+  esplicite nel linguaggio; rifiutare un'enumerazione dove va un testo, che vieta di
+  scrivere uno stato in un campo di testo.
+
+## D51 · Ciò che un'operazione restituisce o emette si controlla: `invalid_output` (06/12/2026)
+- **Scelta:** il valore che un'operazione restituisce e i campi di un evento che emette si
+  controllano contro il loro tipo e i loro vincoli, come un input. Un valore che non va
+  finisce l'operazione con il nuovo errore del linguaggio `invalid_output`, alla riga del
+  `return` o del campo dell'evento, e non si scrive niente. Il compilatore lo aggiunge agli
+  errori di un'operazione solo dove un valore può non andare
+  ([#35](https://github.com/massimilianoenea/siclang/issues/35)).
+- **Perché:** l'interprete controllava gli output e i target no, così la stessa specifica
+  rispondeva in modo diverso. `invalid_input` darebbe la colpa a chi chiama per un valore
+  che l'operazione ha costruito.
+- **Scartato:** nessun controllo (un valore fuori dal suo tipo arriva al client o alle
+  reazioni); `invalid_input` o `internal` per questi valori.
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.
