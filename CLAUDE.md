@@ -86,6 +86,9 @@ with precise errors, and for a person to review.
   change to a page is made in both languages in the same commit. `tests/check_docs.py`
   checks that the two versions have the same pages, headings, tables and code blocks,
   and that the site builds.
+- `main` is protected (D55): no direct push, no force push. Work on a branch, open a pull
+  request, and merge it when the required check `all checks` is green; no approval is
+  needed. Delete the branch after the merge.
 - Commits: Conventional Commits with an extended body, no attribution lines. Never commit
   `.claude/` or `CLAUDE.local.md`.
 - Prefer established libraries to code written from scratch.

@@ -499,6 +499,26 @@ they state the choice and the reason, and the text stands on its own.
 - **Rejected:** Apache-2.0 only, which would leave a doubt, small but real, on text
   that SicLang writes into a project's specification and on the canvas page.
 
+## D55 · `main` changes only through a pull request with green checks (07/12/2026)
+- **Choice:** a ruleset on the default branch of the public repository: no deletion and
+  no force push; every change through a pull request, with no approval required; one
+  required status check, `all checks` of the `checks` workflow, green when every job
+  passed or was skipped on purpose; no requirement to be up to date with `main`; merge,
+  squash and rebase all allowed; nobody bypasses it, the owner included. Claude
+  sessions work on a branch, open a pull request and merge it once `all checks` is
+  green ([#43](https://github.com/massimilianoenea/siclang/issues/43)).
+- **Why:** the repository is public and nothing stopped a direct push, a force push or a
+  merge with red CI. A single required job, rather than the three groups by name,
+  because a matrix job skipped on a documentation-only change reports one check named
+  `checks`, and a rule naming the groups would wait for them forever. CI runs again on
+  `main` after every merge, so being up to date before merging would only add runs on
+  stacked pull requests.
+- **Rejected:** direct pushes for the owner with protection only against force push and
+  deletion (CI would still be optional); required reviews (a single maintainer cannot
+  approve their own pull requests); linear history (merge commits have been used so
+  far); classic branch protection (rulesets are the newer mechanism and can be exported
+  and imported as JSON).
+
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the
   ideas until a project asks for them again.
