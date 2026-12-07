@@ -188,7 +188,7 @@ def main() -> int:
         p = project(tmp, "off-by-one", ROOT / "examples" / "meeting-rooms",
                     backend({"memory": REF + [str(write(broken, tmp / "off-by-one.json"))]}))
         code, out = sic("verify", p, "--sessions", "1", "--shrink-seconds", "60")
-        expect("a failure shrinks across records", code, out, "spec/bookings.md:436  a room too small for the attendees",
+        expect("a failure shrinks across records", code, out, "spec/bookings.md:516  a room too small for the attendees",
                "FAIL memory: random sessions", "3 requests reproduce it", "error: room_too_small")
 
         # the manifest and the commands

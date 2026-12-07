@@ -76,6 +76,9 @@ then: { error: room_too_small }
   limit). For each permission: the actor allowed and one not allowed.
 - An example that fails on `sic test` is the specification disagreeing with itself or with
   you: understand which before changing anything.
+- `sic verify <project> --mutants` lists the rules the gate cannot tell apart from a
+  slightly different one (with their lines): each needs an example on its edge, or is a
+  change no request can see.
 - An example printed by `sic verify` or `sic fix` can be pasted into the specification: give
   it a sentence as a name and keep it; every failure found becomes an example.
 

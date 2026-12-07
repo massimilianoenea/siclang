@@ -35,6 +35,8 @@ OK   sqlite: random sessions
 | `--steps` | requests per session, after the initial records | 300 |
 | `--seed` | same seed, same requests | 0 |
 | `--shrink-seconds` | most time spent shrinking a failure | 120 |
+| `--mutants` | measure the gate on the specification instead ([How good the gate is](#how-good-the-gate-is)) | |
+| `--jobs` | with `--mutants`, processes at once | one per CPU |
 
 A project without `backend:` in its manifest has nothing to verify: `sic test` runs its
 examples on the interpreter. The exit code is 1 if anything failed.
@@ -207,20 +209,76 @@ states them.
 
 ## How good the gate is
 
-`tests/check_edges.py` makes 20 backends, each the interpreter made wrong in one way on one of
-the two examples: a comparison with `now` off by one on its edge, an `Integer` sum without its
-range check, case-insensitive texts told apart, a `unique` key and an order, a reversed or
-dropped tie-break, JavaScript's own trim, length and order of texts, `Date.parse`'s
-timestamps, the permission checked before the input. Every one must fail the **default**
-`sic verify` (3 sessions of 300 requests, seed 0). Only the random sessions can find the
-comparisons with `now`; the others fail in the semantic phase at least.
+`sic verify --mutants` measures it on a project's own specification, with no backend:
 
-An earlier measure, before the gate ran examples and the edge data: a hand-written shopping
-list backend broken on purpose in 64 ways. The examples alone caught 20, the default random
-sessions 53 (all 17 of permissions and checks), examples and sessions 56, and more sessions
-on more seeds 63. What was missed needed data chance rarely makes. The one alteration nothing
-caught (`<=` for `<` in a scheduled task's time condition) is now in `tests/check_edges.py`
-and caught by the default gate.
+```bash
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py verify examples/meeting-rooms --mutants
+```
+
+```text
+139 mutants of the specification; each phase of the gate runs on each, 3 sessions of 300 steps, seed 0
+  the spec's examples        catch 57/139 (41%)
+  the language's semantics   catch 58/139 (42%)
+  random sessions            catch 117/139 (84%)
+  the gate                   catches 131/139 (94%)
+  by operator: bound 14/14, invariant 2/2, edge 12/15, number 5/6, transition 2/2, unique 1/1, flip 31/31, allow 12/15, drop 20/20, error 8/8, line 9/9, move 4/4, order 10/12
+
+8 mutant(s) no phase catches: a rule the gate cannot tell apart from this change. Give it an example on its edge, or it is equivalent (no request can see it):
+  spec/bookings.md:73  RequestBooking: `input.ends_at > input.starts_at` with >=
+  ...
+```
+
+A mutant is the specification with one small change, made on the IR by fixed operators:
+
+| Operator | The change |
+| --- | --- |
+| `edge` | a comparison on its other side of the edge: `<` for `<=`, `>=` for `>` |
+| `flip` | `==` for `!=`, `&&` for `\|\|`, and back |
+| `number` | an `Integer` written in an expression, one more |
+| `drop` | a `require`, `update`, `delete`, `apply` or `emit` step taken out |
+| `move` | a `require` checked after the one that follows it |
+| `error` | a `require` that answers another error of the same operation |
+| `line` | an error that names the line below its own |
+| `allow` | a permission loosened: anyone signed in for a rule, anyone at all for `authenticated` |
+| `bound` | a constraint loosened by one (`min`, `max`, `length`) or dropped (`trim`, `case`), in every place it stands |
+| `order` | an `order_by` key reversed, the last tie-break dropped |
+| `unique`, `invariant` | a key or an invariant dropped |
+| `transition` | a transition no longer from one of its states |
+
+Each mutant stands behind the driver contract in place of a backend, while the oracle keeps
+the specification as written; each phase of `sic verify` runs on every mutant on its own.
+The same specification, seed, sessions and steps give the same report. `--jobs` sets how many
+processes run at once (one per CPU by default); `--sessions`, `--steps` and `--seed` are
+those of `sic verify`.
+
+A mutant no phase catches is a rule the gate cannot tell apart from a slightly different one.
+Either it needs an example on its edge (exactly at the limit, two records that touch), or the
+change is equivalent: no request can see it (a check that can only fail after another one
+already failed, an order that a `logic` then decides alone). The project's backend is never
+read or run: the number depends on the specification and on the gate, not on the language the
+backend is written in. To mutate the backend's own code, established tools (mutmut, Stryker,
+PIT...) can run `sic verify` as their test command.
+
+On the two examples (December 7, 2026, seed 0):
+
+| | Mutants | Default gate (3 sessions) | 20 sessions | Left at 20 sessions |
+| --- | --- | --- | --- | --- |
+| shopping list | 86 | 80 (93%) | 82 (95%) | 4, all equivalent |
+| meeting rooms | 139 | 131 (94%) | 138 (99%) | 1, an edge of `ExtendBooking` random data reach rarely |
+
+The examples and the semantics cases each catch about 40%; the random sessions do most of the
+work. The first measure found four real gaps in the meeting rooms' specification (two
+bookings that touch, an extension to exactly eight hours, the agenda's tie-break and its
+start): each now has an example. The shopping list's four are equivalent: an unknown user
+cannot already be a member, so the order of those two checks cannot be seen; the location of
+a new item comes from an integration, which always fails in the gate (see the limits), so
+dropping its event or its update changes nothing the gate can see; and `ShoppingRoute` sorts
+the items its `logic` then orders alone.
+
+`tests/check_edges.py` adds 20 backends, each the interpreter made wrong in one way in the
+runtime rather than in the specification (JavaScript's trim, length and order of texts,
+`Date.parse`'s timestamps, an `Integer` sum without its range check, the permission checked
+before the input...): every one must fail the default `sic verify`.
 
 ## Limits
 

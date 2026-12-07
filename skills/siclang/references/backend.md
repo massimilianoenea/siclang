@@ -81,9 +81,10 @@ sic verify <project> --seed 7                                    # other random 
    If the sequence is printed as an example, consider adding it to the specification as a
    regression example (ask the person: examples are part of the specification).
 4. Finish with the default run (all drivers, 3 sessions). Only then is the backend done.
-5. For a new rule, check that the gate can see it: change the backend's check on purpose
-   (`<` for `<=`, or drop it), run `sic verify`, and see it fail; then put it back. If it
-   still passes, the rule needs an example on its edge.
+5. For a new rule, check that the gate can see it: `sic verify <project> --mutants` changes
+   each rule of the specification a little (`<` for `<=`, a check dropped, a permission
+   loosened) and lists the changes no phase catches, with their lines. Each is a rule that
+   needs an example on its edge, unless no request can see the change (then say why).
 
 If the interpreter itself does something the person did not want, the backend is not the
 problem: the specification is. Stop and tell them.
