@@ -684,7 +684,7 @@ verifies that each one is reported with its code.
 | E0001 | Invalid YAML; or a key without a value inside `{ ... }`, usually a comma in an unquoted value (`{ name: Rossi, Mario }`) |
 | E0002 | YAML aliases, anchors or explicit tags |
 | E0003 | A block that is not a map, or whose first key is not a declaration kind |
-| E0004 | The declaration does not match the schema (missing keys, extra keys, keys of the wrong type) |
+| E0004 | The declaration does not match the schema (missing keys, extra keys, keys of the wrong type): an operation or a query without `allow`, for example |
 | E0005 | A CEL expression that cannot be parsed |
 | E0006 | A file that does not start with its single `module` |
 | E0101 | Unknown name: type, entity, rule, logic, event, fixture, action, module in `uses` |
@@ -695,7 +695,6 @@ verifies that each one is reported with its code.
 | E0106 | Wrong number of arguments |
 | E0107 | Name already used in the same context, or declaration already declared |
 | E0109 | A word that is both a name and a value of the field's enum |
-| E0201 | An operation or a query has no `allow` (the schema checks it) |
 | E0207 | A reference points to a deletable entity without `on_delete` |
 | E0208 | Required field not assigned in a creation, an event, a call or a value with fields |
 | E0209 | `clear` on a non-optional field |

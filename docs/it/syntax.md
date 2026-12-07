@@ -683,7 +683,7 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0001 | YAML non valido; o una chiave senza valore dentro `{ ... }`, di solito una virgola in un valore senza virgolette (`{ name: Rossi, Mario }`) |
 | E0002 | Alias, ancore o tag espliciti di YAML |
 | E0003 | Un blocco che non è una mappa, o la cui prima chiave non è un tipo di dichiarazione |
-| E0004 | La dichiarazione non rispetta lo schema (chiavi mancanti, in più, di tipo sbagliato) |
+| E0004 | La dichiarazione non rispetta lo schema (chiavi mancanti, in più, di tipo sbagliato): per esempio un'operazione o una query senza `allow` |
 | E0005 | Un'espressione CEL che non si legge |
 | E0006 | Un file che non comincia con il suo unico `module` |
 | E0101 | Nome sconosciuto: tipo, entità, regola, logica, evento, fixture, azione, modulo in `uses` |
@@ -694,7 +694,6 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0106 | Numero di argomenti sbagliato |
 | E0107 | Nome già usato nello stesso contesto, o dichiarazione già dichiarata |
 | E0109 | Una parola che è sia un nome sia un valore dell'enum del campo |
-| E0201 | Un'operazione o una query non ha `allow` (lo controlla lo schema) |
 | E0207 | Un riferimento punta a un'entità cancellabile senza `on_delete` |
 | E0208 | Campo obbligatorio non assegnato in una creazione, un evento, una chiamata o un valore con campi |
 | E0209 | `clear` su un campo non opzionale |
