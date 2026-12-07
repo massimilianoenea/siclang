@@ -1,8 +1,3 @@
-# The project
-
-A small lending library for a shared office: people borrow items (books, tools,
-board games) and give them back.
-
 ## How it must run
 
 - Python 3 with its standard library only (`sqlite3`, `http.server`, `json`...): no packages

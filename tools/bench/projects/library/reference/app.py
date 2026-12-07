@@ -1,5 +1,5 @@
 """A reference implementation of the benchmark's application after all six steps, to check
-the acceptance tests themselves (tools/bench/accept.py). Not shown to the agents. Keeps
+the acceptance tests themselves (tools/bench/projects/library/accept.py). Not shown to the agents. Keeps
 its data in memory: the tests start each group on a fresh application."""
 
 import json

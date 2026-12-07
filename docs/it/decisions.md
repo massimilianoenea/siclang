@@ -535,6 +535,23 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   a una riga che fallisce un nome e una riga propri; le ancore YAML, che il linguaggio
   vieta (E0002) e che non possono cambiare un valore in fondo a una mappa.
 
+## D57 · La regola che dice se SicLang ripaga, fissata prima di misurare (07/12/2026)
+- **Scelta:** il secondo progetto del benchmark (`workshop`, regole che si toccano, sei
+  passi) gira con Sonnet e Haiku, tre esecuzioni per modo. I difetti lasciati sono i test
+  nascosti che falliscono alla fine di ogni passo, sommati sui passi, la mediana delle
+  esecuzioni per modo e modello. SicLang ripaga se, per almeno un modello, l'esecuzione
+  peggiore del modo siclang lascia meno difetti della mediana del modo plain; il progetto si
+  ferma e si ripensa se, per entrambi i modelli, la mediana del modo plain non lascia più
+  difetti di quella del modo siclang; ogni altro caso vuol dire altre tre esecuzioni sul
+  modello dove è vicino ([#71](https://github.com/massimilianoenea/siclang/issues/71)).
+- **Perché:** il primo benchmark ha mostrato che SicLang costa circa 2,7 volte tanto e non ha
+  dato niente che i test potessero vedere, su un'applicazione che Sonnet scrive giusta senza
+  aiuto. Il prezzo vale la pena solo se evita difetti; una regola scritta dopo aver visto i
+  numeri si potrebbe piegare a farli tornare.
+- **Scartati:** andare avanti senza una misura del beneficio; giudicare solo sul costo, che
+  in assoluto è piccolo (circa 2 USD per un'applicazione intera e cinque cambiamenti) e
+  scende con i prezzi dei modelli.
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.
