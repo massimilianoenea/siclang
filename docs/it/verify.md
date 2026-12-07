@@ -167,9 +167,12 @@ Le genera la IR del progetto:
 ## Quando qualcosa non va
 
 Il gate riduce la sequenza alla più corta che fallisce ancora allo stesso modo (delta
-debugging: toglie pezzi di richieste e riprova su driver nuovi) e la stampa. Se la sequenza
-è fatta di record iniziali più una sola richiesta, la stampa anche come esempio della
-specifica, con il risultato dell'interprete:
+debugging: toglie pezzi di richieste e riprova su driver nuovi) e la stampa. Le richieste
+nominano i record con il loro id, e gli id seguono l'ordine in cui i record sono creati:
+quando si toglie una richiesta che creava record, quelle che restano vengono spostate sui
+record che crea la loro esecuzione, così un record che all'errore non serve non resta solo
+per tenere un id. Se la sequenza è fatta di record iniziali più una sola richiesta, la
+stampa anche come esempio della specifica, con il risultato dell'interprete:
 
 ```yaml
 example: found by sic verify (seed 0)

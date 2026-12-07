@@ -14,6 +14,8 @@ fail with the right message:
   - the line of a rule (`at`) wrong: the example of the error fails;
   - calls run together with lost updates: no serial order explains them, and the
     session is shrunk;
+  - an off-by-one in meeting-rooms: the session's failure shrinks to the three requests
+    it needs, though dropping a record moves the ids of those made after it;
   - a manifest with targets (the packs, gone), one with no backend, a command that
     cannot be split, a build that fails, a driver that does not start.
 
@@ -175,6 +177,19 @@ def main() -> int:
         code, out = sic("verify", p, "--sessions", "2", "--steps", "300", "--shrink-seconds", "30")
         expect("calls together with lost updates", code, out, "OK   memory: the spec's examples",
                "FAIL memory: random sessions", "no serial order", "requests reproduce it")
+
+        # an off-by-one in meeting-rooms (the organizer not counted): the session's failure shrinks to
+        # the records it needs, though dropping a record moves the ids of those made after it
+        rooms = project(tmp, "rooms", ROOT / "examples" / "meeting-rooms", "")
+        broken = ir_of(rooms)
+        cond = broken["operations"]["RequestBooking"]["steps"][2]["cond"]
+        assert cond["src"] == "size(input.attendees) < input.room.capacity", cond["src"]
+        cond["ast"]["op"] = "<="
+        p = project(tmp, "off-by-one", ROOT / "examples" / "meeting-rooms",
+                    backend({"memory": REF + [str(write(broken, tmp / "off-by-one.json"))]}))
+        code, out = sic("verify", p, "--sessions", "1", "--shrink-seconds", "60")
+        expect("a failure shrinks across records", code, out, "spec/bookings.md:436  a room too small for the attendees",
+               "FAIL memory: random sessions", "3 requests reproduce it", "error: room_too_small")
 
         # the manifest and the commands
         p = project(tmp, "targets", FIXTURE, "targets:\n  app: typescript@0.2\n" + backend({"memory": REF}))
