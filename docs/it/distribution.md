@@ -64,6 +64,13 @@ Le dipendenze del backend sono del progetto. Le installa il comando `build` del 
 suo comando `install` ([`screens.md`](screens.md)). Versioni, lockfile e indici sono quelli dei
 gestori di pacchetti del progetto.
 
+Il gate delle schermate usa Playwright e axe per il suo browser. Al primo uso `sic` li installa
+con `npm ci`, dal lockfile del gate, e Chromium con `npx playwright install`, nella sua cache:
+`$SIC_CACHE`, oppure `siclang/` nella cartella di cache dell'utente (`$XDG_CACHE_HOME`,
+`~/Library/Caches` su macOS, `~/.cache` su Linux). Mai dentro l'installazione di `sic`, che può
+essere di sola lettura. La cartella prende il nome dall'hash dei file del gate, così un'altra
+versione di `sic` ha la sua; cancellarla non fa danni, il gate successivo la reinstalla.
+
 ## La licenza
 
 `siclang` è sotto Apache-2.0 e lo dichiara (`License-Expression`), con i file di licenza

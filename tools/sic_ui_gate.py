@@ -30,11 +30,15 @@ every operation has a screen.
 """
 from __future__ import annotations
 
+import fcntl
+import hashlib
 import itertools
 import json
 import os
+import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -46,8 +50,53 @@ import sic_verify as V
 
 ROOT = Path(__file__).resolve().parent.parent
 GATE = ROOT / "tools" / "gate"
+# what the browser side is made of: the folder it runs from is named by their hash
+GATE_FILES = ("package.json", "package-lock.json", "runner.mjs")
 VIEWPORTS = {"desktop": {"width": 1280, "height": 800}, "phone": {"width": 375, "height": 740}}
 TRIES = 8  # the records tried as the params of a screen
+
+
+def cache_root() -> Path:
+    """sic's cache: SIC_CACHE, or the user's cache folder (XDG_CACHE_HOME, ~/Library/Caches
+    on macOS, ~/.cache elsewhere), under siclang/."""
+    if os.environ.get("SIC_CACHE"):
+        return Path(os.environ["SIC_CACHE"])
+    if os.environ.get("XDG_CACHE_HOME"):
+        base = Path(os.environ["XDG_CACHE_HOME"])
+    else:
+        base = Path.home() / ("Library/Caches" if sys.platform == "darwin" else ".cache")
+    return base / "siclang"
+
+
+def gate_folder() -> Path:
+    """The browser side of the gate (Playwright, axe and the runner), installed once in sic's
+    cache, never inside sic's installation, which may be read-only (#22). The folder is
+    named by the hash of its files, so another sic gets its own, and the lockfile pins
+    what npm ci installs. Installed in a folder of its own and renamed when complete, under
+    a lock, so a run stopped halfway or gates started together leave no half install."""
+    digest = hashlib.sha256()
+    for name in GATE_FILES:
+        digest.update(name.encode() + b"\0" + (GATE / name).read_bytes() + b"\0")
+    folder = cache_root() / "gate" / digest.hexdigest()[:16]
+    if (folder / ".ready").exists():
+        return folder
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with open(folder.parent / f"{folder.name}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if (folder / ".ready").exists():
+            return folder
+        shutil.rmtree(folder, ignore_errors=True)  # a folder without .ready: not complete
+        work = Path(tempfile.mkdtemp(prefix=f"{folder.name}-", dir=folder.parent))
+        try:
+            for name in GATE_FILES:
+                shutil.copyfile(GATE / name, work / name)
+            subprocess.run(V.program(["npm", "ci", "--no-audit", "--no-fund", "--silent"]), cwd=work, check=True)
+            subprocess.run(V.program(["npx", "playwright", "install", "chromium"]), cwd=work, check=True)
+            (work / ".ready").touch()
+            work.rename(folder)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+    return folder
 
 
 class NotReachable(Exception):
@@ -318,9 +367,7 @@ class Gate:
         self.timezone = ir["project"].get("timezone") or "UTC"  # a person writes dates in the project's zone
 
     def start(self):
-        if not (GATE / "node_modules").exists():
-            subprocess.run(V.program(["npm", "install", "--no-audit", "--no-fund", "--silent"]), cwd=GATE, check=True)
-            subprocess.run(V.program(["npx", "playwright", "install", "chromium"]), cwd=GATE, check=True)
+        gate = gate_folder()
         if self.ui.install and not (self.ui.folder / "node_modules").exists():
             subprocess.run(self.ui.install, cwd=self.ui.folder, check=True)
         self.backend = self.built()
@@ -337,7 +384,7 @@ class Gate:
                                  f"{'timeout' if self.dev.poll() is None else ''}\n{self.dev_log.read()[-1500:]}")
             time.sleep(0.3)
         self.runner_log = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
-        self.runner = V.spawn(["node", "runner.mjs"], cwd=GATE, stdin=subprocess.PIPE,
+        self.runner = V.spawn(["node", "runner.mjs"], cwd=gate, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=self.runner_log, text=True, encoding="utf-8", errors="replace")
         if not self.runner.stdout.readline():
             raise SystemExit(f"the browser did not start: {self.runner_said()}")
