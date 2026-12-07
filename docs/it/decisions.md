@@ -551,6 +551,8 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scartati:** andare avanti senza una misura del beneficio; giudicare solo sul costo, che
   in assoluto è piccolo (circa 2 USD per un'applicazione intera e cinque cambiamenti) e
   scende con i prezzi dei modelli.
+- **Esito (07/12/2026):** nessun modo ha lasciato difetti, né con Haiku né con Sonnet; secondo
+  questa regola il progetto si ferma e si ripensa. Come, lo decide il proprietario.
 
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le

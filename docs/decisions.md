@@ -551,6 +551,8 @@ they state the choice and the reason, and the text stands on its own.
 - **Rejected:** going on without a measure of the benefit; judging on cost alone, which is
   small in absolute terms (about 2 USD for a whole application and five changes) and falls
   with the models' prices.
+- **Outcome (07/12/2026):** no arm left a defect, with Haiku or with Sonnet; by this rule the
+  project stops and is rethought. How is the owner's decision.
 
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the

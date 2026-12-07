@@ -130,6 +130,28 @@ per modo e modello, la mediana delle tre esecuzioni.
 | Fermarsi e ripensare il progetto | per entrambi i modelli, la mediana del modo plain non lascia più difetti di quella del modo siclang |
 | Non conclusivo | ogni altro caso: altre tre esecuzioni per modo sul modello dove è vicino, poi la stessa regola |
 
+### Cosa ha misurato
+
+7 dicembre 2026, tre esecuzioni per modo; la mediana, e l'intervallo tra le esecuzioni tra
+parentesi. Dati grezzi: `tools/bench/results/2026-12-07-workshop.json`.
+
+| Modello | Modo | Esecuzioni | Costo (USD) | Tempo (min) | Turni | Test alla fine | Difetti lasciati |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Haiku | siclang | 3 | 1,93 (0,76–2,30) | 31,6 (15,9–37,7) | 231 (139–265) | 105/105 in ogni esecuzione | 0, 0, 0 |
+| Haiku | plain | 3 | 0,22 (0,20–0,30) | 11,4 (10,2–12,0) | 101 (99–124) | 105/105 in ogni esecuzione | 0, 0, 0 |
+| Sonnet | plain | 3 | 0,95 (0,89–0,97) | 3,9 (3,6–15,2) | 33 (26–38) | 105/105 in ogni esecuzione | 0, 0, 0 |
+
+- **Nessuno dei due modi ha lasciato difetti, con entrambi i modelli**: ogni test nascosto
+  è passato alla fine di ogni passo, in ogni esecuzione, anche con Haiku che scrive il
+  codice direttamente.
+- Il modo siclang non ha girato con Sonnet: se il modo plain non lascia difetti, il modo
+  siclang non può lasciarne meno, e la risposta della regola per quel modello è già data.
+- Con Haiku SicLang è costato circa 9 volte tanto e ha richiesto circa 3 volte il tempo.
+- **Secondo la regola fissata prima delle esecuzioni, il risultato è: fermarsi e ripensare
+  il progetto** (D57). Su regole dette con precisione, per quante siano e per quanto si
+  tocchino, i modelli di oggi le scrivono giuste senza una specifica, e i test nascosti non
+  distinguono i due modi.
+
 ## Limiti
 
 - Un'applicazione, un modello (Sonnet), tre esecuzioni per modo: i numeri valgono per questo

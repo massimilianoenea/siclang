@@ -125,6 +125,27 @@ median of the three runs.
 | Stop and rethink the project | for both models, the plain arm's median leaves no more defects than the siclang arm's |
 | Inconclusive | anything else: three more runs per arm on the model where it is close, then the same rule |
 
+### What it measured
+
+December 7, 2026, three runs per arm; the median, and the range across runs in brackets. Raw
+data: `tools/bench/results/2026-12-07-workshop.json`.
+
+| Model | Arm | Runs | Cost (USD) | Time (min) | Turns | Tests at the end | Defects left |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Haiku | siclang | 3 | 1.93 (0.76–2.30) | 31.6 (15.9–37.7) | 231 (139–265) | 105/105 in every run | 0, 0, 0 |
+| Haiku | plain | 3 | 0.22 (0.20–0.30) | 11.4 (10.2–12.0) | 101 (99–124) | 105/105 in every run | 0, 0, 0 |
+| Sonnet | plain | 3 | 0.95 (0.89–0.97) | 3.9 (3.6–15.2) | 33 (26–38) | 105/105 in every run | 0, 0, 0 |
+
+- **Both arms left no defect, with both models**: every hidden test passed at the end of
+  every step, in every run, also with Haiku writing the code directly.
+- The siclang arm did not run with Sonnet: once the plain arm leaves no defect, the siclang
+  arm cannot leave fewer, and the rule's answer for that model is already given.
+- With Haiku SicLang cost about 9 times as much and took about 3 times as long.
+- **By the rule fixed before the runs, the result is: stop and rethink the project** (D57).
+  On rules told precisely, however many and however much they touch each other, today's
+  models write them right without a specification, and the hidden tests cannot tell the
+  two arms apart.
+
 ## Limits
 
 - One application, one model (Sonnet), three runs per arm: the numbers hold for this case.
