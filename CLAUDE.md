@@ -98,7 +98,9 @@ with precise errors, and for a person to review.
   `tests/check_screens.py`, `tests/check_screens_gate.py`, `tests/check_design.py`,
   `tests/check_distribution.py`, `tests/check_schedules.py`, `tests/check_autofix.py`,
   `tests/check_ids.py`, `tests/check_maps.py`, `tests/check_variance.py`,
-  `tests/check_backend.py`, `tests/check_edges.py`, `tests/check_docs.py`, and
+  `tests/check_backend.py`, `tests/check_edges.py`, `tests/check_docs.py`,
+  `tests/check_docs_code.py` (the docs say what the code does: spec blocks, error codes,
+  commands), and
   `sic test` / `sic verify` on the two projects in `examples/`.
 
 ## Planning: everything on GitHub
