@@ -86,7 +86,7 @@ def main() -> int:
               "siclang/docs/project.schema.json", "siclang/docs/sic.schema.json", "siclang/tools/gate/runner.mjs"]
     unwanted = [n for n in names if n.startswith("siclang/") and (
         n.startswith("siclang/targets/") and not n.startswith("siclang/targets/driver/")
-        or n.endswith(("tools/dist.py", "tools/sic_refdriver.py")) or "node_modules" in n)]
+        or n.endswith(("tools/dist.py", "tools/sic_refdriver.py")) or "node_modules" in n or "/tools/bench/" in n)]
     missing = [n for n in needed if n not in names]
     expect("the wheel holds the tools, the driver's contract and the schemas, and no test tool",
            not missing and not unwanted, f"missing {missing}, unwanted {unwanted}")

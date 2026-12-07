@@ -1,0 +1,75 @@
+# Benchmark: an agent with SicLang and without
+
+Does SicLang make an agent spend more or fewer tokens, and work faster or slower, than
+writing the code directly? This page answers with measured numbers, including where SicLang
+costs more. The benchmark is a tool of this repository (`tools/bench/`), not of `sic`: `sic`
+never calls a model.
+
+## How it is measured
+
+The same small application (a lending library for an office: users, items, loans) is built
+and then changed in five requests written in a person's words: due dates and overdue loans,
+what librarians may see and do, a limit that changes, reservations with a 48-hour window, and
+a bug report. Each step is one headless Claude Code session (`claude -p`), new for each step.
+
+- **Two arms, the rest equal**: same model, harness, language (Python, standard library
+  only) and requests. The *siclang* arm builds it with SicLang and its skill; the *plain* arm
+  writes the code directly.
+- **Hidden acceptance tests**, the same for both and never shown to the agent: 64 black-box
+  checks through the HTTP API the requests fix (`tools/bench/accept.py`). After each step,
+  the tests of every step so far run against the application.
+- **Measures** come from the harness's own report: cost, input tokens (with the cache),
+  output tokens, turns; and wall time.
+
+```bash
+python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
+python3 tools/bench/run.py --arm plain --run 1 --out ../siclang-bench
+python3 tools/bench/report.py ../siclang-bench
+```
+
+## Results
+
+December 7, 2026, Claude Sonnet, 3 runs per arm. The median, and the range across runs in
+brackets. Raw data: `tools/bench/results/2026-12-07-sonnet.json`.
+
+| Step | Arm | Runs | Cost (USD) | Output tokens | Input tokens (k) | Time (s) | Turns | Tests passed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | siclang | 3 | 0.74 (0.66–0.92) | 23,778 (21,568–28,794) | 1,974 (1,718–3,013) | 181 (166–240) | 29 (26–40) | 30/30, 30/30, 30/30 |
+| 1 | plain | 3 | 0.15 (0.15–0.17) | 6,142 (5,948–7,096) | 128 (83–130) | 39 (39–44) | 5 (3–6) | 30/30, 30/30, 30/30 |
+| 2 | siclang | 3 | 0.30 (0.28–0.36) | 8,225 (7,452–9,424) | 819 (789–1,134) | 77 (70–80) | 17 (17–22) | 37/37, 37/37, 37/37 |
+| 2 | plain | 3 | 0.16 (0.15–0.18) | 4,025 (3,630–4,926) | 391 (342–439) | 40 (29–43) | 9 (9–10) | 37/37, 37/37, 37/37 |
+| 3 | siclang | 3 | 0.24 (0.24–0.24) | 5,881 (5,631–5,926) | 579 (541–619) | 51 (50–55) | 13 (13–14) | 42/42, 42/42, 42/42 |
+| 3 | plain | 3 | 0.11 (0.10–0.11) | 1,818 (1,527–1,853) | 207 (163–207) | 16 (14–17) | 5 (4–5) | 42/42, 42/42, 42/42 |
+| 4 | siclang | 3 | 0.17 (0.16–0.20) | 3,600 (3,184–4,025) | 364 (346–576) | 45 (30–52) | 10 (9–14) | 46/46, 46/46, 46/46 |
+| 4 | plain | 3 | 0.08 (0.07–0.08) | 846 (658–907) | 196 (157–198) | 9 (9–9) | 6 (4–6) | 46/46, 46/46, 46/46 |
+| 5 | siclang | 3 | 0.47 (0.40–0.51) | 13,150 (11,563–14,727) | 1,238 (906–1,579) | 107 (90–131) | 20 (17–26) | 58/58, 58/58, 58/58 |
+| 5 | plain | 3 | 0.19 (0.17–0.19) | 6,129 (5,274–7,210) | 267 (258–323) | 45 (40–47) | 6 (6–7) | 58/58, 58/58, 58/58 |
+| 6 | siclang | 3 | 0.26 (0.23–0.38) | 4,760 (4,144–8,851) | 513 (512–962) | 56 (45–88) | 12 (11–17) | 64/64, 64/64, 64/64 |
+| 6 | plain | 3 | 0.20 (0.13–0.20) | 4,413 (2,944–5,120) | 426 (213–427) | 40 (28–49) | 9 (6–10) | 64/64, 64/64, 64/64 |
+
+In total, over the six steps:
+
+| Arm | Runs | Cost (USD) | Output tokens | Input tokens (k) | Time (min) | Turns | Tests at the end |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| siclang | 3 | 2.30 (2.16–2.32) | 63,356 (57,797–63,530) | 5,976 (5,755–6,452) | 9.1 (8.7–9.1) | 107 (107–113) | 64/64, 64/64, 64/64 |
+| plain | 3 | 0.85 (0.83–0.88) | 23,855 (22,351–24,260) | 1,510 (1,430–1,616) | 3.1 (3.0–3.2) | 38 (38–40) | 64/64, 64/64, 64/64 |
+
+## What it says
+
+- **On this application SicLang costs more**: about 2.7 times the cost and tokens and 3 times
+  the time, on every step and in every run. The first build costs the most (5 times): the
+  agent writes the specification and its examples, then the backend, then runs `sic test` and
+  `sic verify` until they pass. Each change then costs about twice as much.
+- **It gave nothing back that the tests could see**: both arms passed every hidden test after
+  every step, in every run. The application is small, its rules are told precisely, and
+  Sonnet writes them right first time without help.
+- So this measures the price of SicLang, not its benefit: an application where writing it
+  directly leaves defects is needed to see whether the specification and the gate pay that
+  price back. The next measure is the third project, larger and with rules less obvious.
+
+## Limits
+
+- One application, one model (Sonnet), three runs per arm: the numbers hold for this case.
+- The sessions run with the machine's own Claude Code; skills installed for the user are
+  visible to both arms alike.
+- Cost is what the harness reports for the tokens used, whatever the plan pays.

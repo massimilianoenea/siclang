@@ -38,6 +38,7 @@ sic = "siclang.tools:main"
 # prompts, the gate and the driver contract next to them, as in a checkout.
 [tool.hatch.build.targets.wheel]
 only-include = ["tools", "docs/sic.schema.json", "docs/project.schema.json", "docs/screens.md", "targets/driver"]
-# sic_refdriver.py: the interpreter as a driver, for sic's own tests only (never a backend)
-exclude = ["**/node_modules", "**/__pycache__", "*.pyc", "tools/dist.py", "tools/sic_refdriver.py"]
+# sic_refdriver.py: the interpreter as a driver, for sic's own tests only (never a backend);
+# tools/bench: the benchmark, a tool of this repository (sic never calls a model)
+exclude = ["**/node_modules", "**/__pycache__", "*.pyc", "tools/dist.py", "tools/sic_refdriver.py", "tools/bench"]
 sources = {"" = "siclang"}

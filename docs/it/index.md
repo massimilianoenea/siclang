@@ -430,6 +430,7 @@ sic verify examples/shopping-list
 | [Schermate](screens.md) | L'interfaccia, il suo contratto e il gate delle schermate |
 | [Auto-fix](autofix.md) | Da un incidente in produzione a una correzione provata |
 | [Distribuzione](distribution.md) | Installare `sic` |
+| [Benchmark](benchmark.md) | Un agente con SicLang e senza: token, tempo, difetti |
 | [Piano](plan.md) | Visione, regola, fasi completate e tappe aperte |
 | [Decisioni](decisions.md) | Il registro delle decisioni (D1, D2, ...) |
 

@@ -1,0 +1,78 @@
+# Benchmark: un agente con SicLang e senza
+
+SicLang fa spendere a un agente più o meno token, e lo fa lavorare più veloce o più lento,
+rispetto a scrivere il codice direttamente? Questa pagina risponde con numeri misurati, anche
+dove SicLang costa di più. Il benchmark è uno strumento di questo repository
+(`tools/bench/`), non di `sic`: `sic` non chiama mai un modello.
+
+## Come si misura
+
+La stessa piccola applicazione (un prestito di oggetti in un ufficio: utenti, oggetti,
+prestiti) viene costruita e poi cambiata con cinque richieste scritte con le parole di una
+persona: scadenze e prestiti scaduti, cosa vedono e fanno i bibliotecari, un limite che
+cambia, prenotazioni con una finestra di 48 ore, e una segnalazione di bug. Ogni passo è una
+sessione di Claude Code senza interfaccia (`claude -p`), nuova a ogni passo.
+
+- **Due modi, il resto uguale**: stesso modello, harness, linguaggio (Python, solo libreria
+  standard) e richieste. Il modo *siclang* la costruisce con SicLang e la sua skill; il modo
+  *plain* scrive il codice direttamente.
+- **Test di accettazione nascosti**, gli stessi per entrambi e mai mostrati all'agente: 64
+  controlli a scatola chiusa attraverso l'API HTTP che le richieste fissano
+  (`tools/bench/accept.py`). Dopo ogni passo girano sull'applicazione i test di tutti i passi
+  fatti fin lì.
+- **Le misure** vengono dal resoconto dell'harness: costo, token in ingresso (con la cache),
+  token in uscita, turni; e il tempo reale.
+
+```bash
+python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
+python3 tools/bench/run.py --arm plain --run 1 --out ../siclang-bench
+python3 tools/bench/report.py ../siclang-bench
+```
+
+## Risultati
+
+7 dicembre 2026, Claude Sonnet, 3 esecuzioni per modo. La mediana, e tra parentesi
+l'intervallo tra le esecuzioni. Dati grezzi: `tools/bench/results/2026-12-07-sonnet.json`.
+
+| Passo | Modo | Esecuzioni | Costo (USD) | Token in uscita | Token in ingresso (k) | Tempo (s) | Turni | Test passati |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | siclang | 3 | 0.74 (0.66–0.92) | 23,778 (21,568–28,794) | 1,974 (1,718–3,013) | 181 (166–240) | 29 (26–40) | 30/30, 30/30, 30/30 |
+| 1 | plain | 3 | 0.15 (0.15–0.17) | 6,142 (5,948–7,096) | 128 (83–130) | 39 (39–44) | 5 (3–6) | 30/30, 30/30, 30/30 |
+| 2 | siclang | 3 | 0.30 (0.28–0.36) | 8,225 (7,452–9,424) | 819 (789–1,134) | 77 (70–80) | 17 (17–22) | 37/37, 37/37, 37/37 |
+| 2 | plain | 3 | 0.16 (0.15–0.18) | 4,025 (3,630–4,926) | 391 (342–439) | 40 (29–43) | 9 (9–10) | 37/37, 37/37, 37/37 |
+| 3 | siclang | 3 | 0.24 (0.24–0.24) | 5,881 (5,631–5,926) | 579 (541–619) | 51 (50–55) | 13 (13–14) | 42/42, 42/42, 42/42 |
+| 3 | plain | 3 | 0.11 (0.10–0.11) | 1,818 (1,527–1,853) | 207 (163–207) | 16 (14–17) | 5 (4–5) | 42/42, 42/42, 42/42 |
+| 4 | siclang | 3 | 0.17 (0.16–0.20) | 3,600 (3,184–4,025) | 364 (346–576) | 45 (30–52) | 10 (9–14) | 46/46, 46/46, 46/46 |
+| 4 | plain | 3 | 0.08 (0.07–0.08) | 846 (658–907) | 196 (157–198) | 9 (9–9) | 6 (4–6) | 46/46, 46/46, 46/46 |
+| 5 | siclang | 3 | 0.47 (0.40–0.51) | 13,150 (11,563–14,727) | 1,238 (906–1,579) | 107 (90–131) | 20 (17–26) | 58/58, 58/58, 58/58 |
+| 5 | plain | 3 | 0.19 (0.17–0.19) | 6,129 (5,274–7,210) | 267 (258–323) | 45 (40–47) | 6 (6–7) | 58/58, 58/58, 58/58 |
+| 6 | siclang | 3 | 0.26 (0.23–0.38) | 4,760 (4,144–8,851) | 513 (512–962) | 56 (45–88) | 12 (11–17) | 64/64, 64/64, 64/64 |
+| 6 | plain | 3 | 0.20 (0.13–0.20) | 4,413 (2,944–5,120) | 426 (213–427) | 40 (28–49) | 9 (6–10) | 64/64, 64/64, 64/64 |
+
+In totale, sui sei passi:
+
+| Modo | Esecuzioni | Costo (USD) | Token in uscita | Token in ingresso (k) | Tempo (min) | Turni | Test alla fine |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| siclang | 3 | 2.30 (2.16–2.32) | 63,356 (57,797–63,530) | 5,976 (5,755–6,452) | 9.1 (8.7–9.1) | 107 (107–113) | 64/64, 64/64, 64/64 |
+| plain | 3 | 0.85 (0.83–0.88) | 23,855 (22,351–24,260) | 1,510 (1,430–1,616) | 3.1 (3.0–3.2) | 38 (38–40) | 64/64, 64/64, 64/64 |
+
+## Cosa dice
+
+- **Su questa applicazione SicLang costa di più**: circa 2,7 volte il costo e i token e 3
+  volte il tempo, a ogni passo e in ogni esecuzione. La prima costruzione costa più di tutto
+  (5 volte): l'agente scrive la specifica e i suoi esempi, poi il backend, poi esegue
+  `sic test` e `sic verify` finché passano. Ogni cambiamento poi costa circa il doppio.
+- **Non ha restituito niente che i test potessero vedere**: entrambi i modi hanno passato
+  tutti i test nascosti dopo ogni passo, in ogni esecuzione. L'applicazione è piccola, le sue
+  regole sono dette con precisione, e Sonnet le scrive giuste al primo colpo senza aiuto.
+- Quindi questo misura il prezzo di SicLang, non il suo beneficio: serve un'applicazione dove
+  scriverla direttamente lascia difetti, per vedere se la specifica e il gate ripagano quel
+  prezzo. La prossima misura è il terzo progetto, più grande e con regole meno ovvie.
+
+## Limiti
+
+- Un'applicazione, un modello (Sonnet), tre esecuzioni per modo: i numeri valgono per questo
+  caso.
+- Le sessioni girano con il Claude Code della macchina; le skill installate per l'utente sono
+  visibili a entrambi i modi allo stesso modo.
+- Il costo è quello che l'harness riporta per i token usati, qualunque cosa paghi il piano.
