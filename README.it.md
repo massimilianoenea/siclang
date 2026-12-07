@@ -4,22 +4,22 @@
 
 *Spec Is Code*: si esegue quello che la specifica dice, *sic*, così come è scritto.
 
-SicLang è un linguaggio di specifica. Dice **cosa** fa un'applicazione (entità, operazioni,
-regole, permessi, errori, esempi) e **prova** che quello che è stato costruito lo fa. Su
-**come** è fatta lascia libertà totale: nessuna libreria, server, database, login o
-architettura è imposta. La specifica la scrive l'AI e la rilegge uno sviluppatore; `sic`,
-la toolchain, la controlla e verifica che il backend faccia esattamente quello che la
-specifica dice. La specifica non dipende da nessun linguaggio di programmazione: il
-backend lo scrive l'AI nel linguaggio che il progetto sceglie (gli esempi ne hanno uno in
-TypeScript e uno in Python), e `sic` lo verifica sempre allo stesso modo, attraverso un
-driver che esegue ogni esempio e migliaia di richieste casuali confrontandole con
-l'interprete di riferimento.
+SicLang è un linguaggio di specifica per applicazioni scritte da un'AI. Una specifica
+dice **cosa** fa un'applicazione (entità, operazioni, regole, permessi, errori, esempi).
+`sic`, la toolchain, **dimostra** che quello che è stato costruito lo fa: il backend,
+attraverso un driver che esegue ogni esempio e migliaia di richieste casuali confrontandole
+con l'interprete di riferimento, e le schermate web, attraverso un browser vero. Su
+**come** è fatta l'applicazione SicLang lascia libertà totale: nessuna libreria, server,
+database, login o architettura è imposta.
 
-SicLang non è un framework né una libreria, e non genera codice. Contiene quattro cose:
-il linguaggio, i controlli, la semantica del linguaggio come la definisce l'interprete di
+SicLang non è un framework né una libreria, e non genera codice. Contiene quattro cose: il
+linguaggio, i controlli, la semantica del linguaggio come la definisce l'interprete di
 riferimento e i contratti che rendono possibile la verifica. Tutto il resto (il backend,
 trasporto, login, interfaccia, integrazioni) è codice del progetto, scritto dall'AI con le
 librerie scelte per quel progetto, e i gate lo controllano.
+
+Se è la prima volta, parti da [SicLang in breve](docs/it/index.md): una pagina che spiega
+come tutto si tiene insieme, con dei diagrammi.
 
 ## Com'è una specifica
 

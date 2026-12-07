@@ -10,7 +10,7 @@ copyright = "Apache-2.0"
 docs_dir = "docs/it"
 site_dir = "site/it"
 nav = [
-  { "Home" = "index.md" },
+  { "SicLang in breve" = "index.md" },
   { "Sintassi" = "syntax.md" },
   { "IR" = "ir.md" },
   { "Runtime" = "runtime.md" },
@@ -57,3 +57,4 @@ pygments_lang_class = true
 # otherwise not take as a fence
 [project.markdown_extensions."pymdownx.superfences"]
 relaxed_headers = true
+custom_fences = [{ name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" }]

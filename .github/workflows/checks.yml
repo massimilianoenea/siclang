@@ -47,6 +47,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - name: The documentation in two languages, and its site
         run: python3 tests/check_docs.py
+      - name: The documentation says what the code does
+        run: python3 tests/run_all.py --only check_docs_code
 
   checks:
     needs: changes

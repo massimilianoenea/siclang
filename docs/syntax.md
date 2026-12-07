@@ -1,5 +1,10 @@
 # SicLang block syntax — v0.1
 
+This page is the reference of the language: how to write every declaration of a
+specification. It is for the AI that writes specifications and for whoever reviews them.
+You do not need to read it to follow the rest of the documentation: [SicLang in
+brief](index.md) comes first.
+
 Reviewed with the owner on December 6, 2026 (D43–D48). The complete example, which uses every construct, is in
 [`examples/shopping-list`](https://github.com/massimilianoenea/siclang/tree/main/examples/shopping-list). The shape of every declaration is
 fixed by [`sic.schema.json`](https://github.com/massimilianoenea/siclang/blob/main/docs/sic.schema.json); the validator is
@@ -74,22 +79,27 @@ a tool of its own.
 ## Types
 
 Base types: `Text`, `Integer`, `Decimal`, `Boolean`, `Date`, `Timestamp`, `Duration`,
-`Email`. An `Integer` goes from -(2^53 - 1) to 2^53 - 1, the numbers that JSON and JavaScript
-keep exact: a computation that goes outside that range and ends up in a field makes the operation fail
-with `invalid_input`, like a value outside `min` or `max`. A `Timestamp` goes from year 1
-to year 9999 (UTC), and a `Duration` is no longer than that interval: `days(n)`,
-`hours(n)`, `minutes(n)`, or a `+`/`-` on instants and durations that go outside it, make
-the operation fail with `invalid_input` at the line of the expression, in the interpreter and in
-every backend, even inside a read ([`runtime.md`](runtime.md)). `User` is a predefined entity provided by authentication, with a unique `email`. The
-specification reads it and creates it in examples (`given`), but an operation does not create it (E0216):
-the rows of `User` are written by project code, when the login recognizes a new person
-or when an administrator registers one, with the service's `seed`
-([`driver.md`](driver.md)). What the application knows about a person beyond the email
-(a role, a name) usually lives in an entity of the specification that points to their `User`.
-If that entity declares `me: <field>`, expressions read the caller's record
-as fields of `me` (see [`me` and the caller's record](#me-and-the-callers-record)).
-Its deletion is handled by authentication, which also removes it from
-`many<User>` sets.
+`Email`.
+
+- An `Integer` goes from -(2^53 - 1) to 2^53 - 1, the numbers that JSON and JavaScript
+  keep exact. A computation that goes outside that range and ends up in a field makes
+  the operation fail with `invalid_input`, like a value outside `min` or `max`.
+- A `Timestamp` goes from year 1 to year 9999 (UTC), and a `Duration` is no longer than
+  that interval. `days(n)`, `hours(n)`, `minutes(n)`, or a `+`/`-` on instants and
+  durations that go outside it, make the operation fail with `invalid_input` at the line
+  of the expression, in the interpreter and in every backend, even inside a read
+  ([`runtime.md`](runtime.md)).
+- `User` is a predefined entity provided by authentication, with a unique `email`. The
+  specification reads it and creates it in examples (`given`), but an operation does not
+  create it (E0216). The rows of `User` are written by project code, when the login
+  recognizes a new person or when an administrator registers one, with the service's
+  `seed` ([`driver.md`](driver.md)).
+- What the application knows about a person beyond the email (a role, a name) usually
+  lives in an entity of the specification that points to their `User`. If that entity
+  declares `me: <field>`, expressions read the caller's record as fields of `me` (see
+  [`me` and the caller's record](#me-and-the-callers-record)).
+- The deletion of a `User` is handled by authentication, which also removes it from
+  `many<User>` sets.
 
 | Form | Meaning |
 | --- | --- |
@@ -195,13 +205,15 @@ unique:
 me: user
 ```
 
-With `me: user`, `me.role` is the role of the caller's `Person`, wherever `me` is read:
-in `allow` (`allow: me.role == "admin"`), in rules, in steps and in reads.
-`me.email` remains the email of their `User`. The field named by `me` is a non-optional
-`User` with a `unique` constraint of its own; only one entity in the project declares `me`
-(E0217). If the caller has no such record, the operation responds `forbidden`, at the line
-of the expression that read it, and `allowed` answers no. Examples test it like any
-other permission.
+With `me: user`, `me.role` is the role of the caller's `Person`, wherever `me` is read: in
+`allow` (`allow: me.role == "admin"`), in rules, in steps and in reads. `me.email` stays the
+email of their `User`.
+
+- The field named by `me` is a non-optional `User` with a `unique` constraint of its own. Only
+  one entity in the project declares `me` (E0217).
+- If the caller has no such record, the operation responds `forbidden`, at the line of the
+  expression that read it, and `allowed` answers no. Examples test it like any other
+  permission.
 
 #### Unlinkable records
 
@@ -212,14 +224,17 @@ fields:
 unlinkable: true
 ```
 
-An `unlinkable` entity promises two things. The ids of its records do not reveal the order in
-which they were created: every backend chooses how (the examples pick them at random), and the
-specification does not name an id type. The operations that create it do not pass the caller
-to the incident, which carries neither the user nor the records ([`autofix.md`](autofix.md)).
-`sic verify` checks the ids ([`verify.md`](verify.md)).
-What the specification writes remains its own: a field with the author or a sequence number
-link the record as much as an id does. The physical order of the rows in the
-database and what its logs and its telemetry write remain up to the project.
+An `unlinkable` entity promises two things:
+
+- The ids of its records do not reveal the order in which they were created. Every backend
+  chooses how (the examples pick them at random); the specification names no id type.
+  `sic verify` checks the ids ([`verify.md`](verify.md)).
+- The operations that create it do not pass the caller to the incident, which carries neither
+  the user nor the records ([`autofix.md`](autofix.md)).
+
+What the specification writes stays its own: a field with the author, or a sequence number,
+links the record as much as an id does. The physical order of rows in the database and what the
+project's logs and telemetry write are up to the project.
 
 ### `crud`
 
@@ -368,15 +383,16 @@ The result has two fields: `items`, the list of the page's records, and `next`, 
 last record if more follow, otherwise `null`. For the next page you send
 `after: next`. Over HTTP it is `{"items": [...], "next": id or null}`.
 
-The query ends by returning an `all` read of `E` with `order_by`, and returns nothing
-else (E0263): the page is cut from that read, in its order (on equal keys,
-creation order applies). The cursor is the record itself, not its position:
-- if other records are added or removed in the meantime, the next page neither skips nor
-  repeats anything, because it restarts from the keys of `after`;
-- `after` may also no longer satisfy the `where` (an item just bought): only
-  where it falls in the order counts;
-- if `after` has been deleted, the query responds `not_found`, as for every
-  reference: you start again from the first page.
+The query ends by returning an `all` read of `E` with `order_by`, and returns nothing else
+(E0263). The page is cut from that read, in its order (on equal keys, creation order applies).
+The cursor is the record itself, not its position:
+
+- if other records are added or removed in the meantime, the next page neither skips nor repeats
+  anything, because it restarts from the keys of `after`;
+- `after` may no longer satisfy the `where` (an item just bought): only where it falls in the
+  order counts;
+- if `after` has been deleted, the query responds `not_found`, as for every reference: start
+  again from the first page.
 
 In examples, `after` is the name of a test record:
 
@@ -648,12 +664,12 @@ that is not a value of the enumeration, a text outside the constraints of its na
 end the operation with `invalid_output` at the line of the `return` or of the event's
 field, and nothing is written (D51).
 
-`tests/check_variance.py` keeps these rules: it runs each relation through the compiler,
-and the accepted ones whose meaning depends on the value through the interpreter and
-through the driver's wire, as seeds, inputs and answers. A change that refuses an
-accepted relation, accepts a refused one or changes what a value means on the wire fails
-the checks. A project's backend meets these rules through its own examples and
-`sic verify`.
+`tests/check_variance.py` keeps these rules. It runs every relation through the compiler.
+For the accepted relations whose meaning depends on the value, it also runs them through
+the interpreter and through the driver's JSON lines, as seeds, inputs and answers. A
+change that refuses an accepted relation, accepts a refused one or changes what a value
+means in the driver's JSON fails the checks. A project's backend meets these rules
+through its own examples and `sic verify`.
 
 ## Compiler checks
 
@@ -668,7 +684,7 @@ verifies that each one is reported with its code.
 | E0001 | Invalid YAML; or a key without a value inside `{ ... }`, usually a comma in an unquoted value (`{ name: Rossi, Mario }`) |
 | E0002 | YAML aliases, anchors or explicit tags |
 | E0003 | A block that is not a map, or whose first key is not a declaration kind |
-| E0004 | The declaration does not match the schema (missing keys, extra keys, keys of the wrong type) |
+| E0004 | The declaration does not match the schema (missing keys, extra keys, keys of the wrong type): an operation or a query without `allow`, for example |
 | E0005 | A CEL expression that cannot be parsed |
 | E0006 | A file that does not start with its single `module` |
 | E0101 | Unknown name: type, entity, rule, logic, event, fixture, action, module in `uses` |
@@ -679,7 +695,6 @@ verifies that each one is reported with its code.
 | E0106 | Wrong number of arguments |
 | E0107 | Name already used in the same context, or declaration already declared |
 | E0109 | A word that is both a name and a value of the field's enum |
-| E0201 | An operation or a query has no `allow` (the schema checks it) |
 | E0207 | A reference points to a deletable entity without `on_delete` |
 | E0208 | Required field not assigned in a creation, an event, a call or a value with fields |
 | E0209 | `clear` on a non-optional field |

@@ -1,5 +1,10 @@
 # Screens — contract ui@0.1
 
+This page is the contract between `sic` and a project's user interface: what the UI must
+provide so that the gate can run the specification's examples through it. It is for the AI
+that writes the screens and for whoever reviews them. It is complete on its own: `sic
+design` gives the whole page to the AI as part of its brief.
+
 A project's user interface is **project code**: the AI writes it, in the stack and with
 the libraries chosen for that project (React or Angular, shadcn/ui or Material, ...), in a
 folder next to `spec/`. SicLang draws nothing and has no components of its own: it gives
@@ -167,15 +172,20 @@ A value the screen does not offer (an option the dropdown does not have, a missi
 checkbox) counts as a missing button: the screen does not let the actor do it.
 
 The example runs twice, on fresh data: on the reference interpreter, like `sic test`,
-and with the screen, on the project's server: the gate runs the backend's build once
-(with `SIC_IR`), then for each run starts a fresh driver, asks it to `serve` the
+and with the screen, on the project's server.
+
+For the second run, the gate runs the backend's build once (with `SIC_IR`), then for each
+run starts a fresh driver, asks it to `serve` the
 project's transport, writes the example's records (`seed`), pins the actor and the time
 (`pin`), asks for the actor's `session` if the project has one, and opens the UI on that
 server. A driver that answers `no_such_call` to `serve` has no transport, and the gate
-says so: the screens reach the backend only through the project's transport. The data
-after the two runs (`dump`) must be the same, up to the numbering of the ids. Each start of the server can number the records its own way
+says so: the screens reach the backend only through the project's transport.
+
+The data after the two runs (`dump`) must be the same, up to the numbering of the ids.
+Each start of the server can number the records its own way
 (those of an `unlinkable` entity have random ids): the gate matches them with the
 interpreter's, like `sic verify`, and opens each start with its own.
+
 If the API answers with an error, the screen must show it (`data-sic-error`, and
 `aria-invalid` on the fields it is about), or not offer the operation to that user.
 An example that calls a query checks the element that shows it: the same records, in

@@ -1,5 +1,9 @@
 # Sintassi dei blocchi SicLang — v0.1
 
+Questa pagina è il riferimento del linguaggio: come si scrive ogni dichiarazione di una
+specifica. La leggono l'AI che scrive le specifiche e quelli che le rivedono. Non serve
+leggerla per seguire il resto della documentazione: prima viene [SicLang in breve](index.md).
+
 Riletta con il proprietario il 6 dicembre 2026 (D43–D48). L'esempio completo, che usa ogni costrutto, è in
 [`examples/shopping-list`](https://github.com/massimilianoenea/siclang/tree/main/examples/shopping-list). La forma di ogni dichiarazione è
 fissata da [`sic.schema.json`](https://github.com/massimilianoenea/siclang/blob/main/docs/sic.schema.json); il validatore è
@@ -74,22 +78,27 @@ uno strumento suo.
 ## Tipi
 
 Tipi base: `Text`, `Integer`, `Decimal`, `Boolean`, `Date`, `Timestamp`, `Duration`,
-`Email`. Un `Integer` va da -(2^53 - 1) a 2^53 - 1, i numeri che JSON e JavaScript
-tengono esatti: un conto che esce da lì e finisce in un campo fa fallire l'operazione
-con `invalid_input`, come un valore fuori da `min` o `max`. Un `Timestamp` va dall'anno 1
-all'anno 9999 (UTC) e una `Duration` non è più lunga di quell'intervallo: `days(n)`,
-`hours(n)`, `minutes(n)`, o un `+`/`-` su istanti e durate che ne escono, fanno fallire
-l'operazione con `invalid_input` alla riga dell'espressione, nell'interprete e in ogni
-backend, anche dentro una lettura ([`runtime.md`](runtime.md)). `User` è un'entità predefinita fornita dall'autenticazione, con `email` unica. La
-specifica la legge e la crea negli esempi (`given`), ma un'operazione non la crea (E0216):
-le righe di `User` le scrive il codice del progetto, quando il login riconosce una persona
-nuova o quando un amministratore la registra, con il `seed` del servizio
-([`driver.md`](driver.md)). Quello che l'applicazione sa di una persona oltre all'email
-(un ruolo, un nome) sta di solito in un'entità della specifica che punta al suo `User`.
-Se quell'entità dichiara `me: <campo>`, le espressioni leggono il record di chi chiama
-come campi di `me` (vedi [`me` e il record di chi chiama](#me-e-il-record-di-chi-chiama)).
-La sua cancellazione la gestisce l'autenticazione, che lo toglie anche dagli insiemi
-`many<User>`.
+`Email`.
+
+- Un `Integer` va da -(2^53 - 1) a 2^53 - 1, i numeri che JSON e JavaScript tengono
+  esatti. Un calcolo che esce da lì e finisce in un campo fa fallire l'operazione con
+  `invalid_input`, come un valore fuori da `min` o `max`.
+- Un `Timestamp` va dall'anno 1 all'anno 9999 (UTC) e una `Duration` non è più lunga di
+  quell'intervallo. `days(n)`, `hours(n)`, `minutes(n)`, o un `+`/`-` su istanti e durate
+  che ne escono, fanno fallire l'operazione con `invalid_input` alla riga
+  dell'espressione, nell'interprete e in ogni backend, anche dentro una lettura
+  ([`runtime.md`](runtime.md)).
+- `User` è un'entità predefinita, fornita dall'autenticazione, con `email` unica. La
+  specifica la legge e la crea negli esempi (`given`), ma un'operazione non la crea
+  (E0216). Le righe di `User` le scrive il codice del progetto, quando il login riconosce
+  una persona nuova o quando un amministratore la registra, con il `seed` del servizio
+  ([`driver.md`](driver.md)).
+- Quello che l'applicazione sa di una persona oltre all'email (un ruolo, un nome) sta di
+  solito in un'entità della specifica che punta al suo `User`. Se quell'entità dichiara
+  `me: <campo>`, le espressioni leggono il record di chi chiama come campi di `me` (vedi
+  [`me` e il record di chi chiama](#me-e-il-record-di-chi-chiama)).
+- La cancellazione di un `User` la gestisce l'autenticazione, che lo toglie anche dagli
+  insiemi `many<User>`.
 
 | Forma | Significato |
 | --- | --- |
@@ -195,13 +204,15 @@ unique:
 me: user
 ```
 
-Con `me: user`, `me.role` è il ruolo della `Person` di chi chiama, ovunque si legga `me`:
-in `allow` (`allow: me.role == "admin"`), nelle regole, nei passi e nelle letture.
-`me.email` resta l'email del suo `User`. Il campo nominato da `me` è un `User` non
-opzionale con un vincolo `unique` tutto suo; una sola entità del progetto dichiara `me`
-(E0217). Se chi chiama non ha quel record, l'operazione risponde `forbidden`, alla riga
-dell'espressione che l'ha letto, e `allowed` risponde no. Gli esempi lo provano come ogni
-altro permesso.
+Con `me: user`, `me.role` è il ruolo della `Person` di chi chiama, ovunque si legga `me`: in
+`allow` (`allow: me.role == "admin"`), nelle regole, nei passi e nelle letture. `me.email` resta
+l'email del suo `User`.
+
+- Il campo nominato da `me` è un `User` non opzionale con un vincolo `unique` tutto suo. Una
+  sola entità del progetto dichiara `me` (E0217).
+- Se chi chiama non ha quel record, l'operazione risponde `forbidden`, alla riga
+  dell'espressione che l'ha letto, e `allowed` risponde no. Gli esempi lo provano come ogni
+  altro permesso.
 
 #### Record non collegabili
 
@@ -212,14 +223,17 @@ fields:
 unlinkable: true
 ```
 
-Un'entità `unlinkable` promette due cose. Gli id dei suoi record non rivelano l'ordine in
-cui sono nati: ogni backend sceglie come (gli esempi li prendono a caso), e la
-specifica non nomina un tipo di id. Le operazioni che la creano non passano chi chiama
-all'incidente, che non porta né l'utente né i record ([`autofix.md`](autofix.md)).
-`sic verify` controlla gli id ([`verify.md`](verify.md)).
-Quello che la specifica scrive resta suo: un campo con l'autore o un numero progressivo
-collegano il record quanto un id. Restano al progetto l'ordine fisico delle righe nel
-database e quello che scrivono i suoi log e la sua telemetria.
+Un'entità `unlinkable` promette due cose:
+
+- Gli id dei suoi record non rivelano l'ordine in cui sono nati. Ogni backend sceglie come (gli
+  esempi li prendono a caso); la specifica non nomina un tipo di id. `sic verify` controlla gli
+  id ([`verify.md`](verify.md)).
+- Le operazioni che la creano non passano chi chiama all'incidente, che non porta né l'utente
+  né i record ([`autofix.md`](autofix.md)).
+
+Quello che la specifica scrive resta suo: un campo con l'autore, o un numero progressivo,
+collega il record quanto un id. L'ordine fisico delle righe nel database e quello che scrivono
+i log e la telemetria del progetto restano al progetto.
 
 ### `crud`
 
@@ -366,17 +380,18 @@ Una query `page<E>` ha due input in più, che non si dichiarano:
 
 Il risultato ha due campi: `items`, la lista dei record della pagina, e `next`, il suo
 ultimo record se ne seguono altri, altrimenti `null`. Per la pagina dopo si manda
-`after: next`. Sull'HTTP è `{"items": [...], "next": id o null}`.
+`after: next`. Su HTTP è `{"items": [...], "next": id o null}`.
 
-La query finisce restituendo una lettura `all` di `E` con `order_by`, e non restituisce
-altro (E0263): la pagina si taglia da quella lettura, nel suo ordine (a parità di chiavi
-vale l'ordine di creazione). Il cursore è il record stesso, non la sua posizione:
-- se intanto si aggiungono o tolgono altri record, la pagina dopo non salta né ripete
-  niente, perché riparte dalle chiavi di `after`;
-- `after` può anche non soddisfare più il `where` (un prodotto appena comprato): conta
-  solo dove cade nell'ordine;
-- se `after` è stato cancellato, la query risponde `not_found`, come per ogni
-  riferimento: si ricomincia dalla prima pagina.
+La query finisce restituendo una lettura `all` di `E` con `order_by`, e non restituisce altro
+(E0263). La pagina si taglia da quella lettura, nel suo ordine (a parità di chiavi vale l'ordine
+di creazione). Il cursore è il record stesso, non la sua posizione:
+
+- se intanto si aggiungono o tolgono altri record, la pagina dopo non salta né ripete niente,
+  perché riparte dalle chiavi di `after`;
+- `after` può non soddisfare più il `where` (un prodotto appena comprato): conta solo dove cade
+  nell'ordine;
+- se `after` è stato cancellato, la query risponde `not_found`, come per ogni riferimento: si
+  ricomincia dalla prima pagina.
 
 Negli esempi `after` è il nome di un record di prova:
 
@@ -648,11 +663,12 @@ contro il loro tipo come un input: un `Decimal` con parte frazionaria restituito
 suo tipo con nome finiscono l'operazione con `invalid_output` alla riga del `return` o del
 campo dell'evento, e non si scrive niente (D51).
 
-`tests/check_variance.py` mantiene queste regole: passa ogni relazione dal compilatore, e
-quelle accettate il cui significato dipende dal valore dall'interprete e dal filo del
-driver, come seed, input e risposte. Una modifica che rifiuta una relazione accettata, ne
-accetta una rifiutata o cambia cosa significa un valore sul filo fa fallire i controlli.
-Il backend di un progetto rispetta queste regole con i suoi esempi e `sic verify`.
+`tests/check_variance.py` mantiene queste regole. Fa passare ogni relazione dal
+compilatore. Le relazioni accettate il cui significato dipende dal valore le fa passare
+anche dall'interprete e dalle righe JSON del driver, come seed, input e risposte. Una
+modifica che rifiuta una relazione accettata, ne accetta una rifiutata o cambia cosa
+significa un valore nel JSON del driver fa fallire i controlli. Il backend di un progetto
+rispetta queste regole con i suoi esempi e `sic verify`.
 
 ## Controlli del compilatore
 
@@ -667,7 +683,7 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0001 | YAML non valido; o una chiave senza valore dentro `{ ... }`, di solito una virgola in un valore senza virgolette (`{ name: Rossi, Mario }`) |
 | E0002 | Alias, ancore o tag espliciti di YAML |
 | E0003 | Un blocco che non è una mappa, o la cui prima chiave non è un tipo di dichiarazione |
-| E0004 | La dichiarazione non rispetta lo schema (chiavi mancanti, in più, di tipo sbagliato) |
+| E0004 | La dichiarazione non rispetta lo schema (chiavi mancanti, in più, di tipo sbagliato): per esempio un'operazione o una query senza `allow` |
 | E0005 | Un'espressione CEL che non si legge |
 | E0006 | Un file che non comincia con il suo unico `module` |
 | E0101 | Nome sconosciuto: tipo, entità, regola, logica, evento, fixture, azione, modulo in `uses` |
@@ -678,7 +694,6 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0106 | Numero di argomenti sbagliato |
 | E0107 | Nome già usato nello stesso contesto, o dichiarazione già dichiarata |
 | E0109 | Una parola che è sia un nome sia un valore dell'enum del campo |
-| E0201 | Un'operazione o una query non ha `allow` (lo controlla lo schema) |
 | E0207 | Un riferimento punta a un'entità cancellabile senza `on_delete` |
 | E0208 | Campo obbligatorio non assegnato in una creazione, un evento, una chiamata o un valore con campi |
 | E0209 | `clear` su un campo non opzionale |
