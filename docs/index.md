@@ -17,6 +17,11 @@ work. It never says **how**: no library, server, database, login or architecture
 imposed. `sic`, the toolchain, **checks** the specification and **proves** that the
 application built from it does what it says.
 
+A specification reads like a document: it is mostly **prose, in natural language**, with
+precise blocks inside it that `sic` checks and runs. That makes it the **project's
+documentation** as well, and it stays true: if the code stops doing what it says,
+verification fails.
+
 SicLang is not a framework or a library, and it generates no code. It contains four
 things: the language, the checks, the language's semantics (written down precisely and
 run by a reference interpreter), and the contracts that make verification possible.
@@ -25,25 +30,41 @@ project.
 
 ## Who does what
 
-- **The person** talks to the AI. Nobody edits specification files by hand.
+The person and the AI talk in two ways:
+
+- **in words, for what the application does.** The person says what they want, in their
+  own language: "a request nobody confirms should expire when its time comes". The AI
+  writes it into the specification, as prose and as a rule, and changes the code to
+  match. When something is unclear, it asks.
+- **through the canvas, for how it looks.** The person looks at the real screens, in
+  every state of the examples, on desktop and on phone, and points at elements by name:
+  "move `AddItem` below `ItemsToBuy`". Before accepting a change, they see the screens
+  before and after.
+
+Nobody edits the files by hand. The roles:
+
+- **The person** asks, reviews and decides. They read the specification to know what the
+  application does, and look at the canvas to see how it looks.
 - **The AI** writes the specification, the screens and the project code (the backend
   included), and changes them when the person asks for something else.
 - **`sic`** checks, runs and verifies. It never calls a model and never writes into the
   project's code.
-- **The canvas** (`sic canvas`) is only for reviewing: the person looks at the screens
-  instead of reading code.
+- **The canvas** (`sic canvas`) is an HTML page with the screens to review: it is for
+  looking, not for editing.
 
 ```mermaid
 flowchart LR
-    P([Person]) -- "asks in words" --> AI([AI])
-    AI -- writes --> S["spec/<br/>what the application does"]
-    AI -- writes --> U["ui/<br/>the screens"]
+    P([Person]) -- "in words:<br/>what it must do" --> AI([AI])
+    P -- "from the canvas:<br/>this screen, this element" --> AI
+    AI -- writes --> S["spec/<br/>prose and rules"]
+    AI -- writes --> U["ui/<br/>the screens and their map"]
     AI -- writes --> N["native/<br/>the backend"]
     S --> C{{"sic<br/>check, test, verify"}}
     U --> C
     N --> C
     C -- "passes, or a precise error" --> AI
-    C -- "screens to look at<br/>(canvas)" --> P
+    C -- "the canvas:<br/>screens to look at" --> P
+    S -- "reads as<br/>documentation" --> P
 ```
 
 ## The parts of a project
@@ -68,7 +89,7 @@ flowchart TB
 | Part | What it holds | Who writes it |
 | --- | --- | --- |
 | `project.yaml` | the manifest: the project's name, the grammar version, the time zone, the backend's build command and drivers, the UI folder | the AI |
-| `spec/` | the specification: Markdown with prose and `yaml sic` blocks | the AI |
+| `spec/` | the specification: Markdown documents, prose in the project's language with `yaml sic` blocks inside | the AI |
 | `ui/` | the user interface, in the stack the project chooses, and its map `ui/screens.yaml` | the AI |
 | `native/<lang>/` | the backend and everything else that runs: transport, login, stores, scheduler | the AI |
 | `.sic/` | what `sic` writes: the IR (the checked form of the specification), the canvas, the reproductions of incidents | `sic` |
@@ -77,12 +98,27 @@ flowchart TB
 
 ## What a specification looks like
 
-A specification is Markdown: prose in any language, and `yaml sic` blocks in constrained
-YAML, with rules and conditions in [CEL](https://cel.dev). This is a shortened version of an
-operation of `examples/shopping-list/spec/lists.md` (the real one also emits an `ItemAdded`
-event), with one of its examples:
+A specification is a Markdown document, and it reads like one. It has headings and
+paragraphs, in the language the project chooses: the paragraphs explain what the
+application does and why, the way a person would. Where a sentence becomes a rule, a
+`yaml sic` block follows that says the same thing in a precise form, with conditions in
+[CEL](https://cel.dev). The prose is for people; the blocks are what `sic` checks and
+runs.
+
+This is a real section of `examples/shopping-list/spec/lists.md`, the shopping list's
+specification:
+
+````markdown
+## Adding an item
+
+If the item is already on the list to buy, its quantity goes up instead of a
+duplicate being created.
 
 ```yaml sic
+event: ItemAdded
+fields:
+  item: Item
+---
 operation: AddItem
 input:
   list: ShoppingList
@@ -93,18 +129,45 @@ allow: is_member(input.list.household)
 steps:
   - let: existing
     one: Item
-    where: item.list == input.list && item.name == input.name && item.state == "to_buy"
+    where: >-
+      item.list == input.list
+      && item.name == input.name
+      && item.state == "to_buy"
   - if: existing != null
     then:
       - update: existing
-        set: { quantity: existing.quantity + input.quantity }
+        set:
+          quantity: existing.quantity + input.quantity
       - return: existing
     else:
       - create: Item
         as: added
-        set: { list: input.list, name: input.name, quantity: input.quantity }
+        set:
+          list: input.list
+          name: input.name
+          quantity: input.quantity
+      - emit: ItemAdded
+        with: { item: added }
       - return: added
----
+```
+````
+
+The sentence has its lines in the block. "Already on the list to buy" is the `let` that
+looks for an item of the same list, with the same name, in the `to_buy` state. "Its
+quantity goes up" is the `then` branch; "instead of a duplicate being created" is the
+`else` branch, the only one that creates an item. The rest of the block:
+
+- `input` and `output` give the operation's types. `ItemName` and `Quantity` are types
+  the specification defines, with their constraints;
+- `allow` says who may call it: a member of the list's household;
+- `steps` say what happens. Every operation is one transaction: if a step fails, nothing
+  is written.
+
+Further on, the same document has its **examples**: short stories with a title in natural
+language, which are also the tests. This one says that adding "Milk" to a list that
+already has "milk" raises its quantity:
+
+```yaml sic
 example: adding an item already on the list increases its quantity
 given:
   - fixture: home_list
@@ -117,39 +180,99 @@ when:
   with: { list: groceries, name: Milk, quantity: 2 }
 then:
   - expect: milk.quantity == 3
+  - count: Item
+    where: item.list == groceries
+    equals: 1
 ```
 
-- `input` and `output` give the operation's types. `ItemName` and `Quantity` are types
-  the specification defines, with their constraints.
-- `allow` says who may call it: a member of the list's household.
-- `steps` say what happens. Every operation is one transaction: if a step fails, nothing
-  is written.
-- The `example` is a test written as a story: the starting records (`given`), who acts
-  (`actor`), the call (`when`) and what must hold afterwards (`then`).
+The starting records (`given`), who acts (`actor`), the call (`when`) and what must hold
+afterwards (`then`). Every ambiguity is a compile error, and every runtime error leads to
+the line of the rule that raised it. The meeting rooms' specification,
+`examples/meeting-rooms`, is written the same way in Italian. The syntax is in
+[Syntax](syntax.md).
 
-Every ambiguity is a compile error, and every runtime error leads to the line of the rule
-that raised it. The syntax is in [Syntax](syntax.md).
+## The specification is the documentation
+
+A SicLang project has no separate requirements document that ages while the code
+changes. The specification is that document:
+
+- **it reads** like any documentation, on GitHub or on a site: headings, paragraphs,
+  tables, in the project's language;
+- **it is precise**: every rule written in words has its block, and `sic check` rejects a
+  block that is ambiguous or inconsistent with the rest;
+- **it stays true**: the examples are the document's use cases and also its tests.
+  `sic test` runs them on the reference interpreter, `sic verify` on the backend, the gate
+  through the screens. If the code stops doing what the document says, verification
+  fails;
+- **it changes first**: when the person asks for something else, the AI changes the
+  specification, prose and blocks together, and the code from there.
+
+```mermaid
+flowchart LR
+    R["a request<br/>in words"] --> SP["the specification<br/>prose, rules, examples"]
+    SP -- "read by" --> PE(["people"])
+    SP -- "run by" --> CK["sic test, sic verify,<br/>the screens gate"]
+    CK -- "fails if the code<br/>does not do what it says" --> AI([AI])
+```
+
+`sic` checks the blocks, not the prose. That a paragraph says the same thing as its block
+is up to the AI, which writes them together, and to the person who reviews them.
 
 ## The user interface
 
 The interface is as much a part of the project as the backend, and `sic` checks it too.
 The AI writes it in `ui/`, in any web stack (React, Angular, ...) with any component
-library. SicLang draws nothing. It asks for two things, which together make the `ui@0.1`
-contract:
+library. SicLang draws nothing.
 
-- a **map**, `ui/screens.yaml`: the screens, each with its address, the queries it shows
-  and the operations it offers;
-- a few **marks in the page** (`data-sic-op`, `data-sic-input`, ...) that tell the gate
-  which form runs which operation and which field is which input.
+The person tells the AI how they want the screens in three ways, used together:
+
+- **in words**: "on the list's page, show the items in two columns". The AI opens the
+  work with `sic design <project> "<request>"`, which sets the UI aside as it is and writes
+  its brief. If the request touches the specification (a piece of data, a rule, an
+  ordering that is not there), the AI changes nothing and says what the specification
+  would need;
+- **through the canvas**: `sic canvas <project>` writes an HTML page with the screens of
+  every example, before, at the moment of confirmation and after, on desktop and on
+  phone. Every marked element carries its name: an operation's form (`AddItem`), one of
+  its fields (`AddItem.name`), a query's list (`ItemsToBuy`), or a name given with
+  `data-sic`. A touch copies the name, so the person can point the AI to exactly that
+  element. Before accepting a change,
+  `sic design <project> --check --canvas` shows every screen before and after;
+- **through the map in YAML**, `ui/screens.yaml`, which reads like an index: the screens,
+  each with its address, the queries it shows and the operations it offers. "Add a screen
+  with what I bought this week" becomes a new entry in the map:
 
 ```yaml
 screens:
+  Home:
+    path: /
+    home: true
+    shows: [MyLists]
   ShoppingList:
     path: /lists/:list
     params: {list: ShoppingList}
     shows: [GetShoppingList, ItemsToBuy]
     offers: [AddItem, MarkBought, RemoveItem]
 ```
+
+```mermaid
+sequenceDiagram
+    participant P as Person
+    participant A as AI
+    participant S as sic
+    P->>A: "show the items in two columns"
+    A->>S: sic design "..." (sets the UI aside, writes the brief)
+    A->>A: changes the files of ui/
+    A->>S: sic design --check --canvas
+    S-->>A: do the map, the UI's check and the gate pass?
+    S-->>P: the canvas: every screen before and after
+    P->>A: "yes" (or: "move AddItem above the list")
+    A->>S: sic design --accept (or --discard)
+```
+
+Besides the map, the interface puts a few **marks** in the page (`data-sic-op`,
+`data-sic-input`, ...) that say which form runs which operation and which field is which
+input. Map and marks together make the `ui@0.1` contract.
 
 The **screens gate** (`sic test <project> --screens`) opens a real browser (Chromium).
 For each example of the specification it fills in the forms as a person would, presses
@@ -284,8 +407,8 @@ sic verify examples/shopping-list
 | `sic ir <project>` | writes the IR, `<project>/.sic/ir.json` |
 | `sic test <project>` | runs the examples on the reference interpreter |
 | `sic test <project> --screens` | runs them through the project's screens, in a browser, on the project's backend |
-| `sic canvas <project>` | writes one HTML page with the screens to review |
-| `sic design <project> "<request>"` | sets up a change to the UI asked in words; `--check`, `--accept` and `--discard` finish it |
+| `sic canvas <project>` | writes one HTML page with the screens of every example and the name of every element, to review |
+| `sic design <project> "<request>"` | sets up a change to the UI asked in words; `--check` tests it (with `--canvas` it shows the screens before and after), `--accept` and `--discard` finish it |
 | `sic verify <project>` | the verification gate on the project's backend, through its drivers |
 | `sic fix <project> <incident>` | from a production incident to a tested fix (`--check` checks the fix) |
 | `sic --version` | the toolchain's version |
