@@ -166,7 +166,10 @@ The project's IR generates them:
 ## When something goes wrong
 
 The gate shrinks the sequence to the shortest one that still fails the same way (delta
-debugging: it removes pieces of requests and retries on fresh drivers) and prints it. If the
+debugging: it removes pieces of requests and retries on fresh drivers) and prints it. The
+requests name records by their ids, and ids follow the order records are made in: when a
+request that made records is removed, the ones that stay are moved to the records their own
+run makes, so a record the failure does not need never stays only to keep an id. If the
 sequence is initial records plus one request, it also prints it as a specification example,
 with the interpreter's result:
 

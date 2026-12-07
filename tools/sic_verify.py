@@ -42,6 +42,7 @@ the literals of the spec's examples, records from those already created.
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator
 import itertools
 import json
 import math
@@ -1447,20 +1448,80 @@ def fmt(answer: dict) -> str:
     return json.dumps(answer, ensure_ascii=False)[:300]
 
 
-def shrink(steps: list[Step], failure: Failure, make, props: Properties, seconds: float, **opts) -> list[Step]:
+GONE = 10 ** 12  # where a reference to a record the shrinking dropped goes: no store has it
+
+
+def made(before: dict, after: dict) -> dict[str, list]:
+    """The ids of the records in after and not in before, per entity, in order."""
+    out = {}
+    for entity, rows in (after or {}).items():
+        old = {r.get("id") for r in (before or {}).get(entity) or [] if isinstance(r, dict)}
+        new = sorted((r["id"] for r in rows or [] if isinstance(r, dict) and r.get("id") not in old), key=idkey)
+        if new:
+            out[entity] = new
+    return out
+
+
+def origins(steps: list[Step], ir: dict) -> dict[int, dict[str, list]]:
+    """For each step of a session (by its id()), the records it made, played on the
+    interpreter alone."""
+    whole, before, out = Reference(ir), None, {}
+    for s in steps:
+        whole.send(s)
+        after = whole.send(DUMP)["ok"]
+        out[id(s)] = made(before, after)
+        before = after
+    return out
+
+
+def renumbered(steps: list[Step], origin: dict[int, dict[str, list]], ir: dict, reference) -> Iterator[Step]:
+    """The steps of a session, some dropped, with their references moved to the records
+    this run makes. A step names records by the id the interpreter gave them in the
+    whole session, and ids follow the order records are made in: once a step is dropped,
+    the records made after it get other ids. Each step that is kept makes the records it
+    made in the whole session (origin), paired in order; a reference to a record no kept
+    step makes goes to an id no store has. A generator for play: it reads the reference
+    between steps."""
+    ids = Ids(ir)
+    for e in origin.values():
+        for entity, rows in e.items():
+            for i in rows:
+                ids.srv.setdefault(entity, {})[i] = GONE + i
+    before = reference.send(DUMP)["ok"]
+    for s in steps:
+        yield ids.step(s)
+        after = reference.send(DUMP)["ok"]
+        now = made(before, after)
+        for entity, rows in origin.get(id(s), {}).items():
+            for i, j in zip(rows, now.get(entity, [])):
+                ids.srv[entity][i] = j
+        before = after
+
+
+def shrink(steps: list[Step], failure: Failure, make, props: Properties, seconds: float,
+           renumber: bool = False, **opts) -> list[Step]:
     """The shortest sublist of steps that still fails the same way at its last step
     (ddmin on the steps before the failing one), within the time budget. make() gives
-    a fresh (reference, server) pair; opts go to play."""
+    a fresh (reference, server) pair; opts go to play. renumber: the steps are a session
+    of sic verify, in the interpreter's ids, and the kept ones get the ids of the records
+    their run makes (renumbered); the steps returned are in those ids."""
     deadline = time.monotonic() + seconds
+    sent: dict[int, list[Step]] = {}
+    origin = origins(steps[:failure.step + 1], props.ir) if renumber else {}
 
     def fails(candidate: list[Step]) -> bool:
         reference, server = make()
+        played: list[Step] = []
         try:
-            f = play(candidate, reference, server, props, **opts)
+            todo = renumbered(candidate, origin, props.ir, reference) if renumber else candidate
+            f = play(todo, reference, server, props, done=played, **opts)
         finally:
             if server:
                 server.stop()
-        return f is not None and f.kind == failure.kind and f.step == len(candidate) - 1
+        ok = f is not None and f.kind == failure.kind and f.step == len(candidate) - 1
+        if ok:
+            sent[len(candidate)] = played
+        return ok
 
     prefix, last = steps[:failure.step], steps[failure.step]
     n = 2
@@ -1478,7 +1539,10 @@ def shrink(steps: list[Step], failure: Failure, make, props: Properties, seconds
             if size == 1:
                 break
             n = min(len(prefix), n * 2)
-    return prefix + [last]
+    small = prefix + [last]
+    if renumber and len(small) < failure.step + 1:
+        return sent[len(small)]
+    return small
 
 
 # The example a failure becomes.
@@ -1940,7 +2004,7 @@ def verify_backend(project: Path, ir: dict, backend, drivers: list[str] | None =
         def make(driver=driver):
             return Reference(ir), (driver.start(lenient=True) if driver else None)
 
-        small = shrink(done, f, make, props, shrink_seconds, linked=True)
+        small = shrink(done, f, make, props, shrink_seconds, renumber=True, linked=True)
         reference, srv = make()
         try:
             last = play(small, reference, srv, props, linked=True)
