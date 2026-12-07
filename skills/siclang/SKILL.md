@@ -62,6 +62,15 @@ Every change follows the same order. Never skip a step because the change looks 
 Details on writing the specification: [references/specification.md](references/specification.md).
 Production incidents: [references/incidents.md](references/incidents.md).
 
+## Spending less
+
+Every file you read stays in the conversation and is read again at each step, so read little:
+the reference files here first, then only the lines a message or a `grep` points to. Copy what
+you can copy (see [references/backend.md](references/backend.md)), write each file in one go,
+and run `sic check <project> && sic test <project>` in one command. Write one example for each
+rule and each edge, not one for each combination; an example that differs from another in one
+value says so with `like:` (see [references/specification.md](references/specification.md)).
+
 ## Who decides what
 
 - **The specification is the person's.** You write it, but every rule in it is a decision they
@@ -80,7 +89,7 @@ Production incidents: [references/incidents.md](references/incidents.md).
 
 ## Reading sic's output
 
-- Every error names a file and a line (`spec/bookings.md:516`) and, for the compiler, a code
+- Every error names a file and a line (`spec/bookings.md:490`) and, for the compiler, a code
   (`E0215`): go to the line and read the message whole; it says what is wrong and usually what
   to write instead. The codes are explained in the syntax reference (Compiler checks).
 - `sic verify` prints one line per driver and phase (`OK` or `FAIL`). A failure shows the

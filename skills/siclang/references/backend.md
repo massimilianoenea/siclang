@@ -29,8 +29,26 @@ backend:
     sqlite: node native/typescript/driver.ts --store sqlite
 ```
 
-The two examples in the siclang repository are complete backends to read before writing one:
-`examples/shopping-list/native/typescript` and `examples/meeting-rooms/native/python`.
+## Starting one without reading everything
+
+The two examples in the siclang repository are complete backends:
+`examples/meeting-rooms/native/python` and `examples/shopping-list/native/typescript`. Their
+runtime, stores and driver know nothing of their domain. When the project's language is one
+of theirs, and the person has not chosen otherwise, start from them:
+
+- **copy, do not read**, the parts that know no domain: in Python
+  `cp <siclang>/examples/meeting-rooms/native/python/{siclang_rt,stores,driver,incidents}.py
+  native/python/` (TypeScript: `runtime.ts`, `stores.ts`, `driver.ts`, `incidents.ts` and
+  `package.json`). They are the project's code from then on: change them only when a test
+  says so, and then read only the part it names (`grep -n`, `sed -n`).
+- **read only the domain part**, the first screen of `app.py` (or `app.ts`): it shows how an
+  operation is written on the runtime. Write the project's own `app.py` the same way.
+- the transport (`server.py`), login and the rest are the project's choice: write them as the
+  person asked, not as the example does.
+
+Do not read whole documentation pages or `.sic/ir.json`: this file and the error messages say
+what you need, and `grep -n '<term>' <siclang>/docs/<page>.md` finds the rest. Keep the IR out
+of git (`.sic/` is generated).
 
 ## Rules that are easy to get wrong
 
@@ -67,8 +85,10 @@ The two examples in the siclang repository are complete backends to read before 
 
 ## The verify loop
 
+Run the checks in one command, and read only what fails:
+
 ```bash
-sic verify <project>
+sic check <project> && sic test <project> && sic verify <project>
 sic verify <project> --driver memory --sessions 1 --steps 100   # faster, while iterating
 sic verify <project> --seed 7                                    # other random sessions
 ```

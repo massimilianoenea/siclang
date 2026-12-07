@@ -442,6 +442,60 @@ def check_project(project: Path, report: Report, decls: list[Decl]):
             seen[key] = d
 
 
+def likes(decls: list[Decl], report: Report) -> None:
+    """An example written `like: <another example>` starts as a copy of it: its own
+    `given` comes after the other's, its `actor`, `now`, `when` and `then` replace the
+    other's, and `with` changes only those inputs of the other's call. Resolved here, so
+    every later check and the IR see a whole example (E0112: no such example, or a loop)."""
+    import copy
+
+    examples = {d.name: d for d in decls if d.kind == "example"}
+
+    def whole(d: Decl, seen: tuple) -> dict | None:
+        doc = d.doc
+        if "like" not in doc:
+            if "with" in doc:
+                report.error(f"{d.file}:{d.line}", f"E0112 example '{d.name}': `with` changes the call of the "
+                                                    "example it is `like`, and it has no `like`")
+                return None
+            return doc
+        base = examples.get(doc["like"])
+        if base is None:
+            report.error(f"{d.file}:{d.line + line_of(d.node, ['like'])}",
+                         f"E0112 example '{d.name}' is like '{doc['like']}', which is no example")
+            return None
+        if base.name in seen:
+            report.error(f"{d.file}:{d.line}", f"E0112 example '{d.name}': `like` goes round in a loop "
+                                               f"({' -> '.join([*seen, base.name])})")
+            return None
+        start = whole(base, (*seen, base.name))
+        if start is None:
+            return None
+        out = copy.deepcopy({k: v for k, v in start.items() if k != "example"})
+        out = {"example": doc["example"], **out}
+        out["given"] = list(out.get("given") or []) + copy.deepcopy(list(doc.get("given") or []))
+        if not out["given"]:
+            out.pop("given")
+        for k in ("actor", "now", "when", "then"):
+            if k in doc:
+                out[k] = copy.deepcopy(doc[k])
+        if "with" in doc:
+            when = out.get("when") or {}
+            if "call" not in when:
+                report.error(f"{d.file}:{d.line + line_of(d.node, ['with'])}",
+                             f"E0112 example '{d.name}': `with` changes the inputs of a call, and "
+                             f"'{base.name}' runs no call")
+                return None
+            out["when"] = {**when, "with": {**(when.get("with") or {}), **doc["with"]}}
+        return out
+
+    for d in list(examples.values()):
+        if "like" in d.doc or "with" in d.doc:
+            resolved = whole(d, (d.name,))
+            if resolved is not None:
+                d.doc = resolved
+
+
 @dataclass
 class Analysis:
     project: Path
@@ -465,6 +519,7 @@ def analyse(project: Path) -> Analysis:
             block_count += 1
             check_block(md, start, text, report, decls)
     check_project(project, report, decls)
+    likes(decls, report)
     a = Analysis(project, report, decls, files, block_count)
 
     # 6. Semantics: names, types, compiler errors. Only on a structurally valid spec.

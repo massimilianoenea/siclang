@@ -516,6 +516,22 @@ then:
 - `then` is an expected error (`error: forbidden`) or a list of checks: `expect`
   (a true expression), `count` + `equals`, `exists`, `none`.
 
+An example that differs from another in a value or two says only what changes, with
+`like`:
+
+```yaml sic
+example: adding an item already on the list with quantity 5 makes it 6
+like: adding an item already on the list increases its quantity
+with: { quantity: 5 }
+then:
+  - expect: milk.quantity == 6
+```
+
+- `like` names another example: this one starts as a copy of it. Its own `given` is added
+  after the other's; `actor`, `now`, `when` and `then`, when it has them, replace the
+  other's; `with` changes only the inputs it names in the other's `call`.
+- The example still runs on its own and fails with its own name and line.
+
 ## Values: data or expressions
 
 This is the rule that avoids having to put quotes inside quotes.
@@ -695,6 +711,7 @@ verifies that each one is reported with its code.
 | E0106 | Wrong number of arguments |
 | E0107 | Name already used in the same context, or declaration already declared |
 | E0109 | A word that is both a name and a value of the field's enum |
+| E0112 | An example `like` a name that is no example, or `like` examples that go round in a loop; `with` without `like`, or on an example that makes no `call` |
 | E0207 | A reference points to a deletable entity without `on_delete` |
 | E0208 | Required field not assigned in a creation, an event, a call or a value with fields |
 | E0209 | `clear` on a non-optional field |

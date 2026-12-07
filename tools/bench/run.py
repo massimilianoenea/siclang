@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -49,7 +50,9 @@ def workspace(arm: str, root: Path) -> Path:
 
 
 def session(work: Path, prompt: str, model: str, budget: float, timeout: float) -> dict:
-    cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--max-budget-usd", str(budget),
+    trace = os.environ.get("BENCH_TRACE")  # a file: the whole session as stream-json, to see where tokens go
+    cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json" if trace else "json",
+           *(["--verbose"] if trace else []), "--max-budget-usd", str(budget),
            "--setting-sources", "project", "--strict-mcp-config", "--mcp-config", '{"mcpServers": {}}',
            "--permission-mode", "bypassPermissions", "--no-session-persistence"]
     t0 = time.time()
@@ -59,6 +62,9 @@ def session(work: Path, prompt: str, model: str, budget: float, timeout: float) 
     except subprocess.TimeoutExpired as e:
         out, err, code = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout", -1
     wall = time.time() - t0
+    if trace:
+        Path(trace).write_text(out, encoding="utf-8")
+        out = next((line for line in reversed(out.splitlines()) if '"type":"result"' in line.replace(" ", "")), "")
     try:
         report = json.loads(out)
     except ValueError:

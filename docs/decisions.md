@@ -519,6 +519,22 @@ they state the choice and the reason, and the text stands on its own.
   far); classic branch protection (rulesets are the newer mechanism and can be exported
   and imported as JSON).
 
+## D56 · An example can be `like` another (07/12/2026)
+- **Choice:** an example may name another with `like` and say only what changes: its
+  own `given` is added after the other's, `actor`, `now`, `when` and `then` replace the
+  other's, and `with` changes only the inputs it names in the other's `call`. The
+  compiler resolves it into a whole example before every other check, so the IR, the
+  interpreter and the gates see what they saw before; E0112 for a name that is no
+  example, a loop, or `with` without `like` or without a call
+  ([#64](https://github.com/massimilianoenea/siclang/issues/64)).
+- **Why:** the benchmark showed that examples on the edges of a rule are most of what an
+  agent writes in the specification, and they differ from each other by a value: a
+  copy of ten lines to change one costs output tokens and hides the difference from
+  whoever reviews it.
+- **Rejected:** parameterized examples (a table of values for one example), which give a
+  failing row no name and no line of its own; YAML anchors, which the language forbids
+  (E0002) and which cannot change one value deep in a map.
+
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the
   ideas until a project asks for them again.
