@@ -80,7 +80,7 @@ Production incidents: [references/incidents.md](references/incidents.md).
 
 ## Reading sic's output
 
-- Every error names a file and a line (`spec/bookings.md:436`) and, for the compiler, a code
+- Every error names a file and a line (`spec/bookings.md:516`) and, for the compiler, a code
   (`E0215`): go to the line and read the message whole; it says what is wrong and usually what
   to write instead. The codes are explained in the syntax reference (Compiler checks).
 - `sic verify` prints one line per driver and phase (`OK` or `FAIL`). A failure shows the

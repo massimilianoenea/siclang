@@ -93,7 +93,7 @@ MUTANTS = [
     ("a case-sensitive unique key", SL, "case-unique", [SEMANTICS, "Item.name: case-insensitive"]),
     ("a case-sensitive unique key", MR, "case-unique", [SEMANTICS, "CreateRoom.name: case-insensitive"]),
     ("a case-sensitive order", SL, "case-order", [SEMANTICS, "order of ItemsToBuy: by name"]),
-    ("a case-sensitive order", MR, "case-order", [SEMANTICS, "order of OutOfService: by name"]),
+    ("a case-sensitive order", MR, "case-order", [SEMANTICS, "order of RoomsWithin: by name"]),
     ("the tie-break of a logic reversed", SL,
      flip(lambda ir: ir["logic"]["OrderForShopping"]["guarantees"]["tie_break"], "<=", ">="),
      ["FAIL memory: logic OrderForShopping", "guarantees not met: tie_break"]),

@@ -36,6 +36,12 @@
                                      reference interpreter, with calls run together and
                                      the properties of the rules; a failure is shrunk to
                                      an example for the spec. See tools/sic_verify.py
+  sic.py verify <project> --mutants [--sessions N] [--steps N] [--seed S] [--jobs N]
+                                     how good the gate is on this spec: mutants of its
+                                     IR (one small change each) behind the reference
+                                     interpreter, no backend; what each phase catches,
+                                     and the mutants none catches, with their lines.
+                                     See tools/sic_mutants.py
   sic.py fix <project> INCIDENT [--check] [--driver NAME] [--cases N] [--shrink-seconds N]
                                      from an incident (sic-incident/0.1) to a
                                      fix: reproduced on the interpreter and on the
@@ -258,11 +264,19 @@ def cmd_verify(project: Path, args: list[str]) -> int:
     p.add_argument("--steps", type=int, default=300)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--shrink-seconds", type=float, default=120)
+    p.add_argument("--mutants", action="store_true",
+                   help="measure the gate on this spec: mutants of it behind the interpreter, no backend")
+    p.add_argument("--jobs", type=int, help="with --mutants: processes at once (default: one per CPU)")
     o = p.parse_args(args)
     a, ir = load(project)
     if ir is None:
         validate_spec.print_report(a)
         return 1
+    if o.mutants:
+        import sic_mutants
+
+        return sic_mutants.measure(ir, sessions=o.sessions, steps=o.steps, seed=o.seed, jobs=o.jobs,
+                                   out=lambda line: print(line, flush=True))
     import sic_backend
 
     backend = sic_backend.read(project)

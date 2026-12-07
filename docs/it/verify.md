@@ -35,6 +35,8 @@ OK   sqlite: random sessions
 | `--steps` | richieste per sessione, dopo i record iniziali | 300 |
 | `--seed` | stesso seme, stesse richieste | 0 |
 | `--shrink-seconds` | tempo massimo per ridurre un errore | 120 |
+| `--mutants` | misura invece il gate sulla specifica ([Quanto vale il gate](#quanto-vale-il-gate)) | |
+| `--jobs` | con `--mutants`, processi insieme | uno per CPU |
 
 Un progetto senza `backend:` nel manifest non ha niente da verificare: `sic test` esegue i
 suoi esempi sull'interprete. Il codice d'uscita è 1 se qualcosa è fallito.
@@ -208,22 +210,79 @@ intervallo. [`runtime.md`](runtime.md) ora li fissa.
 
 ## Quanto vale il gate
 
-`tests/check_edges.py` costruisce 20 backend, ognuno l'interprete reso sbagliato in un modo
-su uno dei due esempi: un confronto con `now` sbagliato di uno sul suo bordo, una somma di
-`Integer` senza il controllo dell'intervallo, testi che differiscono per le maiuscole
-trattati come diversi, una chiave `unique` e un ordine, uno spareggio rovesciato o tolto, il
-trim, la lunghezza e l'ordine dei testi di JavaScript, i timestamp di `Date.parse`, il
-permesso controllato prima dell'input. Ognuno deve fallire il `sic verify` **di default** (3
-sessioni da 300 richieste, seme 0). I confronti con `now` li trovano solo le sessioni
-casuali; gli altri falliscono almeno nella fase della semantica.
+`sic verify --mutants` lo misura sulla specifica del progetto, senza backend:
 
-Una misura precedente, prima che il gate eseguisse gli esempi e i dati sui bordi: un backend
-della lista della spesa scritto a mano, rotto apposta in 64 modi. Gli esempi da soli ne hanno
-presi 20, le sessioni casuali di default 53 (tutte le 17 alterazioni di permessi e
-controlli), esempi e sessioni 56, e più sessioni su più semi 63. Quello che è sfuggito
-chiedeva dati che il caso fa di rado. L'unica alterazione che niente ha preso (`<=` al posto
-di `<` nella condizione di tempo di un'attività pianificata) ora è in
-`tests/check_edges.py` ed è presa dal gate di default.
+```bash
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py verify examples/meeting-rooms --mutants
+```
+
+```text
+139 mutants of the specification; each phase of the gate runs on each, 3 sessions of 300 steps, seed 0
+  the spec's examples        catch 57/139 (41%)
+  the language's semantics   catch 58/139 (42%)
+  random sessions            catch 117/139 (84%)
+  the gate                   catches 131/139 (94%)
+  by operator: bound 14/14, invariant 2/2, edge 12/15, number 5/6, transition 2/2, unique 1/1, flip 31/31, allow 12/15, drop 20/20, error 8/8, line 9/9, move 4/4, order 10/12
+
+8 mutant(s) no phase catches: a rule the gate cannot tell apart from this change. Give it an example on its edge, or it is equivalent (no request can see it):
+  spec/bookings.md:73  RequestBooking: `input.ends_at > input.starts_at` with >=
+  ...
+```
+
+Un mutante è la specifica con un piccolo cambiamento, fatto sull'IR da operatori fissi:
+
+| Operatore | Il cambiamento |
+| --- | --- |
+| `edge` | un confronto dall'altra parte del bordo: `<` al posto di `<=`, `>=` al posto di `>` |
+| `flip` | `==` al posto di `!=`, `&&` al posto di `\|\|`, e viceversa |
+| `number` | un `Integer` scritto in un'espressione, uno in più |
+| `drop` | un passo `require`, `update`, `delete`, `apply` o `emit` tolto |
+| `move` | un `require` controllato dopo quello che lo segue |
+| `error` | un `require` che risponde un altro errore della stessa operazione |
+| `line` | un errore che indica la riga sotto la sua |
+| `allow` | un permesso allargato: chiunque abbia fatto l'accesso al posto di una regola, chiunque al posto di `authenticated` |
+| `bound` | un vincolo allargato di uno (`min`, `max`, `length`) o tolto (`trim`, `case`), in tutti i punti in cui sta |
+| `order` | una chiave di `order_by` rovesciata, l'ultimo spareggio tolto |
+| `unique`, `invariant` | una chiave o un invariante tolti |
+| `transition` | una transizione che non parte più da uno dei suoi stati |
+
+Ogni mutante sta dietro il contratto del driver al posto di un backend, mentre l'oracolo
+tiene la specifica com'è scritta; ogni fase di `sic verify` gira su ogni mutante per conto
+suo. La stessa specifica, lo stesso seme, le stesse sessioni e gli stessi passi danno lo
+stesso rapporto. `--jobs` dice quanti processi girano insieme (di default uno per CPU);
+`--sessions`, `--steps` e `--seed` sono quelli di `sic verify`.
+
+Un mutante che nessuna fase prende è una regola che il gate non distingue da una appena
+diversa. O le serve un esempio sul suo bordo (esattamente al limite, due record che si
+toccano), o il cambiamento è equivalente: nessuna richiesta lo può vedere (un controllo che
+può fallire solo dopo che ne è già fallito un altro, un ordine che poi una `logic` decide da
+sola). Il backend del progetto non viene mai letto né eseguito: il numero dipende dalla
+specifica e dal gate, non dal linguaggio in cui è scritto il backend. Per mutare il codice
+del backend, strumenti affermati (mutmut, Stryker, PIT...) possono usare `sic verify` come
+comando di test.
+
+Sui due esempi (7 dicembre 2026, seme 0):
+
+| | Mutanti | Gate di default (3 sessioni) | 20 sessioni | Rimasti a 20 sessioni |
+| --- | --- | --- | --- | --- |
+| lista della spesa | 86 | 80 (93%) | 82 (95%) | 4, tutti equivalenti |
+| sale riunioni | 139 | 131 (94%) | 138 (99%) | 1, un bordo di `ExtendBooking` che i dati casuali raggiungono di rado |
+
+Gli esempi e i casi della semantica ne prendono circa il 40% ciascuno; il grosso lo fanno le
+sessioni casuali. La prima misura ha trovato quattro buchi veri nella specifica delle sale
+riunioni (due prenotazioni che si toccano, un'estensione a otto ore esatte, lo spareggio
+dell'agenda e il suo inizio): ora ognuno ha un esempio. I quattro della lista della spesa sono
+equivalenti: un utente sconosciuto non può essere già membro, quindi l'ordine di quei due
+controlli non si vede; la posizione di un nuovo articolo viene da un'integrazione, che nel
+gate fallisce sempre (vedi i limiti), quindi togliere il suo evento o il suo aggiornamento
+non cambia niente che il gate possa vedere; e `ShoppingRoute` ordina articoli che poi la sua
+`logic` mette in ordine da sola.
+
+`tests/check_edges.py` aggiunge 20 backend, ognuno l'interprete reso sbagliato in un modo nel
+runtime invece che nella specifica (il trim, la lunghezza e l'ordine dei testi di
+JavaScript, i timestamp di `Date.parse`, una somma di `Integer` senza il controllo
+dell'intervallo, il permesso controllato prima dell'input...): ognuno deve fallire il
+`sic verify` di default.
 
 ## Limiti
 

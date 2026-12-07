@@ -140,7 +140,7 @@ R = [
         (ROOM, 'export function Room({ room }: { room: number }) {', 'export function Room({ room }: { room: number }) {\n  const [selected, setSelected] = useState<number | null>(null);'),
         (ROOM, '                <Button variant="outline" size="sm" data-sic-op="ConfirmBooking" onClick={() => confirm.mutate(b.id)}>Conferma</Button>', '                <Button variant="outline" size="sm" data-sic-select onClick={() => setSelected(b.id)}>Apri</Button>'),
         (ROOM, '          ))}\n        </ul>\n      </section>', '          ))}\n        </ul>\n        {selected !== null && (\n          <div data-sic-record={selected} className="rounded-lg border p-3">\n            <Button variant="outline" size="sm" data-sic-op="ConfirmBooking" onClick={() => confirm.mutate(selected)}>Conferma</Button>\n          </div>\n        )}\n      </section>'),
-    ], "ok   spec/bookings.md:297", "pass"),
+    ], "ok   spec/bookings.md:300", "pass"),
     ("the select does not offer the ground floor: the room is not offered, as a missing button", [
         (ROOMS_HOME, '                  {Object.entries(FLOORS).map(([v, l]) => <NativeSelectOption key={v} value={v}>{l}</NativeSelectOption>)}\n                </NativeSelect>', '                  {Object.entries(FLOORS).filter(([v]) => v !== "ground").map(([v, l]) => <NativeSelectOption key={v} value={v}>{l}</NativeSelectOption>)}\n                </NativeSelect>'),
     ], "not offered to the actor (CreateRoom answers conflict)", "pass"),

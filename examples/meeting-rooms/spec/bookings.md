@@ -100,7 +100,8 @@ steps:
 ## Confermare e annullare
 
 Si conferma solo una richiesta che non si sovrappone a una prenotazione già confermata
-della stessa sala, e solo prima che cominci.
+della stessa sala, e solo prima che cominci. Due prenotazioni una dopo l'altra non si
+sovrappongono: una può cominciare nell'istante in cui l'altra finisce.
 
 ```yaml sic
 operation: ConfirmBooking
@@ -140,7 +141,8 @@ steps:
 
 ## Allungare una richiesta
 
-Finché non è confermata, una richiesta si può allungare, sempre entro le otto ore.
+Finché non è confermata, una richiesta si può allungare, sempre entro le otto ore (otto
+ore esatte vanno bene).
 
 ```yaml sic
 operation: ExtendBooking
@@ -216,8 +218,9 @@ steps:
 
 ## Cosa vedo in agenda
 
-Le prenotazioni confermate dove sono organizzatore o invitato, da un certo momento in
-poi, in ordine di inizio. Le prenotazioni di una sala, prima le confermate più di
+Le prenotazioni confermate dove sono organizzatore o invitato che non sono finite a un
+certo momento (una che finisce proprio allora non c'è più), in ordine di inizio e, se
+cominciano insieme, di titolo. Le prenotazioni di una sala, prima le confermate più di
 recente e poi quelle mai confermate. E quante prenotazioni confermate ha una sala.
 
 ```yaml sic
@@ -346,6 +349,64 @@ when:
 then:
   error: room_busy
 ---
+example: a booking can start when another one in the same room ends
+given:
+  - fixture: agenda
+  - create: Booking
+    as: review
+    set:
+      room: blue
+      organizer: bruno
+      title: Review
+      starts_at: "2026-01-02T10:00:00Z"
+      ends_at: "2026-01-02T11:00:00Z"
+      attendees: []
+      state: confirmed
+  - create: Booking
+    as: planning
+    set:
+      room: blue
+      organizer: anna
+      title: Planning
+      starts_at: "2026-01-02T11:00:00Z"
+      ends_at: "2026-01-02T12:00:00Z"
+      attendees: []
+actor: anna
+when:
+  call: ConfirmBooking
+  with: { booking: planning }
+then:
+  - expect: planning.state == "confirmed"
+---
+example: a booking can end when another one in the same room starts
+given:
+  - fixture: agenda
+  - create: Booking
+    as: review
+    set:
+      room: blue
+      organizer: bruno
+      title: Review
+      starts_at: "2026-01-02T10:00:00Z"
+      ends_at: "2026-01-02T11:00:00Z"
+      attendees: []
+      state: confirmed
+  - create: Booking
+    as: standup
+    set:
+      room: blue
+      organizer: anna
+      title: Standup
+      starts_at: "2026-01-02T09:30:00Z"
+      ends_at: "2026-01-02T10:00:00Z"
+      attendees: []
+actor: anna
+when:
+  call: ConfirmBooking
+  with: { booking: standup }
+then:
+  - expect: standup.state == "confirmed"
+---
 example: a request can be extended within eight hours
 given:
   - fixture: agenda
@@ -364,6 +425,25 @@ when:
   with: { booking: workshop, by: 90 minutes }
 then:
   - expect: workshop.ends_at == workshop.starts_at + minutes(450)
+---
+example: a request can be extended to exactly eight hours
+given:
+  - fixture: agenda
+  - create: Booking
+    as: workshop
+    set:
+      room: blue
+      organizer: anna
+      title: Workshop
+      starts_at: "2026-01-02T09:00:00Z"
+      ends_at: "2026-01-02T15:00:00Z"
+      attendees: []
+actor: anna
+when:
+  call: ExtendBooking
+  with: { booking: workshop, by: 2 hours }
+then:
+  - expect: workshop.ends_at == workshop.starts_at + hours(8)
 ---
 example: a request cannot be extended beyond eight hours
 given:
@@ -553,6 +633,66 @@ when:
   with: { from: "2026-01-02T00:00:00Z" }
 then:
   - expect: output == [early, late]
+---
+example: in the agenda, bookings that start together are in order of title
+given:
+  - fixture: agenda
+  - create: Booking
+    as: retro
+    set:
+      room: red
+      organizer: anna
+      title: Retro
+      starts_at: "2026-01-02T16:00:00Z"
+      ends_at: "2026-01-02T17:00:00Z"
+      attendees: []
+      state: confirmed
+  - create: Booking
+    as: budget
+    set:
+      room: blue
+      organizer: bruno
+      title: Budget
+      starts_at: "2026-01-02T16:00:00Z"
+      ends_at: "2026-01-02T16:30:00Z"
+      attendees: [anna]
+      state: confirmed
+actor: anna
+when:
+  call: MyAgenda
+  with: { from: "2026-01-02T00:00:00Z" }
+then:
+  - expect: output == [budget, retro]
+---
+example: the agenda leaves out a booking that ends exactly when it starts
+given:
+  - fixture: agenda
+  - create: Booking
+    as: standup
+    set:
+      room: blue
+      organizer: anna
+      title: Standup
+      starts_at: "2026-01-02T09:00:00Z"
+      ends_at: "2026-01-02T09:30:00Z"
+      attendees: []
+      state: confirmed
+  - create: Booking
+    as: review
+    set:
+      room: blue
+      organizer: anna
+      title: Review
+      starts_at: "2026-01-02T09:30:00Z"
+      ends_at: "2026-01-02T10:00:00Z"
+      attendees: []
+      state: confirmed
+actor: anna
+when:
+  call: MyAgenda
+  with: { from: "2026-01-02T09:30:00Z" }
+then:
+  - expect: output == [review]
 ---
 example: my colleagues are the others, by email
 given:

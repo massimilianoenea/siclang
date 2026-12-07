@@ -413,6 +413,7 @@ sic verify examples/shopping-list
 | `sic canvas <progetto>` | scrive una pagina HTML con le schermate di ogni esempio e il nome di ogni elemento, da rivedere |
 | `sic design <progetto> "<richiesta>"` | prepara una modifica all'interfaccia chiesta a parole; `--check` la prova (con `--canvas` mostra le schermate prima e dopo), `--accept` e `--discard` la concludono |
 | `sic verify <progetto>` | il gate di verifica sul backend del progetto, attraverso i suoi driver |
+| `sic verify <progetto> --mutants` | quanto vale il gate su questa specifica: cosa prende dei suoi mutanti, e le regole che non distingue |
 | `sic fix <progetto> <incidente>` | da un incidente di produzione a una correzione provata (`--check` controlla la correzione) |
 | `sic --version` | la versione della toolchain |
 
