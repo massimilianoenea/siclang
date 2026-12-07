@@ -2,13 +2,16 @@
 
 tests/check_docs.py keeps the two languages in step; this check keeps the documentation in
 step with the code. It reads every page in both languages and the two READMEs, except
-docs/decisions.md and docs/plan.md, which record what was true when they were written.
+docs/decisions.md and docs/plan.md, which record what was true when they were written, and
+the skill that teaches an agent to use sic (skills/siclang), which must not teach what sic
+does not do.
 
 1. Specification blocks: every ```yaml sic block is valid SicLang as far as a block on its
    own can be (the compiler's first checks, E0001 to E0006: YAML without aliases or tags,
    a declaration its schema accepts). A block can stay short, but not wrong.
 2. Error codes: every code a table of the documentation explains is one the compiler can
-   give, and every code the compiler can give is explained in a table.
+   give, and every code the compiler can give is explained in a table. Every code the
+   skill names is one the compiler can give.
 3. Commands: every `sic <command>` the documentation writes is a command of sic, with
    options that command has (as sic's own usage gives them); every command of sic is in
    the table of the in-brief page, in both languages.
@@ -27,19 +30,25 @@ import sic  # noqa: E402
 import validate_spec  # noqa: E402
 
 DOCS = ROOT / "docs"
+SKILL = ROOT / "skills" / "siclang"
 LOGS = {"decisions.md", "plan.md"}
 FENCE = re.compile(r"^\s*(```+|~~~+)(.*)$")
 INLINE = re.compile(r"`([^`\n]+)`")
 # `sic <command>`, not `sic-driver@0.1`, `tools/sic.py` or `siclang`
 SIC = re.compile(r"(?<![\w./-])sic\s+([a-z][a-z-]*|--[a-z-]+)((?:\s+[^\s`]+)*)")
-EMITTED = re.compile(r"""["'](E\d{4})\b""")
+EMITTED = re.compile(r"""["']([EW]\d{4})\b""")
+NAMED = re.compile(r"\b([EW]\d{4})\b")
 SHELL = {"bash", "sh", "shell", "console", "text"}
-TABLE_CODE = re.compile(r"^\|\s*`?(E\d{4})`?\s*\|")
+TABLE_CODE = re.compile(r"^\|\s*`?([EW]\d{4})`?\s*\|")
 
 
 def pages() -> list[Path]:
     found = [p for p in sorted(DOCS.glob("*.md")) + sorted((DOCS / "it").glob("*.md")) if p.name not in LOGS]
-    return found + [ROOT / "README.md", ROOT / "README.it.md"]
+    return found + [ROOT / "README.md", ROOT / "README.it.md"] + skill()
+
+
+def skill() -> list[Path]:
+    return sorted(SKILL.rglob("*.md"))
 
 
 def parts(text: str):
@@ -89,6 +98,9 @@ def error_codes(bad: list[str]) -> int:
             m = TABLE_CODE.match(line)
             if m:
                 explained.setdefault(m.group(1), f"{rel(page)}:{i}")
+    for page in skill():
+        for code in sorted(set(NAMED.findall(page.read_text(encoding="utf-8"))) - emitted):
+            bad.append(f"{rel(page)}: names {code}, which the compiler never gives")
     for code in sorted(set(explained) - emitted):
         bad.append(f"{explained[code]}: {code} is explained, but the compiler never gives it")
     for code in sorted(emitted - set(explained)):
