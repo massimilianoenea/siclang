@@ -14,7 +14,9 @@ and the tests' results. report.py puts the runs together.
 
 The sessions run with permissions bypassed, in their workspace, with only the project's
 settings (no user settings, plugins or MCP servers): run it only on a machine where that is
-acceptable. --budget-usd caps each session (the harness's --max-budget-usd).
+acceptable. --budget-usd caps each session (the harness's --max-budget-usd). Run the runs one
+after another: the agents start and stop servers, and in parallel one can stop another's
+session. BENCH_TRACE=<file> writes the whole session as stream-json, to see where tokens go.
 """
 
 from __future__ import annotations

@@ -69,6 +69,35 @@ In totale, sui sei passi:
   scriverla direttamente lascia difetti, per vedere se la specifica e il gate ripagano quel
   prezzo. La prossima misura è il terzo progetto, più grande e con regole meno ovvie.
 
+## Provare a renderlo meno costoso
+
+La traccia di un'intera prima costruzione ha mostrato da dove viene il costo: ogni turno
+rimanda l'intera conversazione, circa 38k token prima che l'agente legga qualcosa, e la
+prima costruzione richiede circa 30 turni. L'output di `sic` è piccolo (circa 3k caratteri
+per `sic check`, `sic test` e `sic verify` su meeting-rooms). Due giri di tre esecuzioni
+hanno provato ad abbassarlo con la skill e il linguaggio:
+
+| Giro | Cosa diceva la skill | Costo per esecuzione (USD) | Turni per esecuzione | Test alla fine |
+| --- | --- | --- | --- | --- |
+| prima | la prima skill | 2,30 (2,16–2,32) | 107 (107–113) | 64/64, 64/64, 64/64 |
+| 1 | leggi poco e usa `grep`; copia il runtime; `like:` | 2,47 (2,43–2,77) | 119 (115–135) | 64/64, 64/64, 64/64 |
+| 2 | pochi turni: leggi all'inizio in un comando | 2,44 (un'esecuzione intera) | 111 (un'esecuzione intera) | 64/64, 55/64, 64/64 |
+
+- Il giro 1 è costato di più: leggere poco, un `grep` alla volta, ha distribuito le stesse
+  letture su più turni, e ogni turno costa di nuovo l'intera conversazione.
+- Il giro 2 ha riportato i turni dov'erano, non sotto. Due delle sue sessioni (il passo 5
+  delle esecuzioni 2 e 3) sono state fermate dall'esterno mentre le tre esecuzioni
+  giravano in parallelo, molto probabilmente dall'agente di un'altra esecuzione che fermava
+  dei server: non riportano un costo, e l'esecuzione 2 finisce a 55/64. Senza il passo 5 le
+  esecuzioni costano 1,77, 2,00 e 2,19, contro 1,83 di prima.
+- Quindi nessuno dei due giri ha abbassato il costo oltre la variazione tra esecuzioni. Il
+  prezzo sta nel lavoro stesso: imparare il linguaggio, scrivere la specifica con i suoi
+  esempi, poi il backend, poi eseguire i controlli finché passano. La skill tiene il
+  consiglio del giro 2 (pochi turni), e il linguaggio tiene `like:` (D56), che accorcia ciò
+  che una persona rivede anche dove non risparmia token.
+
+Dati grezzi: `tools/bench/results/2026-12-07-sonnet-cheaper.json`.
+
 ## Limiti
 
 - Un'applicazione, un modello (Sonnet), tre esecuzioni per modo: i numeri valgono per questo
@@ -76,3 +105,5 @@ In totale, sui sei passi:
 - Le sessioni girano con il Claude Code della macchina; le skill installate per l'utente sono
   visibili a entrambi i modi allo stesso modo.
 - Il costo è quello che l'harness riporta per i token usati, qualunque cosa paghi il piano.
+- Le esecuzioni vanno fatte una dopo l'altra: gli agenti avviano e fermano server, e in
+  parallelo uno può fermare la sessione di un altro.

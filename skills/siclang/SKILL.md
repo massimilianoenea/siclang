@@ -64,12 +64,15 @@ Production incidents: [references/incidents.md](references/incidents.md).
 
 ## Spending less
 
-Every file you read stays in the conversation and is read again at each step, so read little:
-the reference files here first, then only the lines a message or a `grep` points to. Copy what
-you can copy (see [references/backend.md](references/backend.md)), write each file in one go,
-and run `sic check <project> && sic test <project>` in one command. Write one example for each
-rule and each edge, not one for each combination; an example that differs from another in one
-value says so with `like:` (see [references/specification.md](references/specification.md)).
+Each turn sends the whole conversation again, so what costs is the number of turns more than
+the size of a read. Read what the task needs at the start, in one command: the reference
+files here and, for a new specification, `<siclang>/docs/syntax.md` whole and one example
+`spec/` of the siclang repository; not in pieces, one `grep` per turn. Copy what you can copy
+(see [references/backend.md](references/backend.md)), write several files in one command, and
+run `sic check <project> && sic test <project> && sic verify <project>` together. Write one
+example for each rule and each edge, not one for each combination; an example that differs
+from another in one value says so with `like:` (see
+[references/specification.md](references/specification.md)).
 
 ## Who decides what
 
