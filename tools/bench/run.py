@@ -1,0 +1,106 @@
+"""The benchmark: the same application built and changed by an agent with SicLang and
+without, step by step, measured. A repository tool: sic never calls a model.
+
+    python3 tools/bench/run.py --arm siclang|plain --run NAME [--steps 1-6] [--model sonnet]
+                               [--budget-usd 8] [--out bench-runs]
+
+Each run is a fresh workspace (<out>/<arm>-<run>/work) with the project's brief in
+CLAUDE.md (common.md and the arm's own part; the siclang arm also gets its skill). Each
+step is one headless Claude Code session (`claude -p`, a new session per step, as a change
+asked on another day), with the step's request as its prompt. After each step the hidden
+acceptance tests (accept.py) run against ./start.sh, for every step so far. Each step
+writes <arm>-<run>/step-N.json: the harness's own usage report (tokens, cost, time, turns)
+and the tests' results. report.py puts the runs together.
+
+The sessions run with permissions bypassed, in their workspace, with only the project's
+settings (no user settings, plugins or MCP servers): run it only on a machine where that is
+acceptable. --budget-usd caps each session (the harness's --max-budget-usd).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SICLANG = HERE.parents[1]
+STEPS = sorted((HERE / "steps").glob("*.md"))
+
+
+def workspace(arm: str, root: Path) -> Path:
+    work = root / "work"
+    work.mkdir(parents=True)
+    brief = (HERE / "common.md").read_text(encoding="utf-8")
+    brief += (HERE / f"arm-{arm}.md").read_text(encoding="utf-8").replace("{SICLANG}", str(SICLANG))
+    (work / "CLAUDE.md").write_text(brief, encoding="utf-8")
+    if arm == "siclang":
+        shutil.copytree(SICLANG / "skills" / "siclang", work / ".claude" / "skills" / "siclang")
+    subprocess.run(["git", "init", "-q"], cwd=work, check=True)
+    subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.com", "add", "-A"], cwd=work,
+                   check=True)
+    subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.com", "commit", "-qm", "brief"],
+                   cwd=work, check=True)
+    return work
+
+
+def session(work: Path, prompt: str, model: str, budget: float, timeout: float) -> dict:
+    cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--max-budget-usd", str(budget),
+           "--setting-sources", "project", "--strict-mcp-config", "--mcp-config", '{"mcpServers": {}}',
+           "--permission-mode", "bypassPermissions", "--no-session-persistence"]
+    t0 = time.time()
+    try:
+        r = subprocess.run(cmd, cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        out, err, code = r.stdout, r.stderr, r.returncode
+    except subprocess.TimeoutExpired as e:
+        out, err, code = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout", -1
+    wall = time.time() - t0
+    try:
+        report = json.loads(out)
+    except ValueError:
+        report = {"raw": out[-2000:]}
+    return {"exit": code, "wall_seconds": round(wall, 1), "stderr": err[-2000:], "harness": report}
+
+
+def main(argv: list[str]) -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("--arm", choices=["siclang", "plain"], required=True)
+    p.add_argument("--run", required=True, help="a name for this run (1, 2, trial...)")
+    p.add_argument("--steps", default=f"1-{len(STEPS)}")
+    p.add_argument("--model", default="sonnet")
+    p.add_argument("--budget-usd", type=float, default=8.0)
+    p.add_argument("--timeout-minutes", type=float, default=60)
+    p.add_argument("--out", type=Path, default=Path("bench-runs"))
+    o = p.parse_args(argv[1:])
+    first, last = (int(x) for x in o.steps.split("-")) if "-" in o.steps else (int(o.steps),) * 2
+    root = o.out.resolve() / f"{o.arm}-{o.run}"
+    work = root / "work" if first > 1 else workspace(o.arm, root)
+    for n in range(first, last + 1):
+        step = STEPS[n - 1]
+        print(f"{o.arm}-{o.run} step {n} ({step.stem})", flush=True)
+        res = session(work, step.read_text(encoding="utf-8"), o.model, o.budget_usd, o.timeout_minutes * 60)
+        start = work / "start.sh"
+        if start.exists():
+            start.chmod(start.stat().st_mode | 0o111)
+        tests = subprocess.run([sys.executable, str(HERE / "accept.py"), str(work), str(n), "-o",
+                                str(root / f"step-{n}-tests.json")], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+        res["tests"] = json.loads((root / f"step-{n}-tests.json").read_text(encoding="utf-8"))
+        res["step"], res["arm"], res["run"], res["model"] = n, o.arm, o.run, o.model
+        subprocess.run(["git", "add", "-A"], cwd=work)
+        subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.com", "commit", "-qm",
+                        f"step {n}", "--allow-empty"], cwd=work)
+        (root / f"step-{n}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+        h = res["harness"]
+        print(f"  {res['wall_seconds']}s, cost {h.get('total_cost_usd')}, turns {h.get('num_turns')}, "
+              f"tests {res['tests']['passed']}/{res['tests']['total']}", flush=True)
+        print("  " + tests.stdout.strip().replace("\n", "\n  "), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

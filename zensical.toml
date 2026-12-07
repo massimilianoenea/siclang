@@ -21,6 +21,7 @@ nav = [
   { "Screens" = "screens.md" },
   { "Auto-fix" = "autofix.md" },
   { "Distribution" = "distribution.md" },
+  { "Benchmark" = "benchmark.md" },
   { "Plan" = "plan.md" },
   { "Decisions" = "decisions.md" },
 ]

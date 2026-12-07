@@ -20,6 +20,7 @@ nav = [
   { "Schermate" = "screens.md" },
   { "Auto-fix" = "autofix.md" },
   { "Distribuzione" = "distribution.md" },
+  { "Benchmark" = "benchmark.md" },
   { "Piano" = "plan.md" },
   { "Decisioni" = "decisions.md" },
 ]

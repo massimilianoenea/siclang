@@ -427,6 +427,7 @@ sic verify examples/shopping-list
 | [Screens](screens.md) | The user interface, its contract and the screens gate |
 | [Auto-fix](autofix.md) | From an incident in production to a tested fix |
 | [Distribution](distribution.md) | Installing `sic` |
+| [Benchmark](benchmark.md) | An agent with SicLang and without: tokens, time, defects |
 | [Plan](plan.md) | Vision, rule, completed phases and open milestones |
 | [Decisions](decisions.md) | The decision log (D1, D2, ...) |
 
