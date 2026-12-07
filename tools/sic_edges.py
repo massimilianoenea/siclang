@@ -18,7 +18,12 @@ IR's expressions, types and constraints.
     decides;
   - compared inputs: an input compared with a field of the records a read goes through
     (`room.price_per_hour <= input.max_price`), which often takes a value of that field
-    in the data: the edge of the comparison.
+    in the data: the edge of the comparison;
+  - paired inputs: two inputs of a call compared with each other, maybe one span apart
+    (`input.ends_at > input.starts_at`, `input.ends_at <= input.starts_at + hours(8)`),
+    which often take values exactly that far apart, or 1 more or less;
+  - input limits: an input compared with a constant (`input.by > minutes(0)`,
+    `input.count <= 10`), which often takes it, or 1 either side.
 """
 
 from __future__ import annotations
@@ -64,6 +69,37 @@ def span(n) -> timedelta | None:
             and n["args"][0].get("k") == "lit" and isinstance(n["args"][0].get("value"), int)
             and not isinstance(n["args"][0]["value"], bool)):
         return UNITS[n["fn"]] * n["args"][0]["value"]
+    return None
+
+
+def top_input(n) -> str | None:
+    """input.x -> x (an input of the call itself, not a field of its record)."""
+    if (isinstance(n, dict) and n.get("k") == "field" and isinstance(n.get("of"), dict)
+            and n["of"].get("k") == "var" and n["of"].get("name") == "input"):
+        return n["name"]
+    return None
+
+
+def shifted(n) -> tuple[str | None, int]:
+    """input.x -> (x, 0); input.x + span, input.x - span -> (x, ±ms); else (None, 0)."""
+    if top_input(n):
+        return top_input(n), 0
+    if isinstance(n, dict) and n.get("k") == "binary" and n.get("op") in ("+", "-") and top_input(n["left"]):
+        d = span(n["right"])
+        if d is not None:
+            ms = int(d / timedelta(milliseconds=1))
+            return top_input(n["left"]), ms if n["op"] == "+" else -ms
+    return None, 0
+
+
+def constant(n):
+    """A constant a value is compared with: a span (in ms, as the wire writes a Duration)
+    or a number written in the spec; None otherwise."""
+    if span(n) is not None:
+        return int(span(n) / timedelta(milliseconds=1))
+    if (isinstance(n, dict) and n.get("k") == "lit" and isinstance(n.get("value"), (int, float))
+            and not isinstance(n.get("value"), bool)):
+        return n["value"]
     return None
 
 
@@ -129,6 +165,8 @@ class Edges:
         self.big_inputs: set[tuple[str, str]] = set()  # (operation, input)
         self.sort_fields: set[tuple[str, str]] = set()
         self.compared: dict[tuple[str, str], set[tuple[str, str]]] = {}  # (operation, input) -> {(entity, field)}
+        self.pairs: dict[str, set[tuple[str, str, int]]] = {}  # operation -> {(input, input, ms)}: a vs b + ms
+        self.limits: dict[tuple[str, str], set] = {}  # (operation, input) -> {constant}: ms for a Duration
         self.ci_fields = {(e, f) for e, d in ir["entities"].items() for f, s in d["fields"].items()
                           if insensitive(ir, s)}
         self.ci_inputs = {(o, p) for o, d in ir["operations"].items() for p, s in d["input"].items()
@@ -161,6 +199,15 @@ class Edges:
                             and y.get("k") == "field" and root(y) == sel["row"]
                             and (y["of"].get("type") or {}).get("kind") == "entity"):
                         self.compared.setdefault((op, x["name"]), set()).add((y["of"]["type"]["name"], y["name"]))
+            if n.get("k") == "binary" and n.get("op") in CMP and op:
+                for x, y in ((n["left"], n["right"]), (n["right"], n["left"])):
+                    a, (b, ms) = top_input(x), shifted(y)
+                    if a and b and a != b and type_name(x) == type_name(y):
+                        self.pairs.setdefault(op, set()).add((a, b, ms))
+                for x, y in ((n["left"], n["right"]), (n["right"], n["left"])):
+                    c = constant(y)
+                    if top_input(x) and c is not None:
+                        self.limits.setdefault((op, top_input(x)), set()).add(c)
             if n.get("k") == "binary" and n.get("op") in CMP:
                 for field, now in ((n["left"], n["right"]), (n["right"], n["left"])):
                     off = offset(now)
