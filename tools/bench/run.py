@@ -1,11 +1,14 @@
 """The benchmark: the same application built and changed by an agent with SicLang and
 without, step by step, measured. A repository tool: sic never calls a model.
 
-    python3 tools/bench/run.py --arm siclang|plain --run NAME [--steps 1-6] [--model sonnet]
-                               [--budget-usd 8] [--out bench-runs]
+    python3 tools/bench/run.py --arm siclang|plain --run NAME [--project library] [--steps 1-6]
+                               [--model sonnet] [--budget-usd 8] [--out bench-runs]
 
-Each run is a fresh workspace (<out>/<arm>-<run>/work) with the project's brief in
-CLAUDE.md (common.md and the arm's own part; the siclang arm also gets its skill). Each
+A project is a folder of projects/: its brief.md, its steps/ and its hidden accept.py (a
+reference/ implementation passes them). Each run is a fresh workspace
+(<out>/<project>-<arm>-<run>/work, or <arm>-<run> for library) with the brief in CLAUDE.md
+(the project's brief.md, common.md and the arm's own part; the siclang arm also gets its
+skill). Each
 step is one headless Claude Code session (`claude -p`, a new session per step, as a change
 asked on another day), with the step's request as its prompt. After each step the hidden
 acceptance tests (accept.py) run against ./start.sh, for every step so far. Each step
@@ -32,13 +35,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SICLANG = HERE.parents[1]
-STEPS = sorted((HERE / "steps").glob("*.md"))
 
 
-def workspace(arm: str, root: Path) -> Path:
+def workspace(project: Path, arm: str, root: Path) -> Path:
     work = root / "work"
     work.mkdir(parents=True)
-    brief = (HERE / "common.md").read_text(encoding="utf-8")
+    brief = (project / "brief.md").read_text(encoding="utf-8") + "\n"
+    brief += (HERE / "common.md").read_text(encoding="utf-8")
     brief += (HERE / f"arm-{arm}.md").read_text(encoding="utf-8").replace("{SICLANG}", str(SICLANG))
     (work / "CLAUDE.md").write_text(brief, encoding="utf-8")
     if arm == "siclang":
@@ -78,27 +81,31 @@ def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--arm", choices=["siclang", "plain"], required=True)
     p.add_argument("--run", required=True, help="a name for this run (1, 2, trial...)")
-    p.add_argument("--steps", default=f"1-{len(STEPS)}")
+    p.add_argument("--project", default="library", help="a folder of tools/bench/projects")
+    p.add_argument("--steps", default=None, help="first-last (all by default)")
     p.add_argument("--model", default="sonnet")
     p.add_argument("--budget-usd", type=float, default=8.0)
     p.add_argument("--timeout-minutes", type=float, default=60)
     p.add_argument("--out", type=Path, default=Path("bench-runs"))
     o = p.parse_args(argv[1:])
-    first, last = (int(x) for x in o.steps.split("-")) if "-" in o.steps else (int(o.steps),) * 2
-    root = o.out.resolve() / f"{o.arm}-{o.run}"
-    work = root / "work" if first > 1 else workspace(o.arm, root)
+    project = HERE / "projects" / o.project
+    steps = sorted((project / "steps").glob("*.md"))
+    spec = o.steps or f"1-{len(steps)}"
+    first, last = (int(x) for x in spec.split("-")) if "-" in spec else (int(spec),) * 2
+    root = o.out.resolve() / (f"{o.arm}-{o.run}" if o.project == "library" else f"{o.project}-{o.arm}-{o.run}")
+    work = root / "work" if first > 1 else workspace(project, o.arm, root)
     for n in range(first, last + 1):
-        step = STEPS[n - 1]
+        step = steps[n - 1]
         print(f"{o.arm}-{o.run} step {n} ({step.stem})", flush=True)
         res = session(work, step.read_text(encoding="utf-8"), o.model, o.budget_usd, o.timeout_minutes * 60)
         start = work / "start.sh"
         if start.exists():
             start.chmod(start.stat().st_mode | 0o111)
-        tests = subprocess.run([sys.executable, str(HERE / "accept.py"), str(work), str(n), "-o",
+        tests = subprocess.run([sys.executable, str(project / "accept.py"), str(work), str(n), "-o",
                                 str(root / f"step-{n}-tests.json")], capture_output=True, text=True,
                                encoding="utf-8", errors="replace")
         res["tests"] = json.loads((root / f"step-{n}-tests.json").read_text(encoding="utf-8"))
-        res["step"], res["arm"], res["run"], res["model"] = n, o.arm, o.run, o.model
+        res["step"], res["arm"], res["run"], res["model"], res["project"] = n, o.arm, o.run, o.model, o.project
         subprocess.run(["git", "add", "-A"], cwd=work)
         subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.com", "commit", "-qm",
                         f"step {n}", "--allow-empty"], cwd=work)

@@ -16,7 +16,7 @@ a bug report. Each step is one headless Claude Code session (`claude -p`), new f
   only) and requests. The *siclang* arm builds it with SicLang and its skill; the *plain* arm
   writes the code directly.
 - **Hidden acceptance tests**, the same for both and never shown to the agent: 64 black-box
-  checks through the HTTP API the requests fix (`tools/bench/accept.py`). After each step,
+  checks through the HTTP API the requests fix (`tools/bench/projects/library/accept.py`). After each step,
   the tests of every step so far run against the application.
 - **Measures** come from the harness's own report: cost, input tokens (with the cache),
   output tokens, turns; and wall time.
@@ -25,7 +25,12 @@ a bug report. Each step is one headless Claude Code session (`claude -p`), new f
 python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
 python3 tools/bench/run.py --arm plain --run 1 --out ../siclang-bench
 python3 tools/bench/report.py ../siclang-bench
+python3 tools/bench/run.py --project workshop --arm plain --run 1 --model haiku --out ../siclang-bench
+python3 tools/bench/report.py ../siclang-bench --project workshop
 ```
+
+Each project is a folder of `tools/bench/projects/`: its brief, its steps, its hidden tests
+and a reference implementation that passes them (`tests/check_bench.py` checks it).
 
 ## Results
 
@@ -94,6 +99,31 @@ through the skill and the language:
   person reviews even where it saves no tokens.
 
 Raw data: `tools/bench/results/2026-12-07-sonnet-cheaper.json`.
+
+## The second project: where writing it directly should leave defects
+
+The lending library measured SicLang's price, not its benefit: both arms passed every test.
+The second project, `workshop`, is made to find out whether SicLang avoids defects where the
+code written directly leaves them
+([#71](https://github.com/massimilianoenea/siclang/issues/71)). It is a shared workshop where
+members book machines by the quarter hour and pay with credits, with many rules that touch
+each other: slots on the quarter hour, overlaps of machines and of people, a cost rounded up
+once with evening quarters at double rate, refunds by notice, staff cancellations,
+maintenance that cancels bookings, training that must still be valid when a booking ends, a
+weekly cap counted by the week a booking starts in. Six steps change them, the last one
+people's bug reports. Its 105 hidden tests catch each of 19 defects typical of these rules,
+put one at a time into the reference implementation. It runs with Sonnet and with Haiku,
+three runs per arm.
+
+The rule for reading the result was fixed before the runs (D57). Defects left are the hidden
+tests failing at the end of each step, summed over the six steps; per arm and model, the
+median of the three runs.
+
+| Result | When |
+| --- | --- |
+| SicLang pays back | for at least one model, the siclang arm's worst run leaves fewer defects than the plain arm's median run |
+| Stop and rethink the project | for both models, the plain arm's median leaves no more defects than the siclang arm's |
+| Inconclusive | anything else: three more runs per arm on the model where it is close, then the same rule |
 
 ## Limits
 

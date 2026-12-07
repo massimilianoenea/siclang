@@ -535,6 +535,23 @@ they state the choice and the reason, and the text stands on its own.
   failing row no name and no line of its own; YAML anchors, which the language forbids
   (E0002) and which cannot change one value deep in a map.
 
+## D57 · The rule that says whether SicLang pays back, fixed before measuring (07/12/2026)
+- **Choice:** the benchmark's second project (`workshop`, rules that touch each other, six
+  steps) runs with Sonnet and Haiku, three runs per arm. Defects left are the hidden tests
+  failing at the end of each step, summed over the steps, the median of the runs per arm and
+  model. SicLang pays back if, for at least one model, the siclang arm's worst run leaves
+  fewer defects than the plain arm's median; the project stops and is rethought if, for both
+  models, the plain arm's median leaves no more defects than the siclang arm's; anything else
+  means three more runs on the model where it is close
+  ([#71](https://github.com/massimilianoenea/siclang/issues/71)).
+- **Why:** the first benchmark showed SicLang costs about 2.7 times as much and gave nothing
+  the tests could see, on an application Sonnet writes right without help. The price is only
+  worth paying if it avoids defects; a rule written after seeing the numbers could be bent
+  to fit them.
+- **Rejected:** going on without a measure of the benefit; judging on cost alone, which is
+  small in absolute terms (about 2 USD for a whole application and five changes) and falls
+  with the models' prices.
+
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the
   ideas until a project asks for them again.

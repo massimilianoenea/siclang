@@ -18,7 +18,7 @@ sessione di Claude Code senza interfaccia (`claude -p`), nuova a ogni passo.
   *plain* scrive il codice direttamente.
 - **Test di accettazione nascosti**, gli stessi per entrambi e mai mostrati all'agente: 64
   controlli a scatola chiusa attraverso l'API HTTP che le richieste fissano
-  (`tools/bench/accept.py`). Dopo ogni passo girano sull'applicazione i test di tutti i passi
+  (`tools/bench/projects/library/accept.py`). Dopo ogni passo girano sull'applicazione i test di tutti i passi
   fatti fin lì.
 - **Le misure** vengono dal resoconto dell'harness: costo, token in ingresso (con la cache),
   token in uscita, turni; e il tempo reale.
@@ -27,7 +27,13 @@ sessione di Claude Code senza interfaccia (`claude -p`), nuova a ogni passo.
 python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
 python3 tools/bench/run.py --arm plain --run 1 --out ../siclang-bench
 python3 tools/bench/report.py ../siclang-bench
+python3 tools/bench/run.py --project workshop --arm plain --run 1 --model haiku --out ../siclang-bench
+python3 tools/bench/report.py ../siclang-bench --project workshop
 ```
+
+Ogni progetto è una cartella di `tools/bench/projects/`: il suo brief, i suoi passi, i suoi
+test nascosti e un'implementazione di riferimento che li passa (`tests/check_bench.py` lo
+controlla).
 
 ## Risultati
 
@@ -97,6 +103,32 @@ hanno provato ad abbassarlo con la skill e il linguaggio:
   che una persona rivede anche dove non risparmia token.
 
 Dati grezzi: `tools/bench/results/2026-12-07-sonnet-cheaper.json`.
+
+## Il secondo progetto: dove scrivere il codice direttamente dovrebbe lasciare difetti
+
+Il prestito di oggetti ha misurato il prezzo di SicLang, non il suo beneficio: entrambi i
+modi hanno passato tutti i test. Il secondo progetto, `workshop`, serve a capire se SicLang
+evita difetti dove il codice scritto direttamente li lascia
+([#71](https://github.com/massimilianoenea/siclang/issues/71)). È un laboratorio condiviso
+dove i soci prenotano le macchine al quarto d'ora e pagano con crediti, con molte regole che
+si toccano: fasce al quarto d'ora, sovrapposizioni di macchine e di persone, un costo
+arrotondato per eccesso una volta sola con i quarti serali a tariffa doppia, rimborsi secondo
+il preavviso, cancellazioni dello staff, manutenzioni che cancellano prenotazioni, una
+formazione che deve essere ancora valida quando una prenotazione finisce, un tetto
+settimanale contato sulla settimana in cui una prenotazione comincia. Sei passi le cambiano,
+l'ultimo con le segnalazioni di bug delle persone. I suoi 105 test nascosti colgono ciascuno
+dei 19 difetti tipici di queste regole, inseriti uno alla volta nell'implementazione di
+riferimento. Gira con Sonnet e con Haiku, tre esecuzioni per modo.
+
+La regola per leggere il risultato è stata fissata prima delle esecuzioni (D57). I difetti
+lasciati sono i test nascosti che falliscono alla fine di ogni passo, sommati sui sei passi;
+per modo e modello, la mediana delle tre esecuzioni.
+
+| Risultato | Quando |
+| --- | --- |
+| SicLang ripaga | per almeno un modello, l'esecuzione peggiore del modo siclang lascia meno difetti dell'esecuzione mediana del modo plain |
+| Fermarsi e ripensare il progetto | per entrambi i modelli, la mediana del modo plain non lascia più difetti di quella del modo siclang |
+| Non conclusivo | ogni altro caso: altre tre esecuzioni per modo sul modello dove è vicino, poi la stessa regola |
 
 ## Limiti
 
