@@ -71,6 +71,28 @@ con `npm ci`, dal lockfile del gate, e Chromium con `npx playwright install`, ne
 essere di sola lettura. La cartella prende il nome dall'hash dei file del gate, così un'altra
 versione di `sic` ha la sua; cancellarla non fa danni, il gate successivo la reinstalla.
 
+## La skill per l'AI
+
+Chi usa SicLang parla con l'AI, quindi l'AI deve sapere come si usa `sic`. Il repository ha
+una skill apposta, nel formato aperto Agent Skills:
+[`skills/siclang`](https://github.com/massimilianoenea/siclang/tree/main/skills/siclang).
+Dà all'AI il modo di lavorare (prima la prosa, poi i blocchi, gli esempi, `sic check`,
+`sic test`, il backend e `sic verify`, le schermate con `sic design`), il confine tra
+specifica e codice del progetto, come leggere gli errori di `sic` e gli sbagli che un backend
+fa più spesso. È documentazione, non codice: non nomina librerie e non aggiunge niente a un
+progetto.
+
+La può usare qualunque agente che legge le skill. Si installa con lo strumento già diffuso,
+oppure copiando la cartella in quella delle skill dell'agente (per Claude Code,
+`.claude/skills/` nel progetto o `~/.claude/skills/`):
+
+```bash
+npx skills add massimilianoenea/siclang
+```
+
+`tests/check_docs_code.py` la controlla come la documentazione: ogni comando, opzione e
+codice di errore che nomina esiste in `sic`.
+
 ## La licenza
 
 `siclang` è sotto Apache-2.0 e lo dichiara (`License-Expression`), con i file di licenza

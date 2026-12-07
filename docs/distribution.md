@@ -70,6 +70,28 @@ own cache: `$SIC_CACHE`, or `siclang/` in the user's cache folder (`$XDG_CACHE_H
 be read-only. The folder is named by the hash of the gate's files, so another version of `sic`
 gets its own; deleting it is safe, the next gate installs it again.
 
+## The skill for the AI
+
+People who use SicLang talk to the AI, so the AI has to know how to use `sic`. The repository
+has a skill for that, in the open Agent Skills format:
+[`skills/siclang`](https://github.com/massimilianoenea/siclang/tree/main/skills/siclang). It
+gives the AI the way of working (prose first, then the blocks, the examples, `sic check`,
+`sic test`, the backend and `sic verify`, the screens with `sic design`), the boundary
+between specification and project code, how to read `sic`'s errors and the mistakes a
+backend most often makes. It is documentation, not code: it names no library and adds
+nothing to a project.
+
+Any agent that reads skills can use it. It is installed with the established tool, or by
+copying the folder into the agent's skills folder (for Claude Code, `.claude/skills/` in the
+project or `~/.claude/skills/`):
+
+```bash
+npx skills add massimilianoenea/siclang
+```
+
+`tests/check_docs_code.py` checks it like the documentation: every command, option and error
+code it names exists in `sic`.
+
 ## The license
 
 `siclang` is under Apache-2.0 and declares it (`License-Expression`), with its license files
