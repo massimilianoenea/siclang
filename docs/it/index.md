@@ -18,6 +18,11 @@ login o architettura è imposta. `sic`, la toolchain, **controlla** la specifica
 **dimostra** che l'applicazione costruita a partire da essa fa quello che la specifica
 dice.
 
+Una specifica si legge come un documento: è soprattutto **prosa, in linguaggio naturale**,
+con dentro dei blocchi precisi che `sic` controlla ed esegue. Per questo è anche la
+**documentazione del progetto**, e resta vera: se il codice smette di fare quello che dice,
+la verifica fallisce.
+
 SicLang non è un framework né una libreria, e non genera codice. Contiene quattro cose: il
 linguaggio, i controlli, la semantica del linguaggio (scritta con precisione ed eseguita
 da un interprete di riferimento) e i contratti che rendono possibile la verifica. Tutto il
@@ -25,25 +30,41 @@ resto è codice del progetto, scritto dall'AI con le librerie scelte per quel pr
 
 ## Chi fa che cosa
 
-- **La persona** parla con l'AI. Nessuno modifica a mano i file della specifica.
+La persona e l'AI si parlano in due modi:
+
+- **a parole, per quello che l'applicazione fa.** La persona dice cosa vuole, nella sua
+  lingua: «una richiesta che nessuno conferma deve scadere quando arriva il suo orario».
+  L'AI lo scrive nella specifica, come prosa e come regola, e cambia il codice di
+  conseguenza. Quando qualcosa non è chiaro, chiede.
+- **con il canvas, per come appare.** La persona guarda le schermate vere, in ogni stato
+  degli esempi, sul computer e sul telefono, e indica gli elementi per nome: «sposta
+  `AddItem` sotto `ItemsToBuy`». Prima di accettare una modifica vede le schermate prima e
+  dopo.
+
+Nessuno modifica a mano i file. I ruoli:
+
+- **La persona** chiede, rivede e decide. Legge la specifica quando vuole sapere cosa fa
+  l'applicazione, e guarda il canvas quando vuole vedere come appare.
 - **L'AI** scrive la specifica, le schermate e il codice del progetto (backend compreso), e
   li cambia quando la persona chiede qualcosa di diverso.
 - **`sic`** controlla, esegue e verifica. Non chiama mai un modello e non scrive mai nel
   codice del progetto.
-- **Il canvas** (`sic canvas`) serve solo a rivedere: la persona guarda le schermate invece
-  di leggere il codice.
+- **Il canvas** (`sic canvas`) è una pagina HTML con le schermate da rivedere: serve a
+  guardare, non a modificare.
 
 ```mermaid
 flowchart LR
-    P([Persona]) -- "chiede a parole" --> AI([AI])
-    AI -- scrive --> S["spec/<br/>cosa fa l'applicazione"]
-    AI -- scrive --> U["ui/<br/>le schermate"]
+    P([Persona]) -- "a parole:<br/>cosa deve fare" --> AI([AI])
+    P -- "dal canvas:<br/>questa schermata, questo elemento" --> AI
+    AI -- scrive --> S["spec/<br/>prosa e regole"]
+    AI -- scrive --> U["ui/<br/>le schermate e la loro mappa"]
     AI -- scrive --> N["native/<br/>il backend"]
     S --> C{{"sic<br/>check, test, verify"}}
     U --> C
     N --> C
     C -- "passa, oppure un errore preciso" --> AI
-    C -- "schermate da guardare<br/>(canvas)" --> P
+    C -- "il canvas:<br/>le schermate da guardare" --> P
+    S -- "si legge come<br/>documentazione" --> P
 ```
 
 ## Le parti di un progetto
@@ -68,7 +89,7 @@ flowchart TB
 | Parte | Cosa contiene | Chi la scrive |
 | --- | --- | --- |
 | `project.yaml` | il manifest: il nome del progetto, la versione della grammatica, il fuso orario, il comando di build e i driver del backend, la cartella dell'interfaccia | l'AI |
-| `spec/` | la specifica: Markdown con prosa e blocchi `yaml sic` | l'AI |
+| `spec/` | la specifica: documenti Markdown, prosa nella lingua del progetto con dentro i blocchi `yaml sic` | l'AI |
 | `ui/` | l'interfaccia, con lo stack che il progetto sceglie, e la sua mappa `ui/screens.yaml` | l'AI |
 | `native/<linguaggio>/` | il backend e tutto il resto che gira: trasporto, login, store, scheduler | l'AI |
 | `.sic/` | quello che scrive `sic`: la IR (la forma controllata della specifica), il canvas, le riproduzioni degli incidenti | `sic` |
@@ -77,79 +98,181 @@ flowchart TB
 
 ## Che aspetto ha una specifica
 
-Una specifica è Markdown: prosa in qualunque lingua e blocchi `yaml sic` in un YAML con
-regole precise, con le regole e le condizioni in [CEL](https://cel.dev). Ecco una versione
-accorciata di un'operazione di `examples/shopping-list/spec/lists.md` (quella vera emette
-anche l'evento `ItemAdded`), con uno dei suoi esempi:
+Una specifica è un documento Markdown, e si legge come un documento. Ha titoli e
+paragrafi, nella lingua che il progetto sceglie: i paragrafi spiegano cosa fa
+l'applicazione e perché, come li spiegherebbe una persona. Dove una frase diventa una
+regola, segue un blocco `yaml sic` che dice la stessa cosa in una forma precisa, con le
+condizioni in [CEL](https://cel.dev). La prosa è per le persone; i blocchi sono quello
+che `sic` controlla ed esegue.
+
+Questa è una sezione vera di `examples/meeting-rooms/spec/bookings.md`, la specifica delle
+sale riunioni, scritta in italiano:
+
+````markdown
+## Chiedere una sala
+
+La sala deve essere in servizio e abbastanza grande per l'organizzatore e i suoi
+invitati. L'organizzatore non conta tra gli invitati. Gli invitati si scelgono tra i
+colleghi, cioè le altre persone dell'ufficio, in ordine di email.
 
 ```yaml sic
-operation: AddItem
+operation: RequestBooking
 input:
-  list: ShoppingList
-  name: ItemName
-  quantity: { type: Quantity, default: 1 }
-output: Item
-allow: is_member(input.list.household)
+  room: Room
+  title: { type: Text, length: 1..80, trim: true }
+  starts_at: Timestamp
+  ends_at: Timestamp
+  attendees: many<User>
+output: Booking
+allow: authenticated
 steps:
-  - let: existing
-    one: Item
-    where: item.list == input.list && item.name == input.name && item.state == "to_buy"
-  - if: existing != null
-    then:
-      - update: existing
-        set: { quantity: existing.quantity + input.quantity }
-      - return: existing
-    else:
-      - create: Item
-        as: added
-        set: { list: input.list, name: input.name, quantity: input.quantity }
-      - return: added
----
-example: adding an item already on the list increases its quantity
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk, quantity: 1 }
-actor: anna
-when:
-  call: AddItem
-  with: { list: groceries, name: Milk, quantity: 2 }
-then:
-  - expect: milk.quantity == 3
+  - require: input.room.active
+    else: room_out_of_service
+  - require: input.ends_at > input.starts_at && input.ends_at <= input.starts_at + hours(8)
+    else: bad_interval
+  - require: size(input.attendees) < input.room.capacity
+    else: room_too_small
+  - require: "!(me in input.attendees)"
+    else: organizer_invited
+  - create: Booking
+    as: booking
+    set:
+      room: input.room
+      organizer: me
+      title: input.title
+      starts_at: input.starts_at
+      ends_at: input.ends_at
+      attendees: input.attendees
+  - return: booking
 ```
+````
 
-- `input` e `output` dicono i tipi dell'operazione. `ItemName` e `Quantity` sono tipi che
-  la specifica definisce, con i loro vincoli.
-- `allow` dice chi può chiamarla: un membro della famiglia della lista.
+Ogni frase del paragrafo ha la sua riga nel blocco. «In servizio» è
+`require: input.room.active`, con l'errore `room_out_of_service`. «Abbastanza grande per
+l'organizzatore e i suoi invitati» è `size(input.attendees) < input.room.capacity`.
+«L'organizzatore non conta tra gli invitati» è l'errore `organizer_invited`. Il resto del
+blocco:
+
+- `input` e `output` dicono i tipi dell'operazione;
+- `allow` dice chi può chiamarla: chiunque abbia un account;
 - `steps` dicono cosa succede. Ogni operazione è una sola transazione: se un passo
   fallisce, non viene scritto niente.
-- L'`example` è un test scritto come una piccola storia: i record di partenza (`given`),
-  chi agisce (`actor`), la chiamata (`when`) e cosa deve valere dopo (`then`).
 
-Ogni ambiguità è un errore di compilazione, e ogni errore a runtime porta alla riga della
-regola che l'ha sollevato. La sintassi è in [Sintassi](syntax.md).
+Più avanti, lo stesso documento ha gli **esempi**: piccole storie con un titolo in
+linguaggio naturale, che sono anche i test. Questo dice che quattro invitati non entrano
+nella Sala Rossa, che ha quattro posti:
+
+```yaml sic
+example: a room too small for the attendees
+given:
+  - fixture: agenda
+  - create: User
+    as: dario
+    set: { email: dario@example.com }
+  - create: User
+    as: elena
+    set: { email: elena@example.com }
+actor: anna
+when:
+  call: RequestBooking
+  with:
+    room: red
+    title: All hands
+    starts_at: "2026-01-03T09:00:00Z"
+    ends_at: "2026-01-03T10:00:00Z"
+    attendees: [bruno, carla, dario, elena]
+then:
+  error: room_too_small
+```
+
+I record di partenza (`given`), chi agisce (`actor`), la chiamata (`when`) e cosa deve
+valere dopo (`then`). Ogni ambiguità è un errore di compilazione, e ogni errore a runtime
+porta alla riga della regola che l'ha sollevato. La specifica della lista della spesa,
+`examples/shopping-list`, è scritta allo stesso modo in inglese. La sintassi è in
+[Sintassi](syntax.md).
+
+## La specifica è la documentazione
+
+In un progetto SicLang non c'è un documento dei requisiti a parte, che invecchia mentre il
+codice cambia. La specifica è quel documento:
+
+- **si legge** come qualunque documentazione, su GitHub o in un sito: titoli, paragrafi,
+  tabelle, nella lingua del progetto;
+- **è precisa**: ogni regola scritta a parole ha il suo blocco, e `sic check` rifiuta un
+  blocco ambiguo o incoerente con il resto;
+- **resta vera**: gli esempi sono i casi d'uso del documento e sono anche i test. `sic test` li
+  esegue sull'interprete di riferimento, `sic verify` sul backend, il gate nelle
+  schermate. Se il codice smette di fare quello che il documento dice, la verifica
+  fallisce;
+- **cambia per prima**: quando la persona chiede qualcosa di diverso, l'AI cambia la
+  specifica, prosa e blocchi insieme, e da lì il codice.
+
+```mermaid
+flowchart LR
+    R["una richiesta<br/>a parole"] --> SP["la specifica<br/>prosa, regole, esempi"]
+    SP -- "la leggono" --> PE(["le persone"])
+    SP -- "la eseguono" --> CK["sic test, sic verify,<br/>il gate delle schermate"]
+    CK -- "fallisce se il codice<br/>non fa quello che dice" --> AI([AI])
+```
+
+`sic` controlla i blocchi, non la prosa. Che il paragrafo dica la stessa cosa del suo
+blocco è compito dell'AI che li scrive insieme e della persona che rivede.
 
 ## L'interfaccia
 
 L'interfaccia è parte del progetto quanto il backend, e `sic` controlla anche lei. La
 scrive l'AI in `ui/`, con qualunque stack web (React, Angular, ...) e qualunque libreria
-di componenti. SicLang non disegna niente. Chiede due cose, che insieme formano il
-contratto `ui@0.1`:
+di componenti. SicLang non disegna niente.
 
-- una **mappa**, `ui/screens.yaml`: le schermate, ognuna con il suo indirizzo, le query
-  che mostra e le operazioni che offre;
-- pochi **segni nella pagina** (`data-sic-op`, `data-sic-input`, ...) che dicono al
-  gate quale form esegue quale operazione e quale campo è quale input.
+La persona dice all'AI come vuole le schermate in tre modi, che si usano insieme:
+
+- **a parole**: «nella pagina della sala, metti le prenotazioni in una tabella». L'AI apre
+  il lavoro con `sic design <progetto> "<richiesta>"`, che mette da parte l'interfaccia com'è
+  e le prepara il brief. Se la richiesta tocca la specifica (un dato, una regola, un
+  ordinamento che non c'è), l'AI non cambia niente e dice cosa servirebbe nella specifica;
+- **con il canvas**: `sic canvas <progetto>` scrive una pagina HTML con le schermate di ogni
+  esempio, prima, al momento della conferma e dopo, sul computer e sul telefono. Ogni
+  elemento segnato porta il suo nome: il form di un'operazione (`RequestBooking`), un suo
+  campo (`RequestBooking.title`), la lista di una query (`RoomBookings`), o un nome dato
+  con `data-sic`. Un tocco copia il nome, così la persona può indicare all'AI proprio
+  quell'elemento. Prima di accettare una modifica,
+  `sic design <progetto> --check --canvas` mostra ogni schermata prima e dopo;
+- **con la mappa in YAML**, `ui/screens.yaml`, che si legge come un indice: le schermate,
+  ognuna con il suo indirizzo, le query che mostra e le operazioni che offre. «Aggiungi
+  una schermata con le mie prenotazioni» diventa una voce nuova nella mappa:
 
 ```yaml
 screens:
-  ShoppingList:
-    path: /lists/:list
-    params: {list: ShoppingList}
-    shows: [GetShoppingList, ItemsToBuy]
-    offers: [AddItem, MarkBought, RemoveItem]
+  Home:
+    path: /
+    home: true
+    shows: [OutOfService]
+    offers: [CreateRoom, DeleteRoom]
+  Room:
+    path: /rooms/:room
+    params: {room: Room}
+    shows: [GetRoom, RoomBookings, Colleagues]
+    offers: [RequestBooking, ExtendBooking, ConfirmBooking, CancelBooking, UpdateRoom, DeleteRoom]
 ```
+
+```mermaid
+sequenceDiagram
+    participant P as Persona
+    participant A as AI
+    participant S as sic
+    P->>A: «metti le prenotazioni in una tabella»
+    A->>S: sic design "..." (mette da parte l'interfaccia, scrive il brief)
+    A->>A: cambia i file di ui/
+    A->>S: sic design --check --canvas
+    S-->>A: la mappa, il check dell'interfaccia e il gate passano?
+    S-->>P: il canvas: ogni schermata prima e dopo
+    P->>A: «sì» (oppure: «sposta RoomBookings più in alto»)
+    A->>S: sic design --accept (oppure --discard)
+```
+
+Oltre alla mappa, l'interfaccia mette nella pagina pochi **segni** (`data-sic-op`,
+`data-sic-input`, ...) che dicono quale form esegue quale operazione e quale campo è quale
+input. Mappa e segni insieme formano il contratto `ui@0.1`.
 
 Il **gate delle schermate** (`sic test <progetto> --screens`) apre un browser vero
 (Chromium). Per ogni esempio della specifica compila i form come farebbe una persona,
@@ -287,8 +410,8 @@ sic verify examples/shopping-list
 | `sic ir <progetto>` | scrive la IR, `<progetto>/.sic/ir.json` |
 | `sic test <progetto>` | esegue gli esempi sull'interprete di riferimento |
 | `sic test <progetto> --screens` | li esegue attraverso le schermate del progetto, in un browser, sul backend del progetto |
-| `sic canvas <progetto>` | scrive una pagina HTML con le schermate da rivedere |
-| `sic design <progetto> "<richiesta>"` | prepara una modifica all'interfaccia chiesta a parole; `--check`, `--accept` e `--discard` la concludono |
+| `sic canvas <progetto>` | scrive una pagina HTML con le schermate di ogni esempio e il nome di ogni elemento, da rivedere |
+| `sic design <progetto> "<richiesta>"` | prepara una modifica all'interfaccia chiesta a parole; `--check` la prova (con `--canvas` mostra le schermate prima e dopo), `--accept` e `--discard` la concludono |
 | `sic verify <progetto>` | il gate di verifica sul backend del progetto, attraverso i suoi driver |
 | `sic fix <progetto> <incidente>` | da un incidente di produzione a una correzione provata (`--check` controlla la correzione) |
 | `sic --version` | la versione della toolchain |
