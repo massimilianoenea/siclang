@@ -519,6 +519,22 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   usati i merge commit); la protezione classica dei branch (i ruleset sono il meccanismo
   più nuovo e si esportano e importano come JSON).
 
+## D56 · Un esempio può essere `like` un altro (07/12/2026)
+- **Scelta:** un esempio può nominarne un altro con `like` e dire solo cosa cambia: il
+  suo `given` si aggiunge dopo quello dell'altro, `actor`, `now`, `when` e `then`
+  sostituiscono quelli dell'altro, e `with` cambia solo gli input che nomina nella
+  `call` dell'altro. Il compilatore lo risolve in un esempio intero prima di ogni altro
+  controllo, così l'IR, l'interprete e i gate vedono quello che vedevano prima; E0112
+  per un nome che non è un esempio, un giro in tondo, o `with` senza `like` o senza
+  una chiamata ([#64](https://github.com/massimilianoenea/siclang/issues/64)).
+- **Perché:** il benchmark ha mostrato che gli esempi sui bordi di una regola sono gran
+  parte di ciò che un agente scrive nella specifica, e differiscono l'uno dall'altro
+  per un valore: una copia di dieci righe per cambiarne una costa token in uscita e
+  nasconde la differenza a chi la rivede.
+- **Scartati:** esempi parametrici (una tabella di valori per un esempio), che non danno
+  a una riga che fallisce un nome e una riga propri; le ancore YAML, che il linguaggio
+  vieta (E0002) e che non possono cambiare un valore in fondo a una mappa.
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.

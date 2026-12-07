@@ -74,6 +74,8 @@ then: { error: room_too_small }
   `equals`, `exists`, `none`.
 - For each rule: one example where it holds, one where it fails, and the edge (equal to the
   limit). For each permission: the actor allowed and one not allowed.
+- An example that differs from another in a value says only that: `like: <the other's name>`
+  and `with: { by: 3 hours }` (the inputs that change), plus `then` if it changes.
 - An example that fails on `sic test` is the specification disagreeing with itself or with
   you: understand which before changing anything.
 - `sic verify <project> --mutants` lists the rules the gate cannot tell apart from a

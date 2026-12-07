@@ -57,6 +57,10 @@ M = [
  ("lists.md", "item.bought_at < now - days(7)", "item.bought_at < item.quantity", "E0210"),
  ("households.md", "with: { name: Home }", "with: { name: Home, Smith }", "E0001"),
  ("households.md", "  call: InviteMember\n  with: { household: home, email: nobody@example.com }", "  call: CreateHousehold\n  with: { name: Other }", "W0111"),
+ # `like`: an example copies another (E0112)
+ ("lists.md", "---\nexample: an item cannot be bought twice\n", "---\nexample: copy\nlike: no such example\n---\nexample: an item cannot be bought twice\n", "E0112"),
+ ("lists.md", "---\nexample: an item cannot be bought twice\n", "---\nexample: one\nlike: two\n---\nexample: two\nlike: one\n---\nexample: an item cannot be bought twice\n", "E0112"),
+ ("lists.md", "---\nexample: an item cannot be bought twice\n", "---\nexample: copy\nwith: { quantity: 5 }\nactor: anna\nwhen: { call: AddItem, with: { list: groceries, name: x } }\nthen: { error: forbidden }\n---\nexample: an item cannot be bought twice\n", "E0112"),
 ]
 # Behaviour changes: (file, old, new, text expected in a FAIL of `sic.py test`).
 B = [
@@ -68,6 +72,8 @@ B = [
  ("households.md", "require: \"!(user in input.household.members)\"", "require: \"!(user in input.household.members) || true\"", "expected error already_member, but it succeeded"),
  ("ordering.md", "|| p.a.location.aisle <= p.b.location.aisle)", "|| p.a.location.aisle >= p.b.location.aisle)", "expect output == [pasta, bread, salt, milk, candles] is false"),
  ("ordering.md", "? p.a.location.shelf <= p.b.location.shelf\n          : p.a.location.shelf >= p.b.location.shelf", "? p.a.location.shelf >= p.b.location.shelf\n          : p.a.location.shelf <= p.b.location.shelf", "is false"),
+ # a `like` example runs with the other's call and its own `with`, and fails on its own
+ ("lists.md", "---\nexample: an item cannot be bought twice\n", "---\nexample: adding five more\nlike: adding an item already on the list increases its quantity\nwith: { quantity: 5 }\nthen:\n  - expect: milk.quantity == 7\n---\nexample: an item cannot be bought twice\n", "expect milk.quantity == 7 is false"),
 ]
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
 run = lambda cmd, d: subprocess.run([UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "python", str(ROOT/"tools/sic.py"), cmd, d], capture_output=True, text=True).stdout

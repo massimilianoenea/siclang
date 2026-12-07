@@ -1211,13 +1211,15 @@
     "example": {
       "type": "object",
       "required": [
-        "example",
-        "when",
-        "then"
+        "example"
       ],
       "additionalProperties": false,
       "properties": {
         "example": {
+          "type": "string",
+          "minLength": 1
+        },
+        "like": {
           "type": "string",
           "minLength": 1
         },
@@ -1284,8 +1286,24 @@
               }
             }
           ]
+        },
+        "with": {
+          "$ref": "#/$defs/data"
         }
-      }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "like"
+          ]
+        },
+        {
+          "required": [
+            "when",
+            "then"
+          ]
+        }
+      ]
     },
     "orderBy": {
       "type": "array",

@@ -515,6 +515,23 @@ then:
 - `then` è un errore atteso (`error: forbidden`) o una lista di controlli: `expect`
   (un'espressione vera), `count` + `equals`, `exists`, `none`.
 
+Un esempio che differisce da un altro per un valore o due dice solo cosa cambia, con
+`like`:
+
+```yaml sic
+example: adding an item already on the list with quantity 5 makes it 6
+like: adding an item already on the list increases its quantity
+with: { quantity: 5 }
+then:
+  - expect: milk.quantity == 6
+```
+
+- `like` nomina un altro esempio: questo parte come una sua copia. Il suo `given` si
+  aggiunge dopo quello dell'altro; `actor`, `now`, `when` e `then`, quando li ha,
+  sostituiscono quelli dell'altro; `with` cambia solo gli input che nomina nella `call`
+  dell'altro.
+- L'esempio gira comunque da solo e fallisce con il suo nome e la sua riga.
+
 ## Valori: dati o espressioni
 
 È la regola che evita di dover mettere virgolette dentro le virgolette.
@@ -694,6 +711,7 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0106 | Numero di argomenti sbagliato |
 | E0107 | Nome già usato nello stesso contesto, o dichiarazione già dichiarata |
 | E0109 | Una parola che è sia un nome sia un valore dell'enum del campo |
+| E0112 | Un esempio `like` un nome che non è un esempio, o esempi `like` che girano in tondo; `with` senza `like`, o su un esempio che non fa una `call` |
 | E0207 | Un riferimento punta a un'entità cancellabile senza `on_delete` |
 | E0208 | Campo obbligatorio non assegnato in una creazione, un evento, una chiamata o un valore con campi |
 | E0209 | `clear` su un campo non opzionale |

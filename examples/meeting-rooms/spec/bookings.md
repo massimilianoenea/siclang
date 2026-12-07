@@ -427,40 +427,14 @@ then:
   - expect: workshop.ends_at == workshop.starts_at + minutes(450)
 ---
 example: a request can be extended to exactly eight hours
-given:
-  - fixture: agenda
-  - create: Booking
-    as: workshop
-    set:
-      room: blue
-      organizer: anna
-      title: Workshop
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T15:00:00Z"
-      attendees: []
-actor: anna
-when:
-  call: ExtendBooking
-  with: { booking: workshop, by: 2 hours }
+like: a request can be extended within eight hours
+with: { by: 2 hours }
 then:
   - expect: workshop.ends_at == workshop.starts_at + hours(8)
 ---
 example: a request cannot be extended beyond eight hours
-given:
-  - fixture: agenda
-  - create: Booking
-    as: workshop
-    set:
-      room: blue
-      organizer: anna
-      title: Workshop
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T15:00:00Z"
-      attendees: []
-actor: anna
-when:
-  call: ExtendBooking
-  with: { booking: workshop, by: 3 hours }
+like: a request can be extended within eight hours
+with: { by: 3 hours }
 then:
   error: bad_interval
 ---
