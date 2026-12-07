@@ -63,6 +63,13 @@ The backend's dependencies are the project's. The manifest's `build` command ins
 installed by its `install` command ([`screens.md`](screens.md)). Versions, lockfiles and indexes
 are those of the project's package managers.
 
+The screens' gate needs Playwright and axe for its browser. On first use `sic` installs them
+with `npm ci`, from the gate's lockfile, and Chromium with `npx playwright install`, into its
+own cache: `$SIC_CACHE`, or `siclang/` in the user's cache folder (`$XDG_CACHE_HOME`,
+`~/Library/Caches` on macOS, `~/.cache` on Linux). Never inside `sic`'s installation, which may
+be read-only. The folder is named by the hash of the gate's files, so another version of `sic`
+gets its own; deleting it is safe, the next gate installs it again.
+
 ## The license
 
 `siclang` is under Apache-2.0 and declares it (`License-Expression`), with its license files

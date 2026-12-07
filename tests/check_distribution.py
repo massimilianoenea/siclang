@@ -15,6 +15,8 @@ Then:
   come with the toolchain;
 - a manifest with targets: (the packs, D52) says what to write instead;
 - a manifest asking for another sic says which one to install;
+- the screens' gate installs its browser side once, in the user's cache, even when sic's
+  installation is read-only;
 - the tools read and write their files in UTF-8.
 
 Usage: uv run --no-project python tests/check_distribution.py   (needs uv; the network,
@@ -121,6 +123,33 @@ def main() -> int:
     r = sic("check", str(project))
     expect("another sic: the manifest says which to install", r.returncode != 0 and "uv tool install siclang==0.2" in r.stderr,
            r.stdout + r.stderr)
+
+    # the screens' gate installs its browser side in the user's cache, never in sic's installation,
+    # which may be read-only (#22): npm and npx stand in for the real ones (no network)
+    fake = work / "fake-npm"
+    fake.mkdir()
+    for name, does in (("npm", 'mkdir -p node_modules && echo npm >> "$FAKE_LOG"'), ("npx", 'echo npx >> "$FAKE_LOG"')):
+        (fake / name).write_text(f"#!/bin/sh\n{does}\n", encoding="utf-8")
+        (fake / name).chmod(0o755)
+    installed = next((work / "tools" / "siclang").glob("lib/python*/site-packages/siclang"))
+    for f in installed.rglob("*"):
+        f.chmod(f.stat().st_mode & ~0o222)
+    log = work / "fake-npm.log"
+    call = ("import sys; sys.path.insert(0, sys.argv[1]); import sic_ui_gate as G; "
+            "print(G.gate_folder()); print(G.gate_folder())")
+    r = subprocess.run([str(work / "tools" / "siclang" / "bin" / "python"), "-c", call, str(installed / "tools")],
+                       env={**env, "PATH": f"{fake}:{env['PATH']}", "FAKE_LOG": str(log)}, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
+    folders = set(r.stdout.split())
+    folder = Path(next(iter(folders))) if len(folders) == 1 else None
+    ran = log.read_text(encoding="utf-8").split() if log.exists() else []
+    expect("the screens' gate installs once in the user's cache, outside a read-only sic",
+           r.returncode == 0 and folder is not None and folder.parent == work / "cache" / "siclang" / "gate"
+           and (folder / ".ready").exists() and (folder / "node_modules").is_dir() and (folder / "runner.mjs").exists()
+           and ran == ["npm", "npx"] and not (installed / "tools" / "gate" / "node_modules").exists(),
+           f"{r.stdout}{r.stderr} ran {ran}")
+    for f in installed.rglob("*"):
+        f.chmod(f.stat().st_mode | 0o200)
 
     # the files are read and written in UTF-8 whatever the system's locale
     def loose_calls(f: Path) -> list[str]:
