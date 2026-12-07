@@ -46,9 +46,9 @@ of theirs, and the person has not chosen otherwise, start from them:
 - the transport (`server.py`), login and the rest are the project's choice: write them as the
   person asked, not as the example does.
 
-Do not read whole documentation pages or `.sic/ir.json`: this file and the error messages say
-what you need, and `grep -n '<term>' <siclang>/docs/<page>.md` finds the rest. Keep the IR out
-of git (`.sic/` is generated).
+Do not read `.sic/ir.json`, nor the example's runtime you copied: this file and the error
+messages say what you need. When you need a documentation page, read the parts you need in one
+command, not one `grep` per turn. Keep the IR out of git (`.sic/` is generated).
 
 ## Rules that are easy to get wrong
 

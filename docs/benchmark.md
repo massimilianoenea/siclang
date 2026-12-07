@@ -67,9 +67,39 @@ In total, over the six steps:
   directly leaves defects is needed to see whether the specification and the gate pay that
   price back. The next measure is the third project, larger and with rules less obvious.
 
+## Trying to make it cheaper
+
+A trace of a whole first build showed where the cost comes from: each turn sends the whole
+conversation again, about 38k tokens before the agent reads anything, and the first build
+takes about 30 turns. `sic`'s own output is small (about 3k characters for `sic check`,
+`sic test` and `sic verify` on meeting-rooms). Two rounds of three runs tried to lower it
+through the skill and the language:
+
+| Round | What the skill said | Cost per run (USD) | Turns per run | Tests at the end |
+| --- | --- | --- | --- | --- |
+| before | the first skill | 2.30 (2.16–2.32) | 107 (107–113) | 64/64, 64/64, 64/64 |
+| 1 | read little and `grep`; copy the runtime; `like:` | 2.47 (2.43–2.77) | 119 (115–135) | 64/64, 64/64, 64/64 |
+| 2 | few turns: read at the start in one command | 2.44 (one whole run) | 111 (one whole run) | 64/64, 55/64, 64/64 |
+
+- Round 1 cost more: reading little, one `grep` at a time, spread the same reading over
+  more turns, and each turn costs the whole conversation again.
+- Round 2 brought the turns back to where they were, not below. Two of its sessions (step 5
+  of runs 2 and 3) were stopped from outside while the three runs went in parallel, most
+  likely by another run's agent stopping servers: they report no cost, and run 2 ends at
+  55/64. Without step 5 the runs cost 1.77, 2.00 and 2.19, against 1.83 before.
+- So neither round lowered the cost beyond the spread between runs. The price is in the
+  work itself: learning the language, writing the specification with its examples, then
+  the backend, then running the checks until they pass. The skill keeps the advice of
+  round 2 (few turns), and the language keeps `like:` (D56), which shortens what a
+  person reviews even where it saves no tokens.
+
+Raw data: `tools/bench/results/2026-12-07-sonnet-cheaper.json`.
+
 ## Limits
 
 - One application, one model (Sonnet), three runs per arm: the numbers hold for this case.
 - The sessions run with the machine's own Claude Code; skills installed for the user are
   visible to both arms alike.
 - Cost is what the harness reports for the tokens used, whatever the plan pays.
+- Run the runs one after another: the agents start and stop servers, and in parallel one can
+  stop another's session.
