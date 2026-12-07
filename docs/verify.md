@@ -140,7 +140,9 @@ The project's IR generates them:
   the edges (`min - 1`, `max + 1`, maximum length plus one, uppercase, spaces) and toward
   collisions (few texts, taken from the examples; few emails; records that exist). The
   request's user is often one the input's records lead to (the members of a list's
-  household, a booking's organizer), so permissions pass often enough to get deep;
+  household, a booking's organizer), so permissions pass often enough to get deep. A few
+  valid calls of every operation are sent again right after with no user, so that every
+  permission is seen refusing;
 - **broken requests**: missing, extra or wrongly typed fields, values just outside the type
   (`2.5` for an integer, `2026-02-30`), inputs that are not objects, lines that are not
   JSON, records that do not exist, malformed users and times. They are not left to chance:
@@ -163,6 +165,11 @@ The project's IR generates them:
     already has, so the tie-break decides;
   - an input compared with a field (`room.price_per_hour <= input.max_price`) often takes a
     value of that field in the data;
+  - two inputs compared with each other, maybe one span apart (`input.ends_at >
+    input.starts_at`, `input.ends_at <= input.starts_at + hours(8)`), and an input compared
+    with a constant (`input.by > minutes(0)`): a valid call is often sent again right after
+    with them exactly on the edge, or 1 (1 ms) either side. The call as drawn is played too,
+    so the checks after the edge are still reached;
   - ids are now and then written as integral floats.
 
 ## When something goes wrong
@@ -217,14 +224,14 @@ uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python pytho
 
 ```text
 139 mutants of the specification; each phase of the gate runs on each, 3 sessions of 300 steps, seed 0
-  the spec's examples        catch 57/139 (41%)
+  the spec's examples        catch 59/139 (42%)
   the language's semantics   catch 58/139 (42%)
-  random sessions            catch 117/139 (84%)
-  the gate                   catches 131/139 (94%)
-  by operator: bound 14/14, invariant 2/2, edge 12/15, number 5/6, transition 2/2, unique 1/1, flip 31/31, allow 12/15, drop 20/20, error 8/8, line 9/9, move 4/4, order 10/12
+  random sessions            catch 110/139 (79%)
+  the gate                   catches 133/139 (96%)
+  by operator: bound 14/14, invariant 2/2, edge 14/15, number 4/6, transition 2/2, unique 1/1, flip 31/31, allow 15/15, drop 20/20, error 8/8, line 9/9, move 3/4, order 10/12
 
-8 mutant(s) no phase catches: a rule the gate cannot tell apart from this change. Give it an example on its edge, or it is equivalent (no request can see it):
-  spec/bookings.md:73  RequestBooking: `input.ends_at > input.starts_at` with >=
+6 mutant(s) no phase catches: a rule the gate cannot tell apart from this change. Give it an example on its edge, or it is equivalent (no request can see it):
+  spec/bookings.md:38  `booking.ends_at <= booking.starts_at + hours(8)` with 9 for 8
   ...
 ```
 
@@ -263,11 +270,14 @@ On the two examples (December 7, 2026, seed 0):
 
 | | Mutants | Default gate (3 sessions) | 20 sessions | Left at 20 sessions |
 | --- | --- | --- | --- | --- |
-| shopping list | 86 | 80 (93%) | 82 (95%) | 4, all equivalent |
-| meeting rooms | 139 | 131 (94%) | 138 (99%) | 1, an edge of `ExtendBooking` random data reach rarely |
+| shopping list | 86 | 82 (95%) | 82 (95%) | 4, all equivalent |
+| meeting rooms | 139 | 133 (96%) | 138 (99%) | 1, a tie-break of `RoomBookings` random data reach rarely |
 
 The examples and the semantics cases each catch about 40%; the random sessions do most of the
-work. The first measure found four real gaps in the meeting rooms' specification (two
+work. One seed is one draw: over seeds 0 to 4 the default gate catches on average 78 of the
+shopping list's 86 mutants (390 of 415 runs) and 133 of meeting rooms' 139 (665 of 690).
+Calls with no user and calls with inputs on the edge of their comparisons (see the requests)
+raised that from 386 and 653: every loosened permission is now caught on every seed. The first measure found four real gaps in the meeting rooms' specification (two
 bookings that touch, an extension to exactly eight hours, the agenda's tie-break and its
 start): each now has an example. The shopping list's four are equivalent: an unknown user
 cannot already be a member, so the order of those two checks cannot be seen; the location of

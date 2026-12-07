@@ -285,6 +285,7 @@ class Requests:
         self.order = order(ir)
         self.decks: dict[str, list] = {}
         self.pending: Step | None = None  # a request that follows the one just drawn
+        self.anonymous: dict[str, int] = {}  # operation -> valid calls sent with no user
 
     # The edges of the spec (tools/sic_edges.py): values on them, from the data.
 
@@ -583,6 +584,17 @@ class Requests:
         near = self.near_users(refs)
         blank = not any(not (spec["type"].get("optional") or "default" in spec) for spec in op["input"].values())
         msg = {"call": r["name"], "input": body, **self.who(near)}
+        if kind == "valid" and self.pending is None:
+            # the same call again, right after, on an edge: with no user (a few for every
+            # operation, so that its permission is seen), or with inputs on the edge of a
+            # comparison. One more request: the call as drawn is played too.
+            if self.anonymous.get(r["name"], 0) < 2 and op["allow"]["kind"] != "anyone" and rnd.random() < 0.3:
+                self.anonymous[r["name"]] = self.anonymous.get(r["name"], 0) + 1
+                self.pending = Step("call", {**msg, "input": dict(body), "user": None})
+            else:
+                edge = dict(body)
+                if self.on_edge(r["name"], edge):
+                    self.pending = Step("call", {**msg, "input": edge})
         if rnd.random() < 0.4 and ("call", r["name"]) in self.edges.anchors:
             msg["now"] = self.boundary_now(("call", r["name"]), body) or msg["now"]
         if kind == "drop" and target is not None:
@@ -600,6 +612,29 @@ class Requests:
         elif kind == "body":
             msg["input"] = self.draw("input", INPUTS)
         return Step("call", msg)
+
+    def on_edge(self, op: str, body: dict) -> bool:
+        """Now and then two inputs compared with each other take values as far apart as
+        the comparison says (the same, or one span), or 1 more or less; or an input compared with a constant takes it, or 1 either side (1 ms for
+        times and durations). Whether it changed body."""
+        rnd = self.rnd
+        pairs = sorted(self.edges.pairs.get(op, ()))
+        changed = False
+        if pairs and rnd.random() < 0.5:
+            a, b, ms = rnd.choice(pairs)
+            v = body.get(b)
+            if isinstance(v, str) and contract_time(v):
+                t = R.parse_time(v, b) + timedelta(milliseconds=ms + rnd.choice([0, 0, 1, -1]))
+                if run.MIN_TIME <= t <= run.MAX_TIME:
+                    body[a], changed = show_time(t), True
+            elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                body[a], changed = v + ms + rnd.choice([0, 0, 1, -1]), True
+        limits = [(p, c) for (o, p), cs in sorted(self.edges.limits.items()) if o == op for c in sorted(cs)]
+        if limits and rnd.random() < 0.5:
+            p, c = rnd.choice(limits)
+            if p in body:
+                body[p], changed = c + rnd.choice([0, 0, 1, -1]), True
+        return changed
 
     def allowed_step(self) -> Step:
         """An operation's permission alone: the inputs the permission reads, the others now and then;

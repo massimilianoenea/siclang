@@ -141,7 +141,8 @@ Le genera la IR del progetto:
   (pochi testi, presi dagli esempi; poche email; i record che esistono). L'utente della
   richiesta è spesso uno di quelli a cui portano i record dell'input (i membri della
   famiglia di una lista, l'organizzatore di una prenotazione), così i permessi passano
-  abbastanza spesso da arrivare in profondità;
+  abbastanza spesso da arrivare in profondità. Alcune chiamate valide di ogni operazione
+  vengono rimandate subito dopo senza utente, così ogni permesso si vede rifiutare;
 - **richieste rotte**: campi mancanti, in più o del tipo sbagliato, valori appena fuori dal
   tipo (`2.5` per un intero, `2026-02-30`), input che non sono oggetti, righe che non sono
   JSON, record che non esistono, utenti e orari malformati. Non sono lasciate al caso: ogni
@@ -164,6 +165,12 @@ Le genera la IR del progetto:
     valore che un record ha già, così decide lo spareggio;
   - un input confrontato con un campo (`room.price_per_hour <= input.max_price`) prende
     spesso un valore di quel campo nei dati;
+  - due input confrontati tra loro, magari a un intervallo di distanza (`input.ends_at >
+    input.starts_at`, `input.ends_at <= input.starts_at + hours(8)`), e un input confrontato
+    con una costante (`input.by > minutes(0)`): una chiamata valida viene spesso rimandata
+    subito dopo con loro esattamente sul bordo, o 1 (1 ms) più in qua o più in là. Anche la
+    chiamata com'era estratta viene eseguita, così i controlli dopo il bordo si raggiungono
+    ancora;
   - ogni tanto gli id si scrivono come float interi.
 
 ## Quando qualcosa non va
@@ -218,14 +225,14 @@ uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python pytho
 
 ```text
 139 mutants of the specification; each phase of the gate runs on each, 3 sessions of 300 steps, seed 0
-  the spec's examples        catch 57/139 (41%)
+  the spec's examples        catch 59/139 (42%)
   the language's semantics   catch 58/139 (42%)
-  random sessions            catch 117/139 (84%)
-  the gate                   catches 131/139 (94%)
-  by operator: bound 14/14, invariant 2/2, edge 12/15, number 5/6, transition 2/2, unique 1/1, flip 31/31, allow 12/15, drop 20/20, error 8/8, line 9/9, move 4/4, order 10/12
+  random sessions            catch 110/139 (79%)
+  the gate                   catches 133/139 (96%)
+  by operator: bound 14/14, invariant 2/2, edge 14/15, number 4/6, transition 2/2, unique 1/1, flip 31/31, allow 15/15, drop 20/20, error 8/8, line 9/9, move 3/4, order 10/12
 
-8 mutant(s) no phase catches: a rule the gate cannot tell apart from this change. Give it an example on its edge, or it is equivalent (no request can see it):
-  spec/bookings.md:73  RequestBooking: `input.ends_at > input.starts_at` with >=
+6 mutant(s) no phase catches: a rule the gate cannot tell apart from this change. Give it an example on its edge, or it is equivalent (no request can see it):
+  spec/bookings.md:38  `booking.ends_at <= booking.starts_at + hours(8)` with 9 for 8
   ...
 ```
 
@@ -265,11 +272,15 @@ Sui due esempi (7 dicembre 2026, seme 0):
 
 | | Mutanti | Gate di default (3 sessioni) | 20 sessioni | Rimasti a 20 sessioni |
 | --- | --- | --- | --- | --- |
-| lista della spesa | 86 | 80 (93%) | 82 (95%) | 4, tutti equivalenti |
-| sale riunioni | 139 | 131 (94%) | 138 (99%) | 1, un bordo di `ExtendBooking` che i dati casuali raggiungono di rado |
+| lista della spesa | 86 | 82 (95%) | 82 (95%) | 4, tutti equivalenti |
+| sale riunioni | 139 | 133 (96%) | 138 (99%) | 1, uno spareggio di `RoomBookings` che i dati casuali raggiungono di rado |
 
 Gli esempi e i casi della semantica ne prendono circa il 40% ciascuno; il grosso lo fanno le
-sessioni casuali. La prima misura ha trovato quattro buchi veri nella specifica delle sale
+sessioni casuali. Un seme è un'estrazione: sui semi da 0 a 4 il gate di default prende in
+media 78 degli 86 mutanti della lista della spesa (390 esecuzioni su 415) e 133 dei 139 delle
+sale riunioni (665 su 690). Le chiamate senza utente e quelle con gli input sul bordo dei
+loro confronti (vedi le richieste) l'hanno alzato da 386 e 653: ogni permesso allargato ora
+è preso con ogni seme. La prima misura ha trovato quattro buchi veri nella specifica delle sale
 riunioni (due prenotazioni che si toccano, un'estensione a otto ore esatte, lo spareggio
 dell'agenda e il suo inizio): ora ognuno ha un esempio. I quattro della lista della spesa sono
 equivalenti: un utente sconosciuto non può essere già membro, quindi l'ordine di quei due

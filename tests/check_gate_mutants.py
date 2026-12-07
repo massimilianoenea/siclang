@@ -38,7 +38,7 @@ sys.path.insert(0, str(TOOLS))
 import sic_mutants  # noqa: E402
 
 PY = sys.executable
-FAST = ["--sessions", "1", "--steps", "100", "--seed", "0"]
+FAST = ["--seed", "0"]  # the default gate: about a second on this project
 
 
 def sic(*args: str) -> tuple[int, str]:
