@@ -19,7 +19,8 @@ The sessions run with permissions bypassed, in their workspace, with only the pr
 settings (no user settings, plugins or MCP servers): run it only on a machine where that is
 acceptable. --budget-usd caps each session (the harness's --max-budget-usd). Run the runs one
 after another: the agents start and stop servers, and in parallel one can stop another's
-session. BENCH_TRACE=<file> writes the whole session as stream-json, to see where tokens go.
+session. BENCH_TRACE=<file> appends each session, step after step, as stream-json, to see
+where tokens go (each session starts with a "system" "init" line).
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ def workspace(project: Path, arm: str, root: Path) -> Path:
 
 
 def session(work: Path, prompt: str, model: str, budget: float, timeout: float) -> dict:
-    trace = os.environ.get("BENCH_TRACE")  # a file: the whole session as stream-json, to see where tokens go
+    trace = os.environ.get("BENCH_TRACE")  # a file: every session appended as stream-json, to see where tokens go
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json" if trace else "json",
            *(["--verbose"] if trace else []), "--max-budget-usd", str(budget),
            "--setting-sources", "project", "--strict-mcp-config", "--mcp-config", '{"mcpServers": {}}',
@@ -68,7 +69,8 @@ def session(work: Path, prompt: str, model: str, budget: float, timeout: float) 
         out, err, code = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout", -1
     wall = time.time() - t0
     if trace:
-        Path(trace).write_text(out, encoding="utf-8")
+        with open(trace, "a", encoding="utf-8") as f:  # every step, not only the last
+            f.write(out if out.endswith("\n") else out + "\n")
         out = next((line for line in reversed(out.splitlines()) if '"type":"result"' in line.replace(" ", "")), "")
     try:
         report = json.loads(out)
