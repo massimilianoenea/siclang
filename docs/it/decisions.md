@@ -549,7 +549,7 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   aiuto. Il prezzo vale la pena solo se evita difetti; una regola scritta dopo aver visto i
   numeri si potrebbe piegare a farli tornare.
 - **Scartati:** andare avanti senza una misura del beneficio; giudicare solo sul costo, che
-  in assoluto è piccolo (circa 2 USD per un'applicazione intera e cinque cambiamenti) e
+  in assoluto è piccolo per un'applicazione intera e cinque cambiamenti, e
   scende con i prezzi dei modelli.
 - **Esito (07/12/2026):** nessun modo ha lasciato difetti, né con Haiku né con Sonnet; secondo
   questa regola il progetto si ferma e si ripensa. Come, lo decide il proprietario.

@@ -392,8 +392,8 @@ Dettagli: [Verifica](verify.md) e [Auto-fix](autofix.md).
 
 Misurato con Claude Sonnet su una piccola applicazione costruita e poi cambiata cinque volte
 ([Benchmark](benchmark.md)): un agente con SicLang costa circa 2,3 volte uno che scrive il
-codice direttamente (1,96 USD contro 0,85 per esecuzione). La prima costruzione costa circa
-3,5 volte tanto, ogni modifica successiva circa il doppio. Entrambi passano tutti i test
+codice direttamente (il 231% del suo costo per esecuzione). La prima costruzione costa circa
+3,6 volte tanto, ogni modifica successiva circa il doppio. Entrambi passano tutti i test
 nascosti.
 
 Quello che il prezzo compra è ciò che il codice scritto direttamente non lascia: le regole
