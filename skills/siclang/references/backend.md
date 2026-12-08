@@ -93,7 +93,7 @@ parsing) or not an object is `invalid_input`, `at: null`.
 three fraction digits on output; `Duration` whole milliseconds; enums and states their
 text; references the record's id (`3.0` is `3`); lists arrays; structs objects with
 exactly their fields; `page<E>` `{"items": [...], "next": id or null}`. `null` or absent
-is absent. **A record on output is whole**: `{"id", fields..., "state"}`, references inside
+is absent. **A record on output is whole**: `{"id", fields..., "state"}`, an optional field without a value as `null` (in `dump` too), references inside
 stay ids, read inside the transaction before the reactions. Ids: unique per entity,
 stable, any numbering (random for an `unlinkable` entity); an unknown id of the right
 form is `not_found`, of the wrong form `invalid_input`.
