@@ -193,8 +193,11 @@ porta alla riga della regola che l'ha sollevato. La specifica della lista della 
 
 ## La specifica è la documentazione
 
-In un progetto SicLang non c'è un documento dei requisiti a parte, che invecchia mentre il
-codice cambia. La specifica è quel documento:
+In un progetto SicLang la specifica, la documentazione e il codice sono tre viste di una
+sola fonte: la specifica dice cosa fa l'applicazione, si legge come la documentazione, e il
+codice viene provato su di essa a ogni modifica. Così la documentazione è sempre allineata
+al codice; non c'è un documento dei requisiti a parte, che invecchia mentre il codice
+cambia. La specifica è quel documento:
 
 - **si legge** come qualunque documentazione, su GitHub o in un sito: titoli, paragrafi,
   tabelle, nella lingua del progetto;
@@ -391,8 +394,8 @@ Dettagli: [Verifica](verify.md) e [Auto-fix](autofix.md).
 ## Cosa dà, e cosa costa
 
 Con SicLang un agente consegna la stessa applicazione funzionante e, insieme, quello che il
-codice scritto direttamente non lascia mai: le regole scritte separate dal codice, test che
-restano al progetto, e un gate che controlla il codice su ogni regola a ogni modifica. Il
+codice scritto direttamente non lascia mai: le regole scritte separate dal codice, una documentazione
+sempre allineata al codice perché è la stessa fonte, test che restano al progetto, e un gate che controlla il codice su ogni regola a ogni modifica. Il
 gate cattura ogni regola sbagliata messa nelle specifiche (il 100%); scrivendo il codice
 direttamente non resta nessun test. Le stesse regole controllano un backend in qualunque
 linguaggio, e un errore in produzione porta alla riga della specifica che viola.

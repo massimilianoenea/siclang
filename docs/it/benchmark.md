@@ -16,6 +16,7 @@ tutte.
 | --- | --- | --- |
 | L'applicazione passa tutti i test di accettazione | sì | sì |
 | Le regole sono scritte, separate dal codice | no | sì |
+| La documentazione è sempre allineata al codice | no: è un testo a parte che invecchia | sì: la specifica è la documentazione, e il codice viene provato su di essa |
 | Test che il progetto conserva | nessuno | gli esempi della specifica e sessioni casuali confrontate con il suo interprete di riferimento |
 | Regole sbagliate catturate dai controlli | nessuna: non resta niente da eseguire | il 100% |
 | Ogni modifica controllata su tutte le regole fin lì | no | sì, in automatico |
@@ -38,7 +39,7 @@ misura, e il lavoro per abbassarlo ancora continua.
 | Ogni modifica è controllata su tutte le regole fin lì | gli esempi e le sessioni casuali girano di nuovo a ogni passo, senza test da scrivere o mantenere |
 | Il backend si può sostituire | la stessa specifica passa `sic verify` con backend in linguaggi diversi |
 | Un difetto porta alla sua regola | ogni errore a runtime indica la riga della specifica, e `sic fix` porta un incidente a una riproduzione |
-| L'applicazione è descritta in un posto solo | la specifica contiene solo regole ed esempi, e resta la stessa in qualunque linguaggio sia il codice |
+| Una fonte, tre viste | la specifica è insieme le regole, la documentazione e i test; il codice viene provato su di essa, così nessuno dei tre si allontana dagli altri; resta la stessa in qualunque linguaggio sia il codice |
 
 Dove conta di più:
 

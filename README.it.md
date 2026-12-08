@@ -18,6 +18,11 @@ riferimento e i contratti che rendono possibile la verifica. Tutto il resto (il 
 trasporto, login, interfaccia, integrazioni) è codice del progetto, scritto dall'AI con le
 librerie scelte per quel progetto, e i gate lo controllano.
 
+**Una fonte, tre viste.** In un progetto SicLang la specifica, la documentazione e i test
+sono la stessa cosa, e il codice viene provato su di essa a ogni modifica. La
+documentazione non può restare indietro rispetto al codice: se il codice smette di fare
+quello che la documentazione dice, la verifica fallisce.
+
 Se è la prima volta, parti da [SicLang in breve](docs/it/index.md): una pagina che spiega
 come tutto si tiene insieme, con dei diagrammi.
 
@@ -118,8 +123,8 @@ richieste casuali confrontate con l'interprete.
 ## Cosa dà, e cosa costa
 
 Con SicLang un agente consegna la stessa applicazione funzionante e, insieme, quello che il
-codice scritto direttamente non lascia mai: le regole scritte separate dal codice, test che
-restano al progetto, e un gate che controlla il codice su ogni regola a ogni modifica. Il
+codice scritto direttamente non lascia mai: le regole scritte separate dal codice, una documentazione
+sempre allineata al codice perché è la stessa fonte, test che restano al progetto, e un gate che controlla il codice su ogni regola a ogni modifica. Il
 gate cattura ogni regola sbagliata messa nelle specifiche (il 100%); scrivendo il codice
 direttamente non resta nessun test. Le stesse regole controllano un backend in qualunque
 linguaggio, e un errore in produzione porta alla riga della specifica che viola.
