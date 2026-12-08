@@ -74,8 +74,9 @@ library or a framework: stop and ask.
 
 People who use SicLang never edit files by hand: they talk to the AI, and the AI writes
 the specification, the screens and the project code. The canvas (`sic canvas`) is only
-for reviewing. The formats are designed for the AI to write, for the compiler to check
-with precise errors, and for a person to review.
+for reviewing. The formats are designed for the AI to write and read and for the compiler
+to check with precise errors, not for a person to read (D59): no prose or example is kept
+only as documentation, and every line an agent writes is paid again at each turn.
 
 ## Working in the repository
 

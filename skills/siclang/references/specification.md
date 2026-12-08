@@ -17,18 +17,17 @@ backend:                     # added with the backend (references/backend.md)
     memory: python3 native/python/driver.py
 ```
 
-- `spec/*.md`: Markdown. The prose is the documentation; the compiler reads only the blocks
-  fenced ```yaml sic. Each file starts with its one `module` block (`module: Lending` +
+- `spec/*.md`: Markdown; the compiler reads only the blocks fenced ```yaml sic. Each file starts with its one `module` block (`module: Lending` +
   `uses: [People]`), and lists in `uses` every module whose names it uses (imports are not
   transitive; fields reached by navigation do not count).
 - Inside a block `---` separates declarations. The first key gives the kind and the name.
 - Names: PascalCase for types, entities, operations, queries, events, modules; snake_case
   for fields, states, rules, errors, fixtures; an example's name is a sentence.
 
-## Prose first
+## Prose
 
-Write the sentence the person would say, then the block that formalizes it, right below.
-Every rule in a block has a sentence above it. Keep the prose true when the block changes.
+Only where the YAML cannot carry the intent (why a rule exists, what a number means): one
+line above the block, in `docs_language`. Never a restatement of the YAML.
 
 ## YAML traps
 
@@ -233,37 +232,27 @@ given:
     as: drill
     set: { name: Drill, kind: tool }
 ---
-example: an item already on loan cannot be borrowed
-given:
-  - fixture: office
-  - create: Loan
-    as: first
-    set: { item: drill, borrower: anna, borrowed_at: "2026-03-01T09:00:00Z", due_at: "2026-03-10T09:00:00Z" }
-actor: anna
-now: "2026-03-02T09:00:00Z"
-when:
-  call: Borrow
-  with: { item: drill }
-then: { error: already_on_loan }
----
-example: a free item can be borrowed for 30 days at most
+example: a free item can be borrowed
 given:
   - fixture: office
 actor: anna
 now: "2026-03-02T09:00:00Z"
 when:
   call: Borrow
-  with: { item: drill, days: 30 }
+  with: { item: drill, days: 14 }
 then:
-  - expect: output.due_at == now + days(30)
+  - expect: output.due_at == now + days(14)
   - count: Loan
     where: loan.item == drill
     equals: 1
 ---
-example: 31 days is too long
-like: a free item can be borrowed for 30 days at most   # a copy of the other, changed
-with: { days: 31 }                                       # only the inputs that change
-then: { error: invalid_input }
+example: an item already on loan cannot be borrowed
+like: a free item can be borrowed       # a copy of the other, changed
+given:                                  # added after the other's given
+  - create: Loan
+    as: first
+    set: { item: drill, borrower: anna, borrowed_at: "2026-03-01T09:00:00Z", due_at: "2026-03-10T09:00:00Z" }
+then: { error: already_on_loan }
 ```
 
 - `given` holds only two kinds of step: `fixture: name`, and `create` with `as` and `set`
@@ -274,12 +263,13 @@ then: { error: invalid_input }
   `{ error: code }` or checks: `expect`, `count` + `equals`, `exists`, `none`.
 - `like`: its own `given` is added after the other's; `actor`, `now`, `when`, `then`
   replace the other's; `with` changes only the inputs it names.
-- For each rule: one example where it holds, one where it fails, and the edge (equal to
-  the limit). For each permission: the actor allowed and one not allowed.
+- Write only the examples the gate needs: per operation and query one that succeeds, per
+  declared error one that raises it, per permission one actor refused. None for what types
+  and constraints say (lengths, `trim`, ranges, enums, `unique`): the gate derives those.
 - An example that fails on `sic test` is the specification disagreeing with itself or
   with you: understand which before changing anything.
 - `sic verify <project> --mutants` lists rules the gate cannot tell from a slightly
-  different one: each needs an example on its edge.
+  different one: give each an example on its edge, unless no request can see it.
 
 ## Warnings are missing examples
 

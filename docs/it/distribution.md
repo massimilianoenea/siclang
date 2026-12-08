@@ -76,7 +76,7 @@ versione di `sic` ha la sua; cancellarla non fa danni, il gate successivo la rei
 Chi usa SicLang parla con l'AI, quindi l'AI deve sapere come si usa `sic`. Il repository ha
 una skill apposta, nel formato aperto Agent Skills:
 [`skills/siclang`](https://github.com/massimilianoenea/siclang/tree/main/skills/siclang).
-Dà all'AI il modo di lavorare (prima la prosa, poi i blocchi, gli esempi, `sic check`,
+Dà all'AI il modo di lavorare (i blocchi, gli esempi che servono al gate, `sic check`,
 `sic test`, il backend e `sic verify`, le schermate con `sic design`), il confine tra
 specifica e codice del progetto, come leggere gli errori di `sic` e gli sbagli che un backend
 fa più spesso. È documentazione, non codice: non nomina librerie e non aggiunge niente a un

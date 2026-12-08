@@ -29,9 +29,10 @@ fixed by [`sic.schema.json`](https://github.com/massimilianoenea/siclang/blob/ma
 
 ## Files and blocks
 
-A specification is a set of Markdown files in `spec/`. The prose is free
-documentation, in the language declared in the manifest (`docs_language`). The compiler reads
-only the blocks fenced with ` ```yaml sic `: editors highlight them as YAML.
+A specification is a set of Markdown files in `spec/`, written and read by agents (D59).
+The compiler reads only the blocks fenced with ` ```yaml sic `. Prose outside them is
+optional: a line where the YAML cannot carry the intent of a rule, in the language declared
+in the manifest (`docs_language`), never a restatement of the YAML.
 
 Inside a block, `---` separates multiple declarations. **The first key of every
 declaration gives its kind and its name**: `entity: Item`, `operation: AddItem`.
