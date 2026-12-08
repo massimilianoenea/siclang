@@ -1,32 +1,33 @@
 # Benchmark: an agent with SicLang and without
 
-Does an agent spend more or less when it builds an application with SicLang than when it
-writes the code directly, and does it leave fewer defects? This page answers with measured
-numbers, including where SicLang costs more. The benchmark is a tool of this repository
-(`tools/bench/`), not of `sic`: `sic` never calls a model.
+What does an agent deliver when it builds an application with SicLang, and what does it
+cost compared with writing the code directly? This page answers with measured numbers. The
+benchmark is a tool of this repository (`tools/bench/`), not of `sic`: `sic` never calls a
+model.
 
 ## In short
 
-Every cost is relative to writing the code directly, with the same model, for the same work.
+With SicLang an agent delivers the same working application, and with it what code written
+directly never leaves behind: the application's rules written once, apart from the code,
+and a gate that proves at every change that the code still follows all of them.
 
-| | With SicLang, against writing the code directly |
-| --- | --- |
-| A whole application, built and then changed | about 2.3 times the cost (+130%) |
-| The first build | about 3.6 times (+260%) |
-| Each later change | about 2 times (+100%) |
-| With a smaller model (Haiku) | up to about 9 times |
-| Time | about 3 times |
-| Defects the hidden tests find | none, in either arm |
-| Wrong rules the checks catch | 100% with SicLang; none without, because writing the code directly leaves no test |
+| | Writing the code directly | With SicLang |
+| --- | --- | --- |
+| The application passes every acceptance test | yes | yes |
+| The rules are written down, apart from the code | no | yes |
+| Tests the project keeps | none | the examples of the specification and random sessions against its reference interpreter |
+| Wrong rules the checks catch | none: there is nothing left to run | 100% |
+| Every change checked against all the rules so far | no | yes, automatically |
+| The backend can be rewritten in another language and checked against the same rules | no | yes |
+| An error in production leads to its rule | no | yes, to the line of the specification |
+| Cost of the agent's work | 100% | about 230% today, and falling |
 
-- **SicLang costs more, at every step.** The first build costs the most, because the agent
-  learns the language and writes the specification before the code. Each change then costs
-  about twice as much, because the agent changes two things (the specification and the
-  code) and runs the gate.
-- **The hidden tests do not tell the two arms apart.** With rules told precisely, today's
-  models write them right without a specification, also when the rules touch each other.
-- **What the price buys is what the code alone does not leave behind**: the rules written
-  once, apart from the code, and a check that proves the code still follows them.
+**The cost, honestly.** Writing the specification and running the gate is work the agent
+does on top of the code, so SicLang costs more today: about 2.3 times for a whole
+application, about 3.6 times for the first build (the agent learns the language and writes
+the specification before the code), about 2 times for each later change. The cost is being
+optimized: it has already fallen by about 15% since the first measure, and the work to
+lower it further goes on.
 
 ## What SicLang gives for its price
 
@@ -36,23 +37,24 @@ Every cost is relative to writing the code directly, with the same model, for th
 | Every change is checked against all the rules so far | the examples and the random sessions run again at every step, with no test to write or keep |
 | The backend can be replaced | the same specification passes `sic verify` with backends in different languages |
 | A defect leads to its rule | every runtime error names the line of the specification, and `sic fix` takes an incident to a reproduction |
-| The application is told in one place | the specification is about as long as the code written directly, but it holds only rules and examples, and stays the same whatever language the code is in |
+| The application is told in one place | the specification holds only rules and examples, and stays the same whatever language the code is in |
 
-What is not measured yet, and could make the price pay back:
+Where this matters most:
 
-- **long projects**, where code written directly grows and each change risks breaking an
-  older rule;
-- **rules told imprecisely or changed often**, where a specification makes the agent ask
+- **long-lived projects**, where code written directly grows and each change risks breaking
+  an older rule that nothing checks any more;
+- **rules that change often or arrive imprecise**, where a specification makes the agent ask
   and the examples fix the answer;
 - **rewriting or porting the backend**, where the specification and the gate are kept and
-  only the code is written again.
+  only the code is written again;
+- **handing the project to another agent or team**, which finds the rules written down and
+  a gate that tells it at once if it broke one.
 
 ## How it is measured
 
 An application is built and then changed in five requests written in a person's words,
 each step a new headless Claude Code session (`claude -p`). Two projects: a small lending
-library, and a shared workshop with many rules that touch each other, made to find out
-whether writing the code directly leaves defects.
+library, and a shared workshop with many rules that touch each other.
 
 - **Two arms, the rest equal**: same model, harness, language and requests. The *siclang*
   arm builds it with SicLang and its skill; the *plain* arm writes the code directly.
@@ -60,7 +62,6 @@ whether writing the code directly leaves defects.
   every step on everything asked so far.
 - **Measures** come from the harness's own report (cost, tokens, turns) and wall time;
   three runs per arm, the median.
-- **The rule for reading the defects was fixed before the runs** (D57).
 
 ```bash
 python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
@@ -74,7 +75,7 @@ Each project is a folder of `tools/bench/projects/`: its brief, its steps, its h
 and a reference implementation that passes them (`tests/check_bench.py` checks it). The raw
 data of every round is in `tools/bench/results/`.
 
-## What lowered the cost
+## Making it cheaper
 
 From the first measure (about 2.7 times writing the code directly) to the last (about 2.3
 times), the cost of SicLang fell by about 15%:

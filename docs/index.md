@@ -385,16 +385,18 @@ flowchart LR
 
 Details: [Verify](verify.md) and [Auto-fix](autofix.md).
 
-## What it costs, and what it gives
+## What it gives, and what it costs
 
-An agent with SicLang costs about 2.3 times as much as one that writes the code directly
-(+130%): about 3.6 times for the first build, about twice for each later change. Both pass
-every hidden test. For that price the project keeps its rules apart from the code, and a
-gate that catches every wrong rule put into them (100%) checks the code at every change;
-writing the code directly leaves no test. The numbers, and what is not measured yet:
+With SicLang an agent delivers the same working application, and with it what code written
+directly never leaves behind: the rules written down apart from the code, tests that stay
+with the project, and a gate that checks the code against every rule at every change. The
+gate catches every wrong rule put into the specifications (100%); writing the code directly
+leaves no test at all. The same rules check a backend in any language, and an error in
+production leads to the line of the specification that it breaks.
+
+This work costs the agent more today: about 2.3 times writing the code directly. The cost
+is being optimized and has already fallen by about 15%. The numbers:
 [Benchmark](benchmark.md).
-
-The same specification passes with backends in different languages.
 
 ## Try it
 

@@ -115,14 +115,18 @@ richieste casuali confrontate con l'interprete.
   `sic fix` porta un incidente a una riproduzione e, quando si può, a una correzione
   provata.
 
-## Cosa costa, e cosa dà
+## Cosa dà, e cosa costa
 
-Un agente con SicLang costa circa 2,3 volte uno che scrive il codice direttamente (+130%):
-circa 3,6 volte per la prima costruzione, circa il doppio per ogni modifica successiva.
-Entrambi passano tutti i test nascosti. Per quel prezzo il progetto tiene le sue regole
-separate dal codice, e un gate che cattura ogni regola sbagliata messa dentro (il 100%)
-controlla il codice a ogni modifica; scrivendo il codice direttamente non resta nessun test.
-I numeri, e cosa non è ancora misurato: [Benchmark](docs/it/benchmark.md).
+Con SicLang un agente consegna la stessa applicazione funzionante e, insieme, quello che il
+codice scritto direttamente non lascia mai: le regole scritte separate dal codice, test che
+restano al progetto, e un gate che controlla il codice su ogni regola a ogni modifica. Il
+gate cattura ogni regola sbagliata messa nelle specifiche (il 100%); scrivendo il codice
+direttamente non resta nessun test. Le stesse regole controllano un backend in qualunque
+linguaggio, e un errore in produzione porta alla riga della specifica che viola.
+
+Oggi questo lavoro costa di più all'agente: circa 2,3 volte scrivere il codice
+direttamente. Il costo è in fase di ottimizzazione ed è già sceso di circa il 15%. I numeri:
+[Benchmark](docs/it/benchmark.md).
 
 ## Documentazione
 

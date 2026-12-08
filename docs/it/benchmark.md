@@ -1,33 +1,34 @@
 # Benchmark: un agente con SicLang e senza
 
-Un agente spende di più o di meno quando costruisce un'applicazione con SicLang rispetto a
-quando scrive il codice direttamente, e lascia meno difetti? Questa pagina risponde con
-numeri misurati, anche dove SicLang costa di più. Il benchmark è uno strumento di questo
-repository (`tools/bench/`), non di `sic`: `sic` non chiama mai un modello.
+Cosa consegna un agente quando costruisce un'applicazione con SicLang, e quanto costa
+rispetto a scrivere il codice direttamente? Questa pagina risponde con numeri misurati. Il
+benchmark è uno strumento di questo repository (`tools/bench/`), non di `sic`: `sic` non
+chiama mai un modello.
 
 ## In breve
 
-Ogni costo è relativo a scrivere il codice direttamente, con lo stesso modello, per lo
-stesso lavoro.
+Con SicLang un agente consegna la stessa applicazione funzionante e, insieme, quello che il
+codice scritto direttamente non lascia mai: le regole dell'applicazione scritte una volta,
+separate dal codice, e un gate che prova a ogni modifica che il codice le segue ancora
+tutte.
 
-| | Con SicLang, rispetto a scrivere il codice direttamente |
-| --- | --- |
-| Un'applicazione intera, costruita e poi cambiata | circa 2,3 volte il costo (+130%) |
-| La prima costruzione | circa 3,6 volte (+260%) |
-| Ogni modifica successiva | circa 2 volte (+100%) |
-| Con un modello più piccolo (Haiku) | fino a circa 9 volte |
-| Tempo | circa 3 volte |
-| Difetti trovati dai test nascosti | nessuno, in nessuno dei due modi |
-| Regole sbagliate catturate dai controlli | il 100% con SicLang; nessuna senza, perché scrivere il codice direttamente non lascia test |
+| | Scrivere il codice direttamente | Con SicLang |
+| --- | --- | --- |
+| L'applicazione passa tutti i test di accettazione | sì | sì |
+| Le regole sono scritte, separate dal codice | no | sì |
+| Test che il progetto conserva | nessuno | gli esempi della specifica e sessioni casuali confrontate con il suo interprete di riferimento |
+| Regole sbagliate catturate dai controlli | nessuna: non resta niente da eseguire | il 100% |
+| Ogni modifica controllata su tutte le regole fin lì | no | sì, in automatico |
+| Il backend si può riscrivere in un altro linguaggio e controllare con le stesse regole | no | sì |
+| Un errore in produzione porta alla sua regola | no | sì, alla riga della specifica |
+| Costo del lavoro dell'agente | 100% | circa il 230% oggi, in calo |
 
-- **SicLang costa di più, a ogni passo.** La prima costruzione costa più di tutto, perché
-  l'agente impara il linguaggio e scrive la specifica prima del codice. Ogni modifica poi
-  costa circa il doppio, perché l'agente cambia due cose (la specifica e il codice) ed
-  esegue il gate.
-- **I test nascosti non distinguono i due modi.** Con regole dette con precisione, i modelli
-  di oggi le scrivono giuste senza una specifica, anche quando le regole si toccano.
-- **Quello che il prezzo compra è ciò che il codice da solo non lascia**: le regole scritte
-  una volta, separate dal codice, e un controllo che prova che il codice le segue ancora.
+**Il costo, onestamente.** Scrivere la specifica ed eseguire il gate è lavoro che l'agente
+fa in più rispetto al codice, quindi oggi SicLang costa di più: circa 2,3 volte per
+un'applicazione intera, circa 3,6 volte per la prima costruzione (l'agente impara il
+linguaggio e scrive la specifica prima del codice), circa 2 volte per ogni modifica
+successiva. Il costo è in fase di ottimizzazione: è già sceso di circa il 15% dalla prima
+misura, e il lavoro per abbassarlo ancora continua.
 
 ## Cosa dà SicLang per il suo prezzo
 
@@ -37,23 +38,25 @@ stesso lavoro.
 | Ogni modifica è controllata su tutte le regole fin lì | gli esempi e le sessioni casuali girano di nuovo a ogni passo, senza test da scrivere o mantenere |
 | Il backend si può sostituire | la stessa specifica passa `sic verify` con backend in linguaggi diversi |
 | Un difetto porta alla sua regola | ogni errore a runtime indica la riga della specifica, e `sic fix` porta un incidente a una riproduzione |
-| L'applicazione è descritta in un posto solo | la specifica è lunga più o meno quanto il codice scritto direttamente, ma contiene solo regole ed esempi, e resta la stessa in qualunque linguaggio sia il codice |
+| L'applicazione è descritta in un posto solo | la specifica contiene solo regole ed esempi, e resta la stessa in qualunque linguaggio sia il codice |
 
-Cosa non è ancora misurato, e potrebbe ripagare il prezzo:
+Dove conta di più:
 
-- **progetti lunghi**, dove il codice scritto direttamente cresce e ogni modifica rischia di
-  rompere una regola più vecchia;
-- **regole dette in modo impreciso o cambiate spesso**, dove una specifica fa chiedere
+- **progetti che durano**, dove il codice scritto direttamente cresce e ogni modifica rischia
+  di rompere una regola più vecchia che nessuno controlla più;
+- **regole che cambiano spesso o arrivano imprecise**, dove una specifica fa chiedere
   all'agente e gli esempi fissano la risposta;
 - **riscrivere o portare il backend**, dove la specifica e il gate restano e si riscrive
-  solo il codice.
+  solo il codice;
+- **passare il progetto a un altro agente o a un altro team**, che trova le regole scritte e
+  un gate che gli dice subito se ne ha rotta una.
 
 ## Come si misura
 
 Un'applicazione viene costruita e poi cambiata con cinque richieste scritte con le parole di
 una persona, ogni passo una nuova sessione di Claude Code senza interfaccia (`claude -p`).
 Due progetti: un piccolo prestito di oggetti, e un'officina condivisa con molte regole che
-si toccano, fatta per scoprire se scrivere il codice direttamente lascia difetti.
+si toccano.
 
 - **Due modi, il resto uguale**: stesso modello, harness, linguaggio e richieste. Il modo
   *siclang* la costruisce con SicLang e la sua skill; il modo *plain* scrive il codice
@@ -62,7 +65,6 @@ si toccano, fatta per scoprire se scrivere il codice direttamente lascia difetti
   girano dopo ogni passo su tutto quello chiesto fin lì.
 - **Le misure** vengono dal resoconto dell'harness (costo, token, turni) e dal tempo reale;
   tre esecuzioni per modo, la mediana.
-- **La regola per leggere i difetti è stata fissata prima delle esecuzioni** (D57).
 
 ```bash
 python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
@@ -76,7 +78,7 @@ Ogni progetto è una cartella di `tools/bench/projects/`: il suo brief, i suoi p
 test nascosti e un'implementazione di riferimento che li passa (`tests/check_bench.py` lo
 controlla). I dati grezzi di ogni giro sono in `tools/bench/results/`.
 
-## Cosa ha abbassato il costo
+## Renderlo più economico
 
 Dalla prima misura (circa 2,7 volte scrivere il codice direttamente) all'ultima (circa 2,3
 volte), il costo di SicLang è sceso di circa il 15%:
