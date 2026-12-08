@@ -385,6 +385,19 @@ flowchart LR
 
 Details: [Verify](verify.md) and [Auto-fix](autofix.md).
 
+## What it costs, and what it gives
+
+Measured with Claude Sonnet on a small application built and then changed five times
+([Benchmark](benchmark.md)): an agent with SicLang costs about 2.3 times as much as one
+that writes the code directly (1.96 USD against 0.85 per run). The first build costs about
+3.5 times as much, each later change about twice as much. Both pass every hidden test.
+
+What the price buys is what code written directly does not leave: the rules written apart
+from the code, and a gate that proves the code follows them at every change. The gate
+catches every wrong rule put into the specifications the agent wrote (100% of the
+mutants); writing the code directly left no test at all. The same specification passes
+with a backend in TypeScript and one in Python.
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/). The shopping list's backend needs Node 24 or

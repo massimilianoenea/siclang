@@ -5,6 +5,53 @@ writing the code directly? This page answers with measured numbers, including wh
 costs more. The benchmark is a tool of this repository (`tools/bench/`), not of `sic`: `sic`
 never calls a model.
 
+## In short
+
+The latest measures, Claude Sonnet, three runs per arm; the median, and the range in
+brackets.
+
+| | Writing the code directly | With SicLang |
+| --- | --- | --- |
+| Lending library, six steps: cost per run (USD) | 0.85 (0.83–0.88) | 1.96 (1.83–1.98) |
+| Lending library: first build (USD) | 0.16 | 0.58 |
+| Lending library: each later change (USD) | 0.14 | 0.28 |
+| Lending library: hidden tests at the end | 64/64 in every run | 64/64, 62/64, 64/64 |
+| Workshop, with Haiku: cost per run (USD) | 0.22 (0.20–0.30) | 1.93 (0.76–2.30) |
+| Workshop: defects left | 0 in every run | 0 in every run |
+| What the agent leaves besides the code | nothing: no test, no statement of the rules | a specification of 13,300–14,800 characters with 27 examples, which `sic verify` runs on every change |
+| Share of wrong rules (mutants) the checks catch | no check is left to run | 100% |
+
+- **SicLang costs about 2.3 times as much**, down from 2.7 at the first measure. The first
+  build explains about a third of the gap; each change then costs about twice as much,
+  because the agent changes two things (the specification and the code) and runs the gate.
+- **The hidden tests do not tell the two arms apart.** With rules told precisely, today's
+  models write them right without a specification, also when the rules touch each other.
+- **What the price buys is what the code alone does not leave behind**: the rules written
+  once, apart from the code, and a check that proves the code still follows them. Writing
+  the code directly leaves 11,000–12,000 characters of code and no test; the next change,
+  or the next agent, has only the code to know what the application must do.
+
+## What SicLang gives for its price
+
+Each point is measured on this repository; the last column says where.
+
+| What | How much | Where it is measured |
+| --- | --- | --- |
+| The rules are checked, not only written | the gate catches every mutant of the specifications the agent wrote (100%); its random sessions alone catch 92–98%, the examples alone about 80% | `sic verify --mutants` on the runs above |
+| Every change is checked against all the rules so far | the 27 examples and the random sessions run again at every step, with no test to write or keep | the six steps of the lending library |
+| The backend can be replaced | the same specification passes `sic verify` with a backend in TypeScript and one in Python | `examples/shopping-list`, `examples/meeting-rooms` |
+| A defect leads to its rule | every runtime error names the line of the specification, and `sic fix` takes an incident to a reproduction | [Auto-fix](autofix.md) |
+| The application is told in one place | the specification is about as long as the code written directly (13,300–14,800 characters against 10,700–12,200), but it holds only rules and examples, and stays the same whatever language the code is in | the runs above |
+
+What is not measured yet, and could make the price pay back:
+
+- **long projects**, where code written directly grows and each change risks breaking an
+  older rule: six steps are too few to see it;
+- **rules told imprecisely or changed often**, where a specification makes the agent ask
+  and the examples fix the answer;
+- **rewriting or porting the backend**, where the specification and the gate are kept and
+  only the code is written again.
+
 ## How it is measured
 
 The same small application (a lending library for an office: users, items, loans) is built
@@ -61,7 +108,7 @@ In total, over the six steps:
 
 ## What it says
 
-- **On this application SicLang costs more**: about 2.7 times the cost and tokens and 3 times
+- **On this application SicLang costs more**: at this first measure about 2.7 times the cost and tokens and 3 times
   the time, on every step and in every run. The first build costs the most (5 times): the
   agent writes the specification and its examples, then the backend, then runs `sic test` and
   `sic verify` until they pass. Each change then costs about twice as much.

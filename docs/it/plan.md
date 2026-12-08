@@ -149,6 +149,7 @@ sono issue tra le Ideas: il terzo progetto dirà quali servono davvero.
 | Un auto-fix passa i test ma cambia un comportamento atteso | Autonomia solo per i bug riprodotti nel codice del progetto; la specifica la cambia solo una persona (D21) |
 | Ogni progetto riscrive la semantica del linguaggio, e la sbaglia di poco | [`runtime.md`](runtime.md) dice ogni regola; `sic verify` le controlla tutte attraverso il driver |
 | Il codice del progetto cresce e la specifica smette di essere l'unica fonte | Misurare quanta parte è codice del progetto ([#2](https://github.com/massimilianoenea/siclang/issues/2)) |
+| SicLang fa spendere a un agente più che scrivere il codice direttamente, e i test nascosti di oggi non vedono difetti che eviti | Il [benchmark](benchmark.md) lo misura a ogni cambiamento della skill (circa 2,3 volte, sceso da 2,7); quello che non ha ancora misurato (progetti lunghi, regole imprecise, portare un backend) è dove il prezzo dovrebbe ripagarsi |
 | SicLang diventa un framework | La regola vincolante e i suoi quattro controlli (D30) |
 | In produzione serve ancora conoscere il linguaggio del backend | La riga della specifica in ogni errore, letta dalla IR; `sic fix` da un incidente a una riproduzione |
 

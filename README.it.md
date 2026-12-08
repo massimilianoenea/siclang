@@ -115,6 +115,15 @@ richieste casuali confrontate con l'interprete.
   `sic fix` porta un incidente a una riproduzione e, quando si può, a una correzione
   provata.
 
+## Cosa costa, e cosa dà
+
+Su una piccola applicazione costruita e cambiata cinque volte, con Claude Sonnet, un agente
+con SicLang costa circa 2,3 volte uno che scrive il codice direttamente, ed entrambi
+passano tutti i test nascosti. Per quel prezzo il progetto tiene le sue regole separate dal
+codice, e un gate che cattura ogni regola sbagliata messa dentro (il 100% dei mutanti)
+controlla il codice a ogni modifica; scrivendo il codice direttamente non è rimasto nessun
+test. I numeri, e cosa non è ancora misurato: [Benchmark](docs/it/benchmark.md).
+
 ## Documentazione
 
 Il sito: **https://massimilianoenea.github.io/siclang/it/**. Nel repository la
@@ -127,6 +136,7 @@ documentazione italiana è in [`docs/it/`](docs/it/), quella inglese in [`docs/`
 | [Decisioni](docs/it/decisions.md) | Il registro delle decisioni (D1, D2, …) |
 | [Runtime](docs/it/runtime.md), [Driver](docs/it/driver.md), [Verifica](docs/it/verify.md) | Cosa deve fare un backend e come si prova |
 | [Codice del progetto](docs/it/native.md), [Schermate](docs/it/screens.md) | Cosa scrive il progetto e cosa controlla SicLang |
+| [Benchmark](docs/it/benchmark.md) | Un agente con SicLang e senza: costo, tempo, difetti |
 
 Il lavoro si segue sulla [bacheca](https://github.com/users/massimilianoenea/projects/3).
 
