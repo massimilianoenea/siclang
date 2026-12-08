@@ -114,12 +114,12 @@ its free logic, and sessions of random requests compared with the interpreter.
 
 ## What it costs, and what it gives
 
-On a small application built and changed five times, with Claude Sonnet, an agent with
-SicLang costs about 2.3 times as much as one writing the code directly, and both pass every
-hidden test. For that price the project keeps its rules apart from the code, and a gate
-that catches every wrong rule put into them (100% of the mutants) checks the code at every
-change; writing the code directly left no test. The numbers, and what is not measured
-yet: [Benchmark](docs/benchmark.md).
+An agent with SicLang costs about 2.3 times as much as one that writes the code directly
+(+130%): about 3.6 times for the first build, about twice for each later change. Both pass
+every hidden test. For that price the project keeps its rules apart from the code, and a
+gate that catches every wrong rule put into them (100%) checks the code at every change;
+writing the code directly leaves no test. The numbers, and what is not measured yet:
+[Benchmark](docs/benchmark.md).
 
 ## Documentation
 

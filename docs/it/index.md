@@ -390,17 +390,14 @@ Dettagli: [Verifica](verify.md) e [Auto-fix](autofix.md).
 
 ## Cosa costa, e cosa dà
 
-Misurato con Claude Sonnet su una piccola applicazione costruita e poi cambiata cinque volte
-([Benchmark](benchmark.md)): un agente con SicLang costa circa 2,3 volte uno che scrive il
-codice direttamente (il 231% del suo costo per esecuzione). La prima costruzione costa circa
-3,6 volte tanto, ogni modifica successiva circa il doppio. Entrambi passano tutti i test
-nascosti.
+Un agente con SicLang costa circa 2,3 volte uno che scrive il codice direttamente (+130%):
+circa 3,6 volte per la prima costruzione, circa il doppio per ogni modifica successiva.
+Entrambi passano tutti i test nascosti. Per quel prezzo il progetto tiene le sue regole
+separate dal codice, e un gate che cattura ogni regola sbagliata messa dentro (il 100%)
+controlla il codice a ogni modifica; scrivendo il codice direttamente non resta nessun test.
+I numeri, e cosa non è ancora misurato: [Benchmark](benchmark.md).
 
-Quello che il prezzo compra è ciò che il codice scritto direttamente non lascia: le regole
-scritte separate dal codice, e un gate che prova che il codice le segue a ogni modifica. Il
-gate cattura ogni regola sbagliata messa nelle specifiche scritte dall'agente (il 100% dei
-mutanti); scrivendo il codice direttamente non è rimasto nessun test. La stessa specifica
-passa con un backend in TypeScript e uno in Python.
+La stessa specifica passa con backend in linguaggi diversi.
 
 ## Provarlo
 

@@ -387,16 +387,14 @@ Details: [Verify](verify.md) and [Auto-fix](autofix.md).
 
 ## What it costs, and what it gives
 
-Measured with Claude Sonnet on a small application built and then changed five times
-([Benchmark](benchmark.md)): an agent with SicLang costs about 2.3 times as much as one
-that writes the code directly (231% of its cost per run). The first build costs about
-3.6 times as much, each later change about twice as much. Both pass every hidden test.
+An agent with SicLang costs about 2.3 times as much as one that writes the code directly
+(+130%): about 3.6 times for the first build, about twice for each later change. Both pass
+every hidden test. For that price the project keeps its rules apart from the code, and a
+gate that catches every wrong rule put into them (100%) checks the code at every change;
+writing the code directly leaves no test. The numbers, and what is not measured yet:
+[Benchmark](benchmark.md).
 
-What the price buys is what code written directly does not leave: the rules written apart
-from the code, and a gate that proves the code follows them at every change. The gate
-catches every wrong rule put into the specifications the agent wrote (100% of the
-mutants); writing the code directly left no test at all. The same specification passes
-with a backend in TypeScript and one in Python.
+The same specification passes with backends in different languages.
 
 ## Try it
 
