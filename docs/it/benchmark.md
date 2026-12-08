@@ -98,9 +98,10 @@ hanno provato ad abbassarlo con la skill e il linguaggio:
   esecuzioni costano 1,77, 2,00 e 2,19, contro 1,83 di prima.
 - Quindi nessuno dei due giri ha abbassato il costo oltre la variazione tra esecuzioni. Il
   prezzo sta nel lavoro stesso: imparare il linguaggio, scrivere la specifica con i suoi
-  esempi, poi il backend, poi eseguire i controlli finché passano. La skill tiene il
-  consiglio del giro 2 (pochi turni), e il linguaggio tiene `like:` (D56), che accorcia ciò
-  che una persona rivede anche dove non risparmia token.
+  esempi, poi il backend, poi eseguire i controlli finché passano. La skill è tornata a
+  ciò che diceva prima dei giri, perché i suoi consigli non risparmiavano nulla ed erano
+  altro testo da leggere; il linguaggio tiene `like:` (D56), che accorcia ciò che una
+  persona rivede anche dove non risparmia token.
 
 Dati grezzi: `tools/bench/results/2026-12-07-sonnet-cheaper.json`.
 

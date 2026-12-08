@@ -94,9 +94,10 @@ through the skill and the language:
   55/64. Without step 5 the runs cost 1.77, 2.00 and 2.19, against 1.83 before.
 - So neither round lowered the cost beyond the spread between runs. The price is in the
   work itself: learning the language, writing the specification with its examples, then
-  the backend, then running the checks until they pass. The skill keeps the advice of
-  round 2 (few turns), and the language keeps `like:` (D56), which shortens what a
-  person reviews even where it saves no tokens.
+  the backend, then running the checks until they pass. The skill went back to what it
+  said before the rounds, since its advice saved nothing and was more text to read; the
+  language keeps `like:` (D56), which shortens what a person reviews even where it saves
+  no tokens.
 
 Raw data: `tools/bench/results/2026-12-07-sonnet-cheaper.json`.
 
