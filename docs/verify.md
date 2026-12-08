@@ -90,7 +90,11 @@ Then, for each driver, on a store of its own:
    are checked: the property-based test. Now and then a few calls go together
    (`together`), and answers and data must be those of some serial order of them.
 
-A line per driver and phase, then a summary of the sessions.
+A line per driver and phase, then a summary of the sessions. A failing phase prints what
+differs as briefly as it can still be acted on: of a record, only the fields that differ
+(`Loan#9.returned_at: the interpreter null, it absent`); failures with the same cause,
+once ids and lines are set aside, once, followed by the examples or cases that share it;
+at most three causes, then how many more.
 
 **Ids.** Ids are opaque ([`driver.md`](driver.md)): each backend numbers its records as it
 likes. For each driver the gate keeps a one-to-one mapping, per entity, between the

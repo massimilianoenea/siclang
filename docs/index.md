@@ -355,7 +355,8 @@ flowchart LR
 ```
 
 - `sic check` checks the specification: types, references, rules, and the screens map.
-- `sic test` runs the examples on the reference interpreter. It needs no backend.
+- `sic test` runs the examples on the reference interpreter. It needs no backend. On a
+  specification that does not pass `sic check` it names the first error only.
 - `sic verify` builds the backend and, through each driver, runs the examples, the cases
   of every `logic` (each answer must meet its guarantees), a fixed list of cases on the
   language's semantics, and random sessions: thousands of requests aimed at the edges of

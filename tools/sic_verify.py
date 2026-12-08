@@ -1310,10 +1310,46 @@ def diff(before: dict, after: dict) -> str:
             continue
         a = {r["id"]: r for r in before.get(entity, [])}
         b = {r["id"]: r for r in after.get(entity, [])}
-        for i in sorted(set(a) | set(b)):
-            if a.get(i) != b.get(i):
-                out.append(f"{entity}#{i}: {a.get(i)} -> {b.get(i)}")
+        for i in sorted(set(a) | set(b), key=str):
+            x, y = a.get(i), b.get(i)
+            if x == y:
+                continue
+            if x is None or y is None:
+                out.append(f"{entity}#{i}: {'only in its data' if x is None else 'missing from its data'}")
+                continue
+            # only the keys that differ: a whole record hides the one value that matters
+            for k in list(x) + [k for k in y if k not in x]:
+                if x.get(k, ABSENT) != y.get(k, ABSENT):
+                    out.append(f"{entity}#{i}.{k}: the interpreter {show_value(x.get(k, ABSENT))}, "
+                               f"it {show_value(y.get(k, ABSENT))}")
     return "; ".join(out)[:600]
+
+
+ABSENT = object()
+
+
+def show_value(v) -> str:
+    return "absent" if v is ABSENT else json.dumps(v, ensure_ascii=False)
+
+
+def grouped(items: list[tuple], shown: int = 3) -> list[str]:
+    """(what failed, why[, cause]) as lines, one block per distinct cause (the why if not
+    given): failures with the same cause, once its numbers are blanked (ids and lines move
+    between cases), are named, not repeated; at most `shown` blocks, then how many more."""
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for what, why, *cause in items:
+        groups.setdefault(re.sub(r"\d+", "#", cause[0] if cause else why), []).append((what, why))
+    lines = []
+    for n, members in enumerate(groups.values()):
+        if n == shown:
+            rest = sum(len(m) for m in list(groups.values())[shown:])
+            lines.append(f"  and {rest} more, for {len(groups) - shown} other cause(s): fix these first")
+            break
+        what, why = members[0]
+        lines.append(f"{what}\n{why}")
+        if len(members) > 1:
+            lines.append(f"  the same for {len(members) - 1} more: " + "; ".join(m[0].strip() for m in members[1:]))
+    return lines
 
 
 def unordered(ir: dict) -> set[str]:
@@ -1840,9 +1876,10 @@ def backend_examples(ir: dict, driver: Backend, props: Properties) -> tuple[bool
             server.stop()
         if f:
             who = "" if f.who == server.name else f" ({f.who})"
-            bad.append(f"  {ex['at']}  {ex['name']}\n     step {f.step} ({steps[f.step].kind}){who}: {f.message[:400]}")
+            bad.append((f"  {ex['at']}  {ex['name']}",
+                        f"     step {f.step} ({steps[f.step].kind}){who}: {f.message[:400]}", f.message))
     if bad:
-        return False, f"{len(bad)} of {len(ir['examples'])} differ\n" + "\n".join(bad)
+        return False, f"{len(bad)} of {len(ir['examples'])} differ\n" + "\n".join(grouped(bad))
     return True, f"{len(ir['examples'])} examples"
 
 
@@ -1943,7 +1980,7 @@ def backend_semantics(ir: dict, driver: Backend, props: Properties) -> tuple[boo
     finally:
         server.stop()
     if bad:
-        return False, f"{len(bad)} case(s) differ (of the first {n})\n" + "\n".join(bad)
+        return False, f"{len(bad)} case(s) differ (of the first {n})\n" + "\n".join(grouped(bad))
     return True, f"{n} cases"
 
 
@@ -2034,7 +2071,7 @@ def verify_backend(project: Path, ir: dict, backend, drivers: list[str] | None =
         out("  " + ", ".join(f"{k} {v}" for k, v in sorted(stats.get("codes", {}).items(), key=lambda kv: -kv[1])))
 
     for f, done, driver in failures[:2]:
-        out(f"\nshrinking the failure of {f.who} ({f.kind}: {f.message})")
+        out(f"\nshrinking the failure of {f.who} ({f.kind})")
 
         def make(driver=driver):
             return Reference(ir), (driver.start(lenient=True) if driver else None)
@@ -2046,7 +2083,8 @@ def verify_backend(project: Path, ir: dict, backend, drivers: list[str] | None =
         finally:
             if srv:
                 srv.stop()
-        out(f"{len(small)} requests reproduce it" + (f": {last.message}" if last else " (no longer: flaky?)"))
+        out(f"{len(small)} requests reproduce it" + (
+            (f": {last.message}" if re.sub(r"\d+", "#", last.message) != re.sub(r"\d+", "#", f.message) else "") if last else " (no longer: flaky?)"))
         for s in small:
             out(f"  {s!r}")
         ex = example(ir, small, seed) if f.kind == "differs" else None

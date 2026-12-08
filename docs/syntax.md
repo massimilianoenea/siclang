@@ -700,7 +700,7 @@ verifies that each one is reported with its code.
 | E0001 | Invalid YAML; or a key without a value inside `{ ... }`, usually a comma in an unquoted value (`{ name: Rossi, Mario }`) |
 | E0002 | YAML aliases, anchors or explicit tags |
 | E0003 | A block that is not a map, or whose first key is not a declaration kind |
-| E0004 | The declaration does not match the schema (missing keys, extra keys, keys of the wrong type): an operation or a query without `allow`, for example |
+| E0004 | The declaration does not match the schema (missing keys, extra keys, keys of the wrong type): an operation or a query without `allow`, for example. A mapping that may take several forms (a step of `given`) and names none of them gets the forms it may take |
 | E0005 | A CEL expression that cannot be parsed |
 | E0006 | A file that does not start with its single `module` |
 | E0101 | Unknown name: type, entity, rule, logic, event, fixture, action, module in `uses` |
