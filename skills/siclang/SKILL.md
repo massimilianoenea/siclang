@@ -43,7 +43,9 @@ The manifest's `toolchain: sic@X.Y.Z` must match `sic`'s minor version.
 6. **Change the backend** in `native/`, then `sic verify <project>` until it passes. Read
    [references/backend.md](references/backend.md) when you write a backend for the first
    time or `sic verify` fails on something you do not understand; to change an existing
-   backend, the code shows how it is built.
+   backend, the code shows how it is built. Whatever carries requests (HTTP, gRPC, a
+   command line...) must answer every declared error: take them from the IR (`errors` of
+   each operation), never from a list kept by hand, which a new error silently misses.
 7. **Screens**, only if the request is about them: `sic design`, and show the person the
    canvas. See [references/screens.md](references/screens.md).
 8. **Tell the person** what changed, in their words: the rule, what the gates said, the
