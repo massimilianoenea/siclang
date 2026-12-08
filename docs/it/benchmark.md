@@ -145,6 +145,23 @@ esecuzioni:
 - L'applicazione intera costa circa il 9% in meno e richiede circa l'11% di turni in meno:
   meno della variazione tra esecuzioni, quindi una direzione, non una prova.
 
+Poi D59: la skill scrive per un agente (niente prosa né esempi tenuti solo per le persone,
+gli esempi che servono al gate controllati con `sic verify --mutants`, riferimenti letti
+solo quando servono). Tre esecuzioni dei sei passi:
+
+| Giro | Costo per esecuzione (USD) | Turni per esecuzione | Specifica (caratteri) | Test alla fine |
+| --- | --- | --- | --- | --- |
+| prima di D59 | 2,10 (2,08–2,46) | 95 (91–107) | circa 23.000 | 64/64, 64/64, 64/64 |
+| D59 | 1,96 (1,83–1,98) | 95 (89–98) | 13.300–14.800 | 64/64, 62/64, 64/64 |
+
+- Le specifiche sono più corte di circa il 40% (27 esempi invece di 39), e il gate scopre
+  tutti i loro mutanti (100%, contro il 99% di prima).
+- Un'esecuzione ha lasciato due test nascosti falliti dal passo 2 in poi: il server HTTP
+  rispondeva 500 invece di 409 per il nuovo errore `has_overdue`, assente da una tabella
+  degli stati tenuta a mano. `sic verify` non vede il trasporto; la skill ora chiede di
+  prendere gli errori dall'IR.
+- Scrivere il codice direttamente costa 0,83 USD sugli stessi passi.
+
 Dati grezzi: `tools/bench/results/2026-12-08-lean-skill.json`.
 
 ## Il secondo progetto: dove scrivere il codice direttamente dovrebbe lasciare difetti

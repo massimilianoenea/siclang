@@ -138,6 +138,23 @@ Then the whole application, the six steps, with round 2's skill, `sic`'s shorter
 - The whole application costs about 9% less and takes about 11% fewer turns: less than the
   spread between runs, so a direction, not a proof.
 
+Then D59: the skill writes for an agent (no prose or examples kept only for people, the
+examples the gate needs checked with `sic verify --mutants`, references read only when
+needed). Three runs of the six steps:
+
+| Round | Cost per run (USD) | Turns per run | Specification (characters) | Tests at the end |
+| --- | --- | --- | --- | --- |
+| before D59 | 2.10 (2.08–2.46) | 95 (91–107) | about 23,000 | 64/64, 64/64, 64/64 |
+| D59 | 1.96 (1.83–1.98) | 95 (89–98) | 13,300–14,800 | 64/64, 62/64, 64/64 |
+
+- The specifications are about 40% shorter (27 examples instead of 39), and the gate
+  catches all of their mutants (100%, against 99% before).
+- One run left two hidden tests failing from step 2 on: the HTTP server answered 500
+  instead of 409 for the new error `has_overdue`, missing from a table of statuses kept by
+  hand. `sic verify` does not see the transport; the skill now asks to take the errors from
+  the IR.
+- Writing the code directly costs 0.83 USD on the same steps.
+
 Raw data: `tools/bench/results/2026-12-08-lean-skill.json`.
 
 ## The second project: where writing it directly should leave defects
