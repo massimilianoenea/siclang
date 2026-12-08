@@ -155,6 +155,13 @@ needed). Three runs of the six steps:
   the IR.
 - Writing the code directly costs 0.83 USD on the same steps.
 
+A last round tried two more changes to the skill together: the gates and the tries of the
+transport in one command each, and a backend written as an evaluator of the IR, so that
+changes to the specification would need no change to it. Three runs: 2.21 USD (1.91–2.41)
+and 103 turns (96–130) per run, 64/64 in every run. Dearer than D59: the evaluator is
+larger (29,000–33,000 characters) and costs more to write and to fix than the changes it
+saves within six steps. The skill did not take these changes.
+
 Raw data: `tools/bench/results/2026-12-08-lean-skill.json`.
 
 ## The second project: where writing it directly should leave defects

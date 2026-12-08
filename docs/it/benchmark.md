@@ -162,6 +162,13 @@ solo quando servono). Tre esecuzioni dei sei passi:
   prendere gli errori dall'IR.
 - Scrivere il codice direttamente costa 0,83 USD sugli stessi passi.
 
+Un ultimo giro ha provato insieme altre due modifiche alla skill: il gate e le prove del
+trasporto in un solo comando ciascuno, e un backend scritto come interprete dell'IR, perché
+le modifiche alla specifica non richiedessero modifiche al backend. Tre esecuzioni: 2,21 USD
+(1,91–2,41) e 103 turni (96–130) per esecuzione, 64/64 in tutte. Più caro di D59:
+l'interprete è più grande (29.000–33.000 caratteri) e costa più scriverlo e correggerlo di
+quanto faccia risparmiare in sei passi. La skill non ha preso queste modifiche.
+
 Dati grezzi: `tools/bench/results/2026-12-08-lean-skill.json`.
 
 ## Il secondo progetto: dove scrivere il codice direttamente dovrebbe lasciare difetti
