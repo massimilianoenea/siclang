@@ -8,15 +8,16 @@ never calls a model.
 ## In short
 
 The latest measures, Claude Sonnet, three runs per arm; the median, and the range in
-brackets.
+brackets. Cost is a percentage of what writing the code directly costs for the same work
+with the same model (100%).
 
 | | Writing the code directly | With SicLang |
 | --- | --- | --- |
-| Lending library, six steps: cost per run (USD) | 0.85 (0.83–0.88) | 1.96 (1.83–1.98) |
-| Lending library: first build (USD) | 0.16 | 0.58 |
-| Lending library: each later change (USD) | 0.14 | 0.28 |
+| Lending library, six steps: cost per run | 100% (98–104%) | 231% (215–233%) |
+| Lending library: first build | 100% | 362% |
+| Lending library: each later change | 100% | 200% |
 | Lending library: hidden tests at the end | 64/64 in every run | 64/64, 62/64, 64/64 |
-| Workshop, with Haiku: cost per run (USD) | 0.22 (0.20–0.30) | 1.93 (0.76–2.30) |
+| Workshop, with Haiku: cost per run | 100% (91–136%) | 877% (345–1045%) |
 | Workshop: defects left | 0 in every run | 0 in every run |
 | What the agent leaves besides the code | nothing: no test, no statement of the rules | a specification of 13,300–14,800 characters with 27 examples, which `sic verify` runs on every change |
 | Share of wrong rules (mutants) the checks catch | no check is left to run | 100% |
@@ -66,7 +67,8 @@ a bug report. Each step is one headless Claude Code session (`claude -p`), new f
   checks through the HTTP API the requests fix (`tools/bench/projects/library/accept.py`). After each step,
   the tests of every step so far run against the application.
 - **Measures** come from the harness's own report: cost, input tokens (with the cache),
-  output tokens, turns; and wall time.
+  output tokens, turns; and wall time. Cost is given as a percentage of the median cost of
+writing the code directly, for the same steps and the same model (100%).
 
 ```bash
 python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
@@ -84,27 +86,27 @@ and a reference implementation that passes them (`tests/check_bench.py` checks i
 December 7, 2026, Claude Sonnet, 3 runs per arm. The median, and the range across runs in
 brackets. Raw data: `tools/bench/results/2026-12-07-sonnet.json`.
 
-| Step | Arm | Runs | Cost (USD) | Output tokens | Input tokens (k) | Time (s) | Turns | Tests passed |
+| Step | Arm | Runs | Cost (directly = 100%) | Output tokens | Input tokens (k) | Time (s) | Turns | Tests passed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | siclang | 3 | 0.74 (0.66–0.92) | 23,778 (21,568–28,794) | 1,974 (1,718–3,013) | 181 (166–240) | 29 (26–40) | 30/30, 30/30, 30/30 |
-| 1 | plain | 3 | 0.15 (0.15–0.17) | 6,142 (5,948–7,096) | 128 (83–130) | 39 (39–44) | 5 (3–6) | 30/30, 30/30, 30/30 |
-| 2 | siclang | 3 | 0.30 (0.28–0.36) | 8,225 (7,452–9,424) | 819 (789–1,134) | 77 (70–80) | 17 (17–22) | 37/37, 37/37, 37/37 |
-| 2 | plain | 3 | 0.16 (0.15–0.18) | 4,025 (3,630–4,926) | 391 (342–439) | 40 (29–43) | 9 (9–10) | 37/37, 37/37, 37/37 |
-| 3 | siclang | 3 | 0.24 (0.24–0.24) | 5,881 (5,631–5,926) | 579 (541–619) | 51 (50–55) | 13 (13–14) | 42/42, 42/42, 42/42 |
-| 3 | plain | 3 | 0.11 (0.10–0.11) | 1,818 (1,527–1,853) | 207 (163–207) | 16 (14–17) | 5 (4–5) | 42/42, 42/42, 42/42 |
-| 4 | siclang | 3 | 0.17 (0.16–0.20) | 3,600 (3,184–4,025) | 364 (346–576) | 45 (30–52) | 10 (9–14) | 46/46, 46/46, 46/46 |
-| 4 | plain | 3 | 0.08 (0.07–0.08) | 846 (658–907) | 196 (157–198) | 9 (9–9) | 6 (4–6) | 46/46, 46/46, 46/46 |
-| 5 | siclang | 3 | 0.47 (0.40–0.51) | 13,150 (11,563–14,727) | 1,238 (906–1,579) | 107 (90–131) | 20 (17–26) | 58/58, 58/58, 58/58 |
-| 5 | plain | 3 | 0.19 (0.17–0.19) | 6,129 (5,274–7,210) | 267 (258–323) | 45 (40–47) | 6 (6–7) | 58/58, 58/58, 58/58 |
-| 6 | siclang | 3 | 0.26 (0.23–0.38) | 4,760 (4,144–8,851) | 513 (512–962) | 56 (45–88) | 12 (11–17) | 64/64, 64/64, 64/64 |
-| 6 | plain | 3 | 0.20 (0.13–0.20) | 4,413 (2,944–5,120) | 426 (213–427) | 40 (28–49) | 9 (6–10) | 64/64, 64/64, 64/64 |
+| 1 | siclang | 3 | 493% (440–613%) | 23,778 (21,568–28,794) | 1,974 (1,718–3,013) | 181 (166–240) | 29 (26–40) | 30/30, 30/30, 30/30 |
+| 1 | plain | 3 | 100% (100–113%) | 6,142 (5,948–7,096) | 128 (83–130) | 39 (39–44) | 5 (3–6) | 30/30, 30/30, 30/30 |
+| 2 | siclang | 3 | 188% (175–225%) | 8,225 (7,452–9,424) | 819 (789–1,134) | 77 (70–80) | 17 (17–22) | 37/37, 37/37, 37/37 |
+| 2 | plain | 3 | 100% (94–112%) | 4,025 (3,630–4,926) | 391 (342–439) | 40 (29–43) | 9 (9–10) | 37/37, 37/37, 37/37 |
+| 3 | siclang | 3 | 218% (218–218%) | 5,881 (5,631–5,926) | 579 (541–619) | 51 (50–55) | 13 (13–14) | 42/42, 42/42, 42/42 |
+| 3 | plain | 3 | 100% (91–100%) | 1,818 (1,527–1,853) | 207 (163–207) | 16 (14–17) | 5 (4–5) | 42/42, 42/42, 42/42 |
+| 4 | siclang | 3 | 212% (200–250%) | 3,600 (3,184–4,025) | 364 (346–576) | 45 (30–52) | 10 (9–14) | 46/46, 46/46, 46/46 |
+| 4 | plain | 3 | 100% (88–100%) | 846 (658–907) | 196 (157–198) | 9 (9–9) | 6 (4–6) | 46/46, 46/46, 46/46 |
+| 5 | siclang | 3 | 247% (211–268%) | 13,150 (11,563–14,727) | 1,238 (906–1,579) | 107 (90–131) | 20 (17–26) | 58/58, 58/58, 58/58 |
+| 5 | plain | 3 | 100% (89–100%) | 6,129 (5,274–7,210) | 267 (258–323) | 45 (40–47) | 6 (6–7) | 58/58, 58/58, 58/58 |
+| 6 | siclang | 3 | 130% (115–190%) | 4,760 (4,144–8,851) | 513 (512–962) | 56 (45–88) | 12 (11–17) | 64/64, 64/64, 64/64 |
+| 6 | plain | 3 | 100% (65–100%) | 4,413 (2,944–5,120) | 426 (213–427) | 40 (28–49) | 9 (6–10) | 64/64, 64/64, 64/64 |
 
 In total, over the six steps:
 
-| Arm | Runs | Cost (USD) | Output tokens | Input tokens (k) | Time (min) | Turns | Tests at the end |
+| Arm | Runs | Cost (directly = 100%) | Output tokens | Input tokens (k) | Time (min) | Turns | Tests at the end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| siclang | 3 | 2.30 (2.16–2.32) | 63,356 (57,797–63,530) | 5,976 (5,755–6,452) | 9.1 (8.7–9.1) | 107 (107–113) | 64/64, 64/64, 64/64 |
-| plain | 3 | 0.85 (0.83–0.88) | 23,855 (22,351–24,260) | 1,510 (1,430–1,616) | 3.1 (3.0–3.2) | 38 (38–40) | 64/64, 64/64, 64/64 |
+| siclang | 3 | 271% (254–273%) | 63,356 (57,797–63,530) | 5,976 (5,755–6,452) | 9.1 (8.7–9.1) | 107 (107–113) | 64/64, 64/64, 64/64 |
+| plain | 3 | 100% (98–104%) | 23,855 (22,351–24,260) | 1,510 (1,430–1,616) | 3.1 (3.0–3.2) | 38 (38–40) | 64/64, 64/64, 64/64 |
 
 ## What it says
 
@@ -127,18 +129,18 @@ takes about 30 turns. `sic`'s own output is small (about 3k characters for `sic 
 `sic test` and `sic verify` on meeting-rooms). Two rounds of three runs tried to lower it
 through the skill and the language:
 
-| Round | What the skill said | Cost per run (USD) | Turns per run | Tests at the end |
+| Round | What the skill said | Cost per run (directly = 100%) | Turns per run | Tests at the end |
 | --- | --- | --- | --- | --- |
-| before | the first skill | 2.30 (2.16–2.32) | 107 (107–113) | 64/64, 64/64, 64/64 |
-| 1 | read little and `grep`; copy the runtime; `like:` | 2.47 (2.43–2.77) | 119 (115–135) | 64/64, 64/64, 64/64 |
-| 2 | few turns: read at the start in one command | 2.44 (one whole run) | 111 (one whole run) | 64/64, 55/64, 64/64 |
+| before | the first skill | 271% (254–273%) | 107 (107–113) | 64/64, 64/64, 64/64 |
+| 1 | read little and `grep`; copy the runtime; `like:` | 291% (286–326%) | 119 (115–135) | 64/64, 64/64, 64/64 |
+| 2 | few turns: read at the start in one command | 287% (one whole run) | 111 (one whole run) | 64/64, 55/64, 64/64 |
 
 - Round 1 cost more: reading little, one `grep` at a time, spread the same reading over
   more turns, and each turn costs the whole conversation again.
 - Round 2 brought the turns back to where they were, not below. Two of its sessions (step 5
   of runs 2 and 3) were stopped from outside while the three runs went in parallel, most
   likely by another run's agent stopping servers: they report no cost, and run 2 ends at
-  55/64. Without step 5 the runs cost 1.77, 2.00 and 2.19, against 1.83 before.
+  55/64. Without step 5 the runs cost 3% less, 9% more and 20% more than before.
 - So neither round lowered the cost beyond the spread between runs. The price is in the
   work itself: learning the language, writing the specification with its examples, then
   the backend, then running the checks until they pass. The skill went back to what it
@@ -157,11 +159,11 @@ everything the agent needs, in two compact references (the syntax and the backen
 contract, with no example code), and tells it to read nothing else. The first build only,
 Sonnet, three runs per round:
 
-| Round | What the skill said | Cost per run (USD) | Turns per run | Tests at the end |
+| Round | What the skill said | Cost per run (directly = 100%) | Turns per run | Tests at the end |
 | --- | --- | --- | --- | --- |
-| before | the first skill | 0.74 (0.66–0.92) | 29 (26–40) | 30/30, 30/30, 30/30 |
-| 1 | the two references; the backend written by a subagent | 0.73 (0.68–0.75) | not comparable | 30/30, 30/30, 30/30 |
-| 2 | the two references, one agent, the rules round 1 found by trial | 0.69 (0.63–0.71) | 21 (20–21) | 30/30, 30/30, 30/30 |
+| before | the first skill | 493% (440–613%) | 29 (26–40) | 30/30, 30/30, 30/30 |
+| 1 | the two references; the backend written by a subagent | 487% (453–500%) | not comparable | 30/30, 30/30, 30/30 |
+| 2 | the two references, one agent, the rules round 1 found by trial | 460% (420–473%) | 21 (20–21) | 30/30, 30/30, 30/30 |
 
 - Reading fell from about a third of the cost to under a tenth. Writing grew: without an
   example to copy, the agent writes the runtime itself, which a project in a language with
@@ -175,10 +177,10 @@ Sonnet, three runs per round:
 Then the whole application, the six steps, with round 2's skill, `sic`'s shorter output
 (#76) and the gate's own requests compared only for failing (D58), three runs:
 
-| Round | Cost per run (USD) | Turns per run | Time per run (min) | Tests at the end |
+| Round | Cost per run (directly = 100%) | Turns per run | Time per run (min) | Tests at the end |
 | --- | --- | --- | --- | --- |
-| before | 2.30 (2.16–2.32) | 107 (107–113) | not measured | 64/64, 64/64, 64/64 |
-| after | 2.10 (2.08–2.46) | 95 (91–107) | 9.7 (7.8–10.2) | 64/64, 64/64, 64/64 |
+| before | 271% (254–273%) | 107 (107–113) | not measured | 64/64, 64/64, 64/64 |
+| after | 247% (245–289%) | 95 (91–107) | 9.7 (7.8–10.2) | 64/64, 64/64, 64/64 |
 
 - Every hidden test passed at every step of every run: without example projects to read,
   the agent changes an existing application as well as before.
@@ -189,10 +191,10 @@ Then D59: the skill writes for an agent (no prose or examples kept only for peop
 examples the gate needs checked with `sic verify --mutants`, references read only when
 needed). Three runs of the six steps:
 
-| Round | Cost per run (USD) | Turns per run | Specification (characters) | Tests at the end |
+| Round | Cost per run (directly = 100%) | Turns per run | Specification (characters) | Tests at the end |
 | --- | --- | --- | --- | --- |
-| before D59 | 2.10 (2.08–2.46) | 95 (91–107) | about 23,000 | 64/64, 64/64, 64/64 |
-| D59 | 1.96 (1.83–1.98) | 95 (89–98) | 13,300–14,800 | 64/64, 62/64, 64/64 |
+| before D59 | 247% (245–289%) | 95 (91–107) | about 23,000 | 64/64, 64/64, 64/64 |
+| D59 | 231% (215–233%) | 95 (89–98) | 13,300–14,800 | 64/64, 62/64, 64/64 |
 
 - The specifications are about 40% shorter (27 examples instead of 39), and the gate
   catches all of their mutants (100%, against 99% before).
@@ -200,11 +202,12 @@ needed). Three runs of the six steps:
   instead of 409 for the new error `has_overdue`, missing from a table of statuses kept by
   hand. `sic verify` does not see the transport; the skill now asks to take the errors from
   the IR.
-- Writing the code directly costs 0.83 USD on the same steps.
+- SicLang now costs about 2.3 times writing the code directly, against 2.7 at the first
+  measure.
 
 A last round tried two more changes to the skill together: the gates and the tries of the
 transport in one command each, and a backend written as an evaluator of the IR, so that
-changes to the specification would need no change to it. Three runs: 2.21 USD (1.91–2.41)
+changes to the specification would need no change to it. Three runs: 260% (225–284%)
 and 103 turns (96–130) per run, 64/64 in every run. Dearer than D59: the evaluator is
 larger (29,000–33,000 characters) and costs more to write and to fix than the changes it
 saves within six steps. The skill did not take these changes.
@@ -241,11 +244,11 @@ median of the three runs.
 December 7, 2026, three runs per arm; the median, and the range across runs in brackets. Raw
 data: `tools/bench/results/2026-12-07-workshop.json`.
 
-| Model | Arm | Runs | Cost (USD) | Time (min) | Turns | Tests at the end | Defects left |
+| Model | Arm | Runs | Cost (directly = 100%) | Time (min) | Turns | Tests at the end | Defects left |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Haiku | siclang | 3 | 1.93 (0.76–2.30) | 31.6 (15.9–37.7) | 231 (139–265) | 105/105 in every run | 0, 0, 0 |
-| Haiku | plain | 3 | 0.22 (0.20–0.30) | 11.4 (10.2–12.0) | 101 (99–124) | 105/105 in every run | 0, 0, 0 |
-| Sonnet | plain | 3 | 0.95 (0.89–0.97) | 3.9 (3.6–15.2) | 33 (26–38) | 105/105 in every run | 0, 0, 0 |
+| Haiku | siclang | 3 | 877% (345–1045%) | 31.6 (15.9–37.7) | 231 (139–265) | 105/105 in every run | 0, 0, 0 |
+| Haiku | plain | 3 | 100% (91–136%) | 11.4 (10.2–12.0) | 101 (99–124) | 105/105 in every run | 0, 0, 0 |
+| Sonnet | plain | 3 | 100% (94–102%) | 3.9 (3.6–15.2) | 33 (26–38) | 105/105 in every run | 0, 0, 0 |
 
 - **Both arms left no defect, with both models**: every hidden test passed at the end of
   every step, in every run, also with Haiku writing the code directly.

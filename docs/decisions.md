@@ -549,7 +549,7 @@ they state the choice and the reason, and the text stands on its own.
   worth paying if it avoids defects; a rule written after seeing the numbers could be bent
   to fit them.
 - **Rejected:** going on without a measure of the benefit; judging on cost alone, which is
-  small in absolute terms (about 2 USD for a whole application and five changes) and falls
+  small in absolute terms for a whole application and five changes, and falls
   with the models' prices.
 - **Outcome (07/12/2026):** no arm left a defect, with Haiku or with Sonnet; by this rule the
   project stops and is rethought. How is the owner's decision.

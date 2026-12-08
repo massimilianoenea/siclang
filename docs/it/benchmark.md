@@ -8,15 +8,16 @@ dove SicLang costa di più. Il benchmark è uno strumento di questo repository
 ## In breve
 
 Le misure più recenti, Claude Sonnet, tre esecuzioni per modo; la mediana, e l'intervallo
-tra parentesi.
+tra parentesi. Il costo è una percentuale di quanto costa scrivere il codice direttamente
+per lo stesso lavoro con lo stesso modello (100%).
 
 | | Scrivere il codice direttamente | Con SicLang |
 | --- | --- | --- |
-| Prestito di oggetti, sei passi: costo per esecuzione (USD) | 0,85 (0,83–0,88) | 1,96 (1,83–1,98) |
-| Prestito di oggetti: prima costruzione (USD) | 0,16 | 0,58 |
-| Prestito di oggetti: ogni modifica successiva (USD) | 0,14 | 0,28 |
+| Prestito di oggetti, sei passi: costo per esecuzione | 100% (98–104%) | 231% (215–233%) |
+| Prestito di oggetti: prima costruzione | 100% | 362% |
+| Prestito di oggetti: ogni modifica successiva | 100% | 200% |
 | Prestito di oggetti: test nascosti alla fine | 64/64 in ogni esecuzione | 64/64, 62/64, 64/64 |
-| Officina, con Haiku: costo per esecuzione (USD) | 0,22 (0,20–0,30) | 1,93 (0,76–2,30) |
+| Officina, con Haiku: costo per esecuzione | 100% (91–136%) | 877% (345–1045%) |
 | Officina: difetti lasciati | 0 in ogni esecuzione | 0 in ogni esecuzione |
 | Cosa lascia l'agente oltre al codice | niente: nessun test, nessuna descrizione delle regole | una specifica di 13.300–14.800 caratteri con 27 esempi, che `sic verify` esegue a ogni modifica |
 | Quota di regole sbagliate (mutanti) che i controlli catturano | non resta nessun controllo da eseguire | 100% |
@@ -69,7 +70,8 @@ sessione di Claude Code senza interfaccia (`claude -p`), nuova a ogni passo.
   (`tools/bench/projects/library/accept.py`). Dopo ogni passo girano sull'applicazione i test di tutti i passi
   fatti fin lì.
 - **Le misure** vengono dal resoconto dell'harness: costo, token in ingresso (con la cache),
-  token in uscita, turni; e il tempo reale.
+  token in uscita, turni; e il tempo reale. Il costo è dato come percentuale del costo mediano
+di scrivere il codice direttamente, per gli stessi passi e lo stesso modello (100%).
 
 ```bash
 python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
@@ -88,27 +90,27 @@ controlla).
 7 dicembre 2026, Claude Sonnet, 3 esecuzioni per modo. La mediana, e tra parentesi
 l'intervallo tra le esecuzioni. Dati grezzi: `tools/bench/results/2026-12-07-sonnet.json`.
 
-| Passo | Modo | Esecuzioni | Costo (USD) | Token in uscita | Token in ingresso (k) | Tempo (s) | Turni | Test passati |
+| Passo | Modo | Esecuzioni | Costo (direttamente = 100%) | Token in uscita | Token in ingresso (k) | Tempo (s) | Turni | Test passati |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | siclang | 3 | 0.74 (0.66–0.92) | 23,778 (21,568–28,794) | 1,974 (1,718–3,013) | 181 (166–240) | 29 (26–40) | 30/30, 30/30, 30/30 |
-| 1 | plain | 3 | 0.15 (0.15–0.17) | 6,142 (5,948–7,096) | 128 (83–130) | 39 (39–44) | 5 (3–6) | 30/30, 30/30, 30/30 |
-| 2 | siclang | 3 | 0.30 (0.28–0.36) | 8,225 (7,452–9,424) | 819 (789–1,134) | 77 (70–80) | 17 (17–22) | 37/37, 37/37, 37/37 |
-| 2 | plain | 3 | 0.16 (0.15–0.18) | 4,025 (3,630–4,926) | 391 (342–439) | 40 (29–43) | 9 (9–10) | 37/37, 37/37, 37/37 |
-| 3 | siclang | 3 | 0.24 (0.24–0.24) | 5,881 (5,631–5,926) | 579 (541–619) | 51 (50–55) | 13 (13–14) | 42/42, 42/42, 42/42 |
-| 3 | plain | 3 | 0.11 (0.10–0.11) | 1,818 (1,527–1,853) | 207 (163–207) | 16 (14–17) | 5 (4–5) | 42/42, 42/42, 42/42 |
-| 4 | siclang | 3 | 0.17 (0.16–0.20) | 3,600 (3,184–4,025) | 364 (346–576) | 45 (30–52) | 10 (9–14) | 46/46, 46/46, 46/46 |
-| 4 | plain | 3 | 0.08 (0.07–0.08) | 846 (658–907) | 196 (157–198) | 9 (9–9) | 6 (4–6) | 46/46, 46/46, 46/46 |
-| 5 | siclang | 3 | 0.47 (0.40–0.51) | 13,150 (11,563–14,727) | 1,238 (906–1,579) | 107 (90–131) | 20 (17–26) | 58/58, 58/58, 58/58 |
-| 5 | plain | 3 | 0.19 (0.17–0.19) | 6,129 (5,274–7,210) | 267 (258–323) | 45 (40–47) | 6 (6–7) | 58/58, 58/58, 58/58 |
-| 6 | siclang | 3 | 0.26 (0.23–0.38) | 4,760 (4,144–8,851) | 513 (512–962) | 56 (45–88) | 12 (11–17) | 64/64, 64/64, 64/64 |
-| 6 | plain | 3 | 0.20 (0.13–0.20) | 4,413 (2,944–5,120) | 426 (213–427) | 40 (28–49) | 9 (6–10) | 64/64, 64/64, 64/64 |
+| 1 | siclang | 3 | 493% (440–613%) | 23,778 (21,568–28,794) | 1,974 (1,718–3,013) | 181 (166–240) | 29 (26–40) | 30/30, 30/30, 30/30 |
+| 1 | plain | 3 | 100% (100–113%) | 6,142 (5,948–7,096) | 128 (83–130) | 39 (39–44) | 5 (3–6) | 30/30, 30/30, 30/30 |
+| 2 | siclang | 3 | 188% (175–225%) | 8,225 (7,452–9,424) | 819 (789–1,134) | 77 (70–80) | 17 (17–22) | 37/37, 37/37, 37/37 |
+| 2 | plain | 3 | 100% (94–112%) | 4,025 (3,630–4,926) | 391 (342–439) | 40 (29–43) | 9 (9–10) | 37/37, 37/37, 37/37 |
+| 3 | siclang | 3 | 218% (218–218%) | 5,881 (5,631–5,926) | 579 (541–619) | 51 (50–55) | 13 (13–14) | 42/42, 42/42, 42/42 |
+| 3 | plain | 3 | 100% (91–100%) | 1,818 (1,527–1,853) | 207 (163–207) | 16 (14–17) | 5 (4–5) | 42/42, 42/42, 42/42 |
+| 4 | siclang | 3 | 212% (200–250%) | 3,600 (3,184–4,025) | 364 (346–576) | 45 (30–52) | 10 (9–14) | 46/46, 46/46, 46/46 |
+| 4 | plain | 3 | 100% (88–100%) | 846 (658–907) | 196 (157–198) | 9 (9–9) | 6 (4–6) | 46/46, 46/46, 46/46 |
+| 5 | siclang | 3 | 247% (211–268%) | 13,150 (11,563–14,727) | 1,238 (906–1,579) | 107 (90–131) | 20 (17–26) | 58/58, 58/58, 58/58 |
+| 5 | plain | 3 | 100% (89–100%) | 6,129 (5,274–7,210) | 267 (258–323) | 45 (40–47) | 6 (6–7) | 58/58, 58/58, 58/58 |
+| 6 | siclang | 3 | 130% (115–190%) | 4,760 (4,144–8,851) | 513 (512–962) | 56 (45–88) | 12 (11–17) | 64/64, 64/64, 64/64 |
+| 6 | plain | 3 | 100% (65–100%) | 4,413 (2,944–5,120) | 426 (213–427) | 40 (28–49) | 9 (6–10) | 64/64, 64/64, 64/64 |
 
 In totale, sui sei passi:
 
-| Modo | Esecuzioni | Costo (USD) | Token in uscita | Token in ingresso (k) | Tempo (min) | Turni | Test alla fine |
+| Modo | Esecuzioni | Costo (direttamente = 100%) | Token in uscita | Token in ingresso (k) | Tempo (min) | Turni | Test alla fine |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| siclang | 3 | 2.30 (2.16–2.32) | 63,356 (57,797–63,530) | 5,976 (5,755–6,452) | 9.1 (8.7–9.1) | 107 (107–113) | 64/64, 64/64, 64/64 |
-| plain | 3 | 0.85 (0.83–0.88) | 23,855 (22,351–24,260) | 1,510 (1,430–1,616) | 3.1 (3.0–3.2) | 38 (38–40) | 64/64, 64/64, 64/64 |
+| siclang | 3 | 271% (254–273%) | 63,356 (57,797–63,530) | 5,976 (5,755–6,452) | 9.1 (8.7–9.1) | 107 (107–113) | 64/64, 64/64, 64/64 |
+| plain | 3 | 100% (98–104%) | 23,855 (22,351–24,260) | 1,510 (1,430–1,616) | 3.1 (3.0–3.2) | 38 (38–40) | 64/64, 64/64, 64/64 |
 
 ## Cosa dice
 
@@ -131,11 +133,11 @@ prima costruzione richiede circa 30 turni. L'output di `sic` è piccolo (circa 3
 per `sic check`, `sic test` e `sic verify` su meeting-rooms). Due giri di tre esecuzioni
 hanno provato ad abbassarlo con la skill e il linguaggio:
 
-| Giro | Cosa diceva la skill | Costo per esecuzione (USD) | Turni per esecuzione | Test alla fine |
+| Giro | Cosa diceva la skill | Costo per esecuzione (direttamente = 100%) | Turni per esecuzione | Test alla fine |
 | --- | --- | --- | --- | --- |
-| prima | la prima skill | 2,30 (2,16–2,32) | 107 (107–113) | 64/64, 64/64, 64/64 |
-| 1 | leggi poco e usa `grep`; copia il runtime; `like:` | 2,47 (2,43–2,77) | 119 (115–135) | 64/64, 64/64, 64/64 |
-| 2 | pochi turni: leggi all'inizio in un comando | 2,44 (un'esecuzione intera) | 111 (un'esecuzione intera) | 64/64, 55/64, 64/64 |
+| prima | la prima skill | 271% (254–273%) | 107 (107–113) | 64/64, 64/64, 64/64 |
+| 1 | leggi poco e usa `grep`; copia il runtime; `like:` | 291% (286–326%) | 119 (115–135) | 64/64, 64/64, 64/64 |
+| 2 | pochi turni: leggi all'inizio in un comando | 287% (un'esecuzione intera) | 111 (un'esecuzione intera) | 64/64, 55/64, 64/64 |
 
 - Il giro 1 è costato di più: leggere poco, un `grep` alla volta, ha distribuito le stesse
   letture su più turni, e ogni turno costa di nuovo l'intera conversazione.
@@ -143,7 +145,7 @@ hanno provato ad abbassarlo con la skill e il linguaggio:
   delle esecuzioni 2 e 3) sono state fermate dall'esterno mentre le tre esecuzioni
   giravano in parallelo, molto probabilmente dall'agente di un'altra esecuzione che fermava
   dei server: non riportano un costo, e l'esecuzione 2 finisce a 55/64. Senza il passo 5 le
-  esecuzioni costano 1,77, 2,00 e 2,19, contro 1,83 di prima.
+  esecuzioni costano il 3% in meno, il 9% in più e il 20% in più di prima.
 - Quindi nessuno dei due giri ha abbassato il costo oltre la variazione tra esecuzioni. Il
   prezzo sta nel lavoro stesso: imparare il linguaggio, scrivere la specifica con i suoi
   esempi, poi il backend, poi eseguire i controlli finché passano. La skill è tornata a
@@ -162,11 +164,11 @@ skill contiene tutto ciò che serve all'agente, in due riferimenti compatti (la 
 il contratto del backend, senza codice di esempio), e gli dice di non leggere altro. Solo
 la prima costruzione, Sonnet, tre esecuzioni per giro:
 
-| Giro | Cosa diceva la skill | Costo per esecuzione (USD) | Turni per esecuzione | Test alla fine |
+| Giro | Cosa diceva la skill | Costo per esecuzione (direttamente = 100%) | Turni per esecuzione | Test alla fine |
 | --- | --- | --- | --- | --- |
-| prima | la prima skill | 0,74 (0,66–0,92) | 29 (26–40) | 30/30, 30/30, 30/30 |
-| 1 | i due riferimenti; il backend scritto da un sottoagente | 0,73 (0,68–0,75) | non confrontabili | 30/30, 30/30, 30/30 |
-| 2 | i due riferimenti, un solo agente, le regole che il giro 1 ha trovato per tentativi | 0,69 (0,63–0,71) | 21 (20–21) | 30/30, 30/30, 30/30 |
+| prima | la prima skill | 493% (440–613%) | 29 (26–40) | 30/30, 30/30, 30/30 |
+| 1 | i due riferimenti; il backend scritto da un sottoagente | 487% (453–500%) | non confrontabili | 30/30, 30/30, 30/30 |
+| 2 | i due riferimenti, un solo agente, le regole che il giro 1 ha trovato per tentativi | 460% (420–473%) | 21 (20–21) | 30/30, 30/30, 30/30 |
 
 - La lettura è scesa da circa un terzo del costo a meno di un decimo. La scrittura è
   cresciuta: senza un esempio da copiare l'agente scrive da sé il runtime, cosa che un
@@ -183,10 +185,10 @@ Poi l'applicazione intera, i sei passi, con la skill del giro 2, l'output più c
 `sic` (#76) e le richieste proprie del gate confrontate solo sul fallire (D58), tre
 esecuzioni:
 
-| Giro | Costo per esecuzione (USD) | Turni per esecuzione | Tempo per esecuzione (min) | Test alla fine |
+| Giro | Costo per esecuzione (direttamente = 100%) | Turni per esecuzione | Tempo per esecuzione (min) | Test alla fine |
 | --- | --- | --- | --- | --- |
-| prima | 2,30 (2,16–2,32) | 107 (107–113) | non misurato | 64/64, 64/64, 64/64 |
-| dopo | 2,10 (2,08–2,46) | 95 (91–107) | 9,7 (7,8–10,2) | 64/64, 64/64, 64/64 |
+| prima | 271% (254–273%) | 107 (107–113) | non misurato | 64/64, 64/64, 64/64 |
+| dopo | 247% (245–289%) | 95 (91–107) | 9,7 (7,8–10,2) | 64/64, 64/64, 64/64 |
 
 - Ogni test nascosto è passato a ogni passo di ogni esecuzione: senza progetti di esempio
   da leggere, l'agente modifica un'applicazione esistente bene come prima.
@@ -197,10 +199,10 @@ Poi D59: la skill scrive per un agente (niente prosa né esempi tenuti solo per 
 gli esempi che servono al gate controllati con `sic verify --mutants`, riferimenti letti
 solo quando servono). Tre esecuzioni dei sei passi:
 
-| Giro | Costo per esecuzione (USD) | Turni per esecuzione | Specifica (caratteri) | Test alla fine |
+| Giro | Costo per esecuzione (direttamente = 100%) | Turni per esecuzione | Specifica (caratteri) | Test alla fine |
 | --- | --- | --- | --- | --- |
-| prima di D59 | 2,10 (2,08–2,46) | 95 (91–107) | circa 23.000 | 64/64, 64/64, 64/64 |
-| D59 | 1,96 (1,83–1,98) | 95 (89–98) | 13.300–14.800 | 64/64, 62/64, 64/64 |
+| prima di D59 | 247% (245–289%) | 95 (91–107) | circa 23.000 | 64/64, 64/64, 64/64 |
+| D59 | 231% (215–233%) | 95 (89–98) | 13.300–14.800 | 64/64, 62/64, 64/64 |
 
 - Le specifiche sono più corte di circa il 40% (27 esempi invece di 39), e il gate scopre
   tutti i loro mutanti (100%, contro il 99% di prima).
@@ -208,12 +210,13 @@ solo quando servono). Tre esecuzioni dei sei passi:
   rispondeva 500 invece di 409 per il nuovo errore `has_overdue`, assente da una tabella
   degli stati tenuta a mano. `sic verify` non vede il trasporto; la skill ora chiede di
   prendere gli errori dall'IR.
-- Scrivere il codice direttamente costa 0,83 USD sugli stessi passi.
+- SicLang ora costa circa 2,3 volte scrivere il codice direttamente, contro 2,7 alla prima
+  misura.
 
 Un ultimo giro ha provato insieme altre due modifiche alla skill: il gate e le prove del
 trasporto in un solo comando ciascuno, e un backend scritto come interprete dell'IR, perché
-le modifiche alla specifica non richiedessero modifiche al backend. Tre esecuzioni: 2,21 USD
-(1,91–2,41) e 103 turni (96–130) per esecuzione, 64/64 in tutte. Più caro di D59:
+le modifiche alla specifica non richiedessero modifiche al backend. Tre esecuzioni: 260%
+(225–284%) e 103 turni (96–130) per esecuzione, 64/64 in tutte. Più caro di D59:
 l'interprete è più grande (29.000–33.000 caratteri) e costa più scriverlo e correggerlo di
 quanto faccia risparmiare in sei passi. La skill non ha preso queste modifiche.
 
@@ -250,11 +253,11 @@ per modo e modello, la mediana delle tre esecuzioni.
 7 dicembre 2026, tre esecuzioni per modo; la mediana, e l'intervallo tra le esecuzioni tra
 parentesi. Dati grezzi: `tools/bench/results/2026-12-07-workshop.json`.
 
-| Modello | Modo | Esecuzioni | Costo (USD) | Tempo (min) | Turni | Test alla fine | Difetti lasciati |
+| Modello | Modo | Esecuzioni | Costo (direttamente = 100%) | Tempo (min) | Turni | Test alla fine | Difetti lasciati |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Haiku | siclang | 3 | 1,93 (0,76–2,30) | 31,6 (15,9–37,7) | 231 (139–265) | 105/105 in ogni esecuzione | 0, 0, 0 |
-| Haiku | plain | 3 | 0,22 (0,20–0,30) | 11,4 (10,2–12,0) | 101 (99–124) | 105/105 in ogni esecuzione | 0, 0, 0 |
-| Sonnet | plain | 3 | 0,95 (0,89–0,97) | 3,9 (3,6–15,2) | 33 (26–38) | 105/105 in ogni esecuzione | 0, 0, 0 |
+| Haiku | siclang | 3 | 877% (345–1045%) | 31,6 (15,9–37,7) | 231 (139–265) | 105/105 in ogni esecuzione | 0, 0, 0 |
+| Haiku | plain | 3 | 100% (91–136%) | 11,4 (10,2–12,0) | 101 (99–124) | 105/105 in ogni esecuzione | 0, 0, 0 |
+| Sonnet | plain | 3 | 100% (94–102%) | 3,9 (3,6–15,2) | 33 (26–38) | 105/105 in ogni esecuzione | 0, 0, 0 |
 
 - **Nessuno dei due modi ha lasciato difetti, con entrambi i modelli**: ogni test nascosto
   è passato alla fine di ogni passo, in ogni esecuzione, anche con Haiku che scrive il
