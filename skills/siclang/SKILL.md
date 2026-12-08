@@ -62,18 +62,6 @@ Every change follows the same order. Never skip a step because the change looks 
 Details on writing the specification: [references/specification.md](references/specification.md).
 Production incidents: [references/incidents.md](references/incidents.md).
 
-## Spending less
-
-Each turn sends the whole conversation again, so what costs is the number of turns more than
-the size of a read. Read what the task needs at the start, in one command: the reference
-files here and, for a new specification, `<siclang>/docs/syntax.md` whole and one example
-`spec/` of the siclang repository; not in pieces, one `grep` per turn. Copy what you can copy
-(see [references/backend.md](references/backend.md)), write several files in one command, and
-run `sic check <project> && sic test <project> && sic verify <project>` together. Write one
-example for each rule and each edge, not one for each combination; an example that differs
-from another in one value says so with `like:` (see
-[references/specification.md](references/specification.md)).
-
 ## Who decides what
 
 - **The specification is the person's.** You write it, but every rule in it is a decision they
