@@ -129,7 +129,21 @@ la prima costruzione, Sonnet, tre esecuzioni per giro:
   `given` crea soltanto, i pattern usano cifre ASCII e coprono tutto il testo, `NaN` non è
   JSON).
 - Il giro 2 costa un po' meno con meno turni, dentro la variazione delle esecuzioni di
-  prima; i passi che modificano un'applicazione esistente non sono stati misurati.
+  prima.
+
+Poi l'applicazione intera, i sei passi, con la skill del giro 2, l'output più corto di
+`sic` (#76) e le richieste proprie del gate confrontate solo sul fallire (D58), tre
+esecuzioni:
+
+| Giro | Costo per esecuzione (USD) | Turni per esecuzione | Tempo per esecuzione (min) | Test alla fine |
+| --- | --- | --- | --- | --- |
+| prima | 2,30 (2,16–2,32) | 107 (107–113) | non misurato | 64/64, 64/64, 64/64 |
+| dopo | 2,10 (2,08–2,46) | 95 (91–107) | 9,7 (7,8–10,2) | 64/64, 64/64, 64/64 |
+
+- Ogni test nascosto è passato a ogni passo di ogni esecuzione: senza progetti di esempio
+  da leggere, l'agente modifica un'applicazione esistente bene come prima.
+- L'applicazione intera costa circa il 9% in meno e richiede circa l'11% di turni in meno:
+  meno della variazione tra esecuzioni, quindi una direzione, non una prova.
 
 Dati grezzi: `tools/bench/results/2026-12-08-lean-skill.json`.
 
