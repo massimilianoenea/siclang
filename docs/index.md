@@ -193,8 +193,11 @@ the line of the rule that raised it. The meeting rooms' specification,
 
 ## The specification is the documentation
 
-A SicLang project has no separate requirements document that ages while the code
-changes. The specification is that document:
+In a SicLang project the specification, the documentation and the code are three views of
+one source: the specification states what the application does, it reads as the
+documentation, and the code is proven against it at every change. So the documentation is
+always in step with the code; there is no separate requirements document that ages while
+the code changes. The specification is that document:
 
 - **it reads** like any documentation, on GitHub or on a site: headings, paragraphs,
   tables, in the project's language;
@@ -388,8 +391,9 @@ Details: [Verify](verify.md) and [Auto-fix](autofix.md).
 ## What it gives, and what it costs
 
 With SicLang an agent delivers the same working application, and with it what code written
-directly never leaves behind: the rules written down apart from the code, tests that stay
-with the project, and a gate that checks the code against every rule at every change. The
+directly never leaves behind: the rules written down apart from the code, documentation
+that is always in step with the code because it is the same source, tests that stay with
+the project, and a gate that checks the code against every rule at every change. The
 gate catches every wrong rule put into the specifications (100%); writing the code directly
 leaves no test at all. The same rules check a backend in any language, and an error in
 production leads to the line of the specification that it breaks.

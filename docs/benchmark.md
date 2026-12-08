@@ -15,6 +15,7 @@ and a gate that proves at every change that the code still follows all of them.
 | --- | --- | --- |
 | The application passes every acceptance test | yes | yes |
 | The rules are written down, apart from the code | no | yes |
+| The documentation is always in step with the code | no: it is a separate text that ages | yes: the specification is the documentation, and the code is proven against it |
 | Tests the project keeps | none | the examples of the specification and random sessions against its reference interpreter |
 | Wrong rules the checks catch | none: there is nothing left to run | 100% |
 | Every change checked against all the rules so far | no | yes, automatically |
@@ -37,7 +38,7 @@ lower it further goes on.
 | Every change is checked against all the rules so far | the examples and the random sessions run again at every step, with no test to write or keep |
 | The backend can be replaced | the same specification passes `sic verify` with backends in different languages |
 | A defect leads to its rule | every runtime error names the line of the specification, and `sic fix` takes an incident to a reproduction |
-| The application is told in one place | the specification holds only rules and examples, and stays the same whatever language the code is in |
+| One source, three views | the specification is at once the rules, the documentation and the tests; the code is proven against it, so none of them drifts from the others; it stays the same whatever language the code is in |
 
 Where this matters most:
 

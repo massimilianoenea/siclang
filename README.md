@@ -17,6 +17,11 @@ defines them, and the contracts that make verification possible. Everything else
 backend, transport, login, user interface, integrations) is project code, written by the
 AI with the libraries chosen for that project, and the gates check it.
 
+**One source, three views.** In a SicLang project the specification, the documentation and
+the tests are the same thing, and the code is proven against it at every change. The
+documentation cannot fall behind the code: if the code stops doing what the documentation
+says, verification fails.
+
 New here? Start with [SicLang in brief](docs/index.md): one page that explains how
 everything fits together, with diagrams.
 
@@ -115,8 +120,9 @@ its free logic, and sessions of random requests compared with the interpreter.
 ## What it gives, and what it costs
 
 With SicLang an agent delivers the same working application, and with it what code written
-directly never leaves behind: the rules written down apart from the code, tests that stay
-with the project, and a gate that checks the code against every rule at every change. The
+directly never leaves behind: the rules written down apart from the code, documentation
+that is always in step with the code because it is the same source, tests that stay with
+the project, and a gate that checks the code against every rule at every change. The
 gate catches every wrong rule put into the specifications (100%); writing the code directly
 leaves no test at all. The same rules check a backend in any language, and an error in
 production leads to the line of the specification that it breaks.
