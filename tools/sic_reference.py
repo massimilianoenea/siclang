@@ -179,6 +179,29 @@ def parse_line(line: str):
     return json.loads(line, parse_constant=no_constant)
 
 
+class Own(dict):
+    """The answer to a request wrong for the gate's own reasons, before the application's
+    logic: the request line, the time, the user, a name, a seed's values and state. No user
+    of the application can send one, so a backend must fail too, with any error (D58)."""
+
+    own = True
+
+
+def own(f, *args):
+    """f(*args), its SpecError marked as the gate's own."""
+    try:
+        return f(*args)
+    except SpecError as e:
+        e.own = True
+        raise
+
+
+def refused(code: str, detail: str):
+    e = SpecError(code, detail)
+    e.own = True
+    return e
+
+
 class Driver:
     """The requests of sic-driver@0.1 on the interpreter: a request (a dict, or a line)
     -> its answer, {"ok": v} or {"error", "detail", "at"}. The checks come in the
@@ -198,16 +221,17 @@ class Driver:
         try:
             m = parse_line(line)
         except ValueError:
-            return {"error": "invalid_input", "detail": "the line is not JSON", "at": None}
+            return Own(error="invalid_input", detail="the line is not JSON", at=None)
         if not isinstance(m, dict):
-            return {"error": "invalid_input", "detail": "the line is not an object", "at": None}
+            return Own(error="invalid_input", detail="the line is not an object", at=None)
         return self.handle(m)
 
     def handle(self, m: dict) -> dict:
         try:
             return {"ok": self.one(m)}
         except SpecError as e:
-            return {"error": e.code, "detail": e.detail, "at": e.at}
+            answer = {"error": e.code, "detail": e.detail, "at": e.at}
+            return Own(answer) if getattr(e, "own", False) else answer
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             return {"error": "internal", "detail": str(e), "at": None}
@@ -215,21 +239,21 @@ class Driver:
     def one(self, m: dict):
         text = lambda k: m[k] if isinstance(m.get(k), str) else None  # noqa: E731
         if text("call") is not None:
-            now = self.time(m.get("now"))
+            now = own(self.time, m.get("now"))
             return self.call(m["call"], m.get("input"), m.get("user"), now)
         if text("allowed") is not None:
-            now = self.time(m.get("now"))
+            now = own(self.time, m.get("now"))
             return self.permission(m["allowed"], m.get("input"), m.get("user"), now)
         if text("seed") is not None:
-            now = self.time(m.get("now"))
+            now = own(self.time, m.get("now"))
             return self.seed(m["seed"], m.get("values"), m.get("state"), now)
         if "dump" in m:
             return self.dump()
         if text("schedule") is not None:
-            now = self.time(m.get("now"))
-            me, now = self.who(None, now)
+            now = own(self.time, m.get("now"))
+            me, now = own(self.who, None, now)
             if m["schedule"] not in self.ir["schedules"]:
-                raise SpecError("no_such_call", f"no schedule {m['schedule']}")
+                raise refused("no_such_call", f"no schedule {m['schedule']}")
             self.it.run_schedule(m["schedule"], now)
             return None
         if text("logic") is not None:
@@ -242,15 +266,15 @@ class Driver:
                 self.pinned = None
                 return None
             if not isinstance(p, dict):
-                raise bad("pin", "an object")
+                raise refused("invalid_input", "pin is not an object")
             user = p.get("user")
             if user is not None:
                 user = integer(user, "pin.user")
-            self.pinned = (user, self.time(p.get("now")))
+            self.pinned = (user, own(self.time, p.get("now")))
             return None
         if "serve" in m:
-            raise SpecError("no_such_call", "the reference interpreter has no transport")
-        raise SpecError("no_such_call", f"no request {sorted(m)}")
+            raise refused("no_such_call", "the reference interpreter has no transport")
+        raise refused("no_such_call", f"no request {sorted(m)}")
 
     def time(self, v) -> datetime | None:
         return None if v is None else parse_time(v, "now")
@@ -280,35 +304,35 @@ class Driver:
         return run.Ref("User", i)
 
     def call(self, name: str, raw, user, now):
-        me, now = self.who(user, now)
+        me, now = own(self.who, user, now)
         c = self.calls.get(name)
         if c is None:
-            raise SpecError("no_such_call", f"no operation or query {name}")
+            raise refused("no_such_call", f"no operation or query {name}")
         inputs = decode_object(c["input"], {} if raw is None else raw, "input")
         view = (lambda out: self.enc.value(c["output"], out)) if c["output"] else None
         out = self.it.call(name, inputs, me, now, view)
         return out if c["output"] else None
 
     def permission(self, name: str, raw, user, now) -> bool:
-        me, now = self.who(user, now)
+        me, now = own(self.who, user, now)
         c = self.allowed.get(name)
         if c is None:
-            raise SpecError("no_such_call", f"no operation {name}")
+            raise refused("no_such_call", f"no operation {name}")
         inputs = decode_object(c["input"], {} if raw is None else raw, "input")
         return self.it.allowed(name, inputs, c["needs"], me, now)
 
     def seed(self, entity: str, values, state, now) -> int:
         now = now or system_now()
         if entity not in self.ents:
-            raise SpecError("no_such_call", f"no entity {entity}")
+            raise refused("no_such_call", f"no entity {entity}")
         e = self.ents[entity]
-        decoded = decode_object(e["fields"], {} if values is None else values, "values")
+        decoded = own(decode_object, e["fields"], {} if values is None else values, "values")
         if state is not None and not isinstance(state, str):
-            raise bad("state", "text")
+            raise refused("invalid_input", "state is not text")
         if state is not None and not e["states"]:
-            raise SpecError("invalid_input", f"state: {entity} has no states")
+            raise refused("invalid_input", f"state: {entity} has no states")
         if state is not None and state not in e["states"]:
-            raise SpecError("invalid_input", f"state: {state} is not a state of {entity}")
+            raise refused("invalid_input", f"state: {state} is not a state of {entity}")
         return self.it.transaction(lambda: self.it.create(entity, decoded, "given", state)).id
 
     def dump(self) -> dict:
@@ -328,7 +352,7 @@ class Driver:
         meets)."""
         c = self.logics.get(name)
         if c is None:
-            raise SpecError("no_such_call", f"no logic {name}")
+            raise refused("no_such_call", f"no logic {name}")
         it = Given(self.ir)
         raw = {} if raw is None else raw
         if not isinstance(raw, dict):

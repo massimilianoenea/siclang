@@ -1369,6 +1369,9 @@ def unordered(ir: dict) -> set[str]:
 
 def agree(expected: dict, got: dict, loose: bool = False) -> bool:
     if "error" in expected:
+        if getattr(expected, "own", False):
+            # wrong for the gate's own reasons (sic_reference.Own): any error will do (D58)
+            return "error" in got
         # the same error, from the same rule of the spec
         return got.get("error") == expected["error"] and got.get("at") == expected.get("at")
     if "ok" not in got or "error" in got:

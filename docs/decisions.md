@@ -554,6 +554,23 @@ they state the choice and the reason, and the text stands on its own.
 - **Outcome (07/12/2026):** no arm left a defect, with Haiku or with Sonnet; by this rule the
   project stops and is rethought. How is the owner's decision.
 
+## D58 · The gate's own requests must fail, with any error (08/12/2026)
+- **Choice:** when a request is wrong before the application's logic is reached (the request
+  line is not a JSON object, the time, a user that is not a `User`, a name that is not an
+  operation, query, entity, schedule or logic, a `seed`'s values and state before its
+  transaction), `sic verify` asks the backend to fail with an error, and does not compare
+  its code, detail or line. Everything from the input's shape on, and a `seed`'s
+  transaction (the fields' constraints, keys and invariants), is compared as before
+  ([#78](https://github.com/massimilianoenea/siclang/issues/78)).
+- **Why:** in the benchmark's first builds half of the random sessions' failures were on
+  these requests, which no user of the application can send: the transport, the clock and
+  login stand in front of them. Each failure costs the agent a round of `sic verify`. What
+  the gate guarantees is unchanged: every answer to a request a user can send, and the
+  data after every request, are still the interpreter's.
+- **Rejected:** accepting any applicable error on calls wrong in several ways, which would
+  let two backends answer the same request differently and an incident point at another
+  line; keeping the comparison strict, which spends rounds on nothing a user can reach.
+
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the
   ideas until a project asks for them again.
