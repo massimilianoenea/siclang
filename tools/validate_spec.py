@@ -61,10 +61,14 @@ class Report:
     expressions: int = 0
 
     def error(self, where: str, msg: str) -> None:
-        self.errors.append(f"{where}: error: {msg}")
+        line = f"{where}: error: {msg}"
+        if line not in self.errors:  # the same mistake found twice is one to fix
+            self.errors.append(line)
 
     def warn(self, where: str, msg: str) -> None:
-        self.warnings.append(f"{where}: warning: {msg}")
+        line = f"{where}: warning: {msg}"
+        if line not in self.warnings:
+            self.warnings.append(line)
 
 
 @dataclass
@@ -106,6 +110,33 @@ def line_of(node, path) -> int:
         except (KeyError, IndexError, TypeError):
             break
     return line
+
+
+def resolved(schema: dict) -> dict:
+    while isinstance(schema, dict) and "$ref" in schema:
+        schema = SCHEMA["$defs"][schema["$ref"].rsplit("/", 1)[-1]]
+    return schema
+
+
+def one_of_forms(err) -> str | None:
+    """For a mapping that fits none of a oneOf's forms and has the required keys of none of
+    them, the forms it may take: jsonschema's best guess names one form's missing key,
+    which misleads when the mapping meant another (an `update:` in `given`)."""
+    if err.validator != "oneOf" or not isinstance(err.instance, dict):
+        return None
+    forms = [resolved(f) for f in err.validator_value]
+    if not all(isinstance(f, dict) and f.get("type") == "object" and f.get("required") for f in forms):
+        return None
+    meant = [f for f in forms if f["required"][0] in err.instance]
+    if len(meant) == 1:
+        # it names that form (by its first key): what is wrong inside it says more
+        wrong = [e for e in err.context if e.relative_schema_path[0] == forms.index(meant[0])]
+        return best_match(wrong).message if wrong else None
+    known = {k for f in forms for k in f.get("properties", {})}
+    unknown = [k for k in err.instance if k not in known]
+    either = " or ".join("{" + ", ".join(f["required"]) + "}" for f in forms)
+    return (f"{', '.join(map(repr, unknown))} {'is' if len(unknown) == 1 else 'are'} not allowed here; " if unknown
+            else "") + f"it takes one of these forms: {either}"
 
 
 def plain(node):
@@ -331,10 +362,14 @@ def check_document(md: Path, start: int, text: str, report: Report, decls: list[
     for err in errors:
         shown = best_match(err.context) if err.context else err
         path = list(shown.path) if err.context else list(err.path)
+        message = shown.message
+        forms = one_of_forms(err)
+        if forms:
+            path, message = list(err.path), forms
         loc = "/".join(str(p) for p in path) or kind
         report.error(
             f"{md}:{start + line_of(doc, path)}",
-            f"E0004 {kind} {data.get(kind)!r}, at {loc}: {shown.message}",
+            f"E0004 {kind} {data.get(kind)!r}, at {loc}: {message}",
         )
     if errors:
         return

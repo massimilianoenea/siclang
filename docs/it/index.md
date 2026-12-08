@@ -359,6 +359,7 @@ flowchart LR
 - `sic check` controlla la specifica: tipi, riferimenti, regole e la mappa delle
   schermate.
 - `sic test` esegue gli esempi sull'interprete di riferimento. Non serve nessun backend.
+  Su una specifica che non passa `sic check` nomina solo il primo errore.
 - `sic verify` costruisce il backend e, attraverso ogni driver, esegue gli esempi, i casi
   di ogni `logic` (ogni risposta deve rispettare le sue garanzie), un elenco fisso di casi
   sulla semantica del linguaggio e sessioni casuali: migliaia di richieste mirate ai bordi

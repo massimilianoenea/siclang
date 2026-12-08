@@ -700,7 +700,7 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0001 | YAML non valido; o una chiave senza valore dentro `{ ... }`, di solito una virgola in un valore senza virgolette (`{ name: Rossi, Mario }`) |
 | E0002 | Alias, ancore o tag espliciti di YAML |
 | E0003 | Un blocco che non è una mappa, o la cui prima chiave non è un tipo di dichiarazione |
-| E0004 | La dichiarazione non rispetta lo schema (chiavi mancanti, in più, di tipo sbagliato): per esempio un'operazione o una query senza `allow` |
+| E0004 | La dichiarazione non rispetta lo schema (chiavi mancanti, in più, di tipo sbagliato): per esempio un'operazione o una query senza `allow`. Una mappa che può avere più forme (un passo di `given`) e non ne nomina nessuna riceve le forme ammesse |
 | E0005 | Un'espressione CEL che non si legge |
 | E0006 | Un file che non comincia con il suo unico `module` |
 | E0101 | Nome sconosciuto: tipo, entità, regola, logica, evento, fixture, azione, modulo in `uses` |

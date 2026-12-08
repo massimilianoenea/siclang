@@ -141,7 +141,11 @@ def cmd_ir(project: Path, out: Path | None) -> int:
 def cmd_test(project: Path) -> int:
     a, ir = load(project)
     if ir is None:
-        validate_spec.print_report(a)
+        # sic check prints them all: here one line, not the same list a second time
+        first = a.report.errors[0].replace(f"{a.project.resolve()}/", "").replace(f"{a.project}/", "") \
+            if a.report.errors else "the specification cannot be read"
+        print(f"sic test: the specification does not pass sic check ({len(a.report.errors)} errors); "
+              f"the first: {first}")
         return 1
     import sic_run
 

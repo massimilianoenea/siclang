@@ -518,8 +518,9 @@ def floats(w: dict, v):
     return v
 
 
-def check(ir: dict, server, props: V.Properties, limit: int = 8) -> tuple[int, list[str]]:
-    """The cases on a fresh driver: (the number of cases, what differs). After a case
+def check(ir: dict, server, props: V.Properties, limit: int = 8) -> tuple[int, list[tuple]]:
+    """The cases on a fresh driver: (the number of cases, what differs: (the case, the
+    request and the problem, the problem) for V.grouped). After a case
     whose data differ, the rest would compare different data: it stops there."""
     ref = V.Reference(ir)
     ids = V.Ids(ir, text=getattr(server, "text_ids", False))
@@ -546,7 +547,7 @@ def check(ir: dict, server, props: V.Properties, limit: int = 8) -> tuple[int, l
             if mine and not problem:
                 problem = f"the interpreter breaks a property of the spec: {mine}"
         if problem:
-            bad.append(f"  {what}\n    {step!r}\n    {problem}")
+            bad.append((f"  {what}", f"    {step!r}\n    {problem}", problem))
         if stop or len(bad) >= limit:
             break
         before = {"ref": e_dump, "srv": dump["ok"]}

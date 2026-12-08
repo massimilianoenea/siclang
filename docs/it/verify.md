@@ -90,7 +90,11 @@ Poi, per ogni driver, su uno store suo:
    specifica: è il test basato sulle proprietà. Ogni tanto alcune chiamate vanno insieme
    (`together`), e risposte e dati devono essere quelli di un loro ordine seriale.
 
-Una riga per driver e fase, poi un riepilogo delle sessioni.
+Una riga per driver e fase, poi un riepilogo delle sessioni. Una fase che fallisce stampa
+ciò che differisce nel modo più breve che permetta ancora di agire: di un record, solo i
+campi diversi (`Loan#9.returned_at: the interpreter null, it absent`); i fallimenti con la
+stessa causa, tolti id e righe, una volta sola, seguiti dagli esempi o dai casi che la
+condividono; al massimo tre cause, poi quante altre.
 
 **Id.** Gli id sono opachi ([`driver.md`](driver.md)): ogni backend numera i suoi record
 come vuole. Per ogni driver il gate tiene una corrispondenza uno a uno, per entità, tra gli
