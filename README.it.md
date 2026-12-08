@@ -117,12 +117,12 @@ richieste casuali confrontate con l'interprete.
 
 ## Cosa costa, e cosa dà
 
-Su una piccola applicazione costruita e cambiata cinque volte, con Claude Sonnet, un agente
-con SicLang costa circa 2,3 volte uno che scrive il codice direttamente, ed entrambi
-passano tutti i test nascosti. Per quel prezzo il progetto tiene le sue regole separate dal
-codice, e un gate che cattura ogni regola sbagliata messa dentro (il 100% dei mutanti)
-controlla il codice a ogni modifica; scrivendo il codice direttamente non è rimasto nessun
-test. I numeri, e cosa non è ancora misurato: [Benchmark](docs/it/benchmark.md).
+Un agente con SicLang costa circa 2,3 volte uno che scrive il codice direttamente (+130%):
+circa 3,6 volte per la prima costruzione, circa il doppio per ogni modifica successiva.
+Entrambi passano tutti i test nascosti. Per quel prezzo il progetto tiene le sue regole
+separate dal codice, e un gate che cattura ogni regola sbagliata messa dentro (il 100%)
+controlla il codice a ogni modifica; scrivendo il codice direttamente non resta nessun test.
+I numeri, e cosa non è ancora misurato: [Benchmark](docs/it/benchmark.md).
 
 ## Documentazione
 
