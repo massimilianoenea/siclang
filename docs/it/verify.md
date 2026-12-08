@@ -112,6 +112,11 @@ succederebbe meno di una volta su 40.000.
 
 **Errori.** Una risposta d'errore si confronta anche sulla regola: codice e riga (`at`)
 devono essere quelli dell'interprete ([`runtime.md`](runtime.md#gli-errori-e-la-loro-riga)).
+Tranne sulle richieste proprie del gate (D58): una richiesta sbagliata prima di arrivare
+alla logica dell'applicazione (la riga della richiesta, l'orario, un utente che non è uno
+`User`, un nome sconosciuto, i valori e lo stato di un `seed`) deve fallire, con un errore
+qualsiasi, perché nessun utente dell'applicazione può mandarla. La transazione di un `seed`
+(i vincoli dei campi, le chiavi e le invarianti) si confronta come ogni altra.
 
 **Cosa il gate non chiede.** Non chiede né un trasporto né un login: come raggiungere il
 backend e chi è l'utente sono scelte del progetto. Passare dal driver rende il gate

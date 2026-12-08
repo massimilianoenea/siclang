@@ -105,7 +105,9 @@ When a request is wrong in several ways, the error is the first in this order:
 1. not a JSON object: `invalid_input`; an unknown request key or a name that is not a
    text: `no_such_call`;
 2. the time: `invalid_input`; the user (not `null`, not an existing `User` id or email):
-   `unauthenticated`; the name: `no_such_call` (all `at: null`);
+   `unauthenticated`; the name: `no_such_call` (all `at: null`). For steps 1 and 2, and a
+   `seed`'s checks before its transaction, `sic verify` asks only for an error: no user
+   of the application can send these requests;
 3. the shape of the **whole** input: an object, no unknown keys, every required value
    present, JSON types, integers in range, enum values, well formed timestamps:
    `invalid_input`, `at: null`;

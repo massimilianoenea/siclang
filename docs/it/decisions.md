@@ -554,6 +554,25 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Esito (07/12/2026):** nessun modo ha lasciato difetti, né con Haiku né con Sonnet; secondo
   questa regola il progetto si ferma e si ripensa. Come, lo decide il proprietario.
 
+## D58 · Le richieste proprie del gate devono fallire, con un errore qualsiasi (08/12/2026)
+- **Scelta:** quando una richiesta è sbagliata prima di arrivare alla logica
+  dell'applicazione (la riga non è un oggetto JSON, l'orario, un utente che non è uno
+  `User`, un nome che non è un'operazione, una query, un'entità, un'attività pianificata o
+  una `logic`, i valori e lo stato di un `seed` prima della sua transazione), `sic verify`
+  chiede al backend di fallire con un errore, e non ne confronta codice, dettaglio o riga.
+  Tutto ciò che viene dalla forma dell'input in poi, e la transazione di un `seed` (i
+  vincoli dei campi, le chiavi e le invarianti), si confronta come prima
+  ([#78](https://github.com/massimilianoenea/siclang/issues/78)).
+- **Perché:** nelle prime costruzioni del benchmark metà dei fallimenti delle sessioni
+  casuali erano su queste richieste, che nessun utente dell'applicazione può mandare: il
+  trasporto, l'orologio e il login stanno davanti. Ogni fallimento costa all'agente un giro
+  di `sic verify`. Ciò che il gate garantisce non cambia: ogni risposta a una richiesta che
+  un utente può mandare, e i dati dopo ogni richiesta, sono ancora quelli dell'interprete.
+- **Scartate:** accettare un errore qualsiasi tra quelli possibili sulle chiamate sbagliate
+  in più modi, che permetterebbe a due backend di rispondere diversamente alla stessa
+  richiesta e a un incidente di indicare un'altra riga; tenere il confronto rigoroso, che
+  spende giri su nulla che un utente possa raggiungere.
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.

@@ -111,7 +111,11 @@ backend's ids must not follow the order in which the records were created. By ch
 would happen less than once in 40,000.
 
 **Errors.** An error answer is also compared on its rule: code and line (`at`) must be the
-interpreter's ([`runtime.md`](runtime.md#errors-and-their-line)).
+interpreter's ([`runtime.md`](runtime.md#errors-and-their-line)). Except on the gate's own
+requests (D58): a request wrong before the application's logic is reached (the request line,
+the time, a user that is not a `User`, an unknown name, a `seed`'s values and state) must
+fail, with any error, since no user of the application can send it. A `seed`'s transaction
+(the fields' constraints, keys and invariants) is compared like any other.
 
 **What the gate does not ask.** It asks for no transport and no login: how to reach the
 backend and who the user is are the project's choices. Going through the driver makes the
