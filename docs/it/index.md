@@ -388,6 +388,20 @@ flowchart LR
 
 Dettagli: [Verifica](verify.md) e [Auto-fix](autofix.md).
 
+## Cosa costa, e cosa dà
+
+Misurato con Claude Sonnet su una piccola applicazione costruita e poi cambiata cinque volte
+([Benchmark](benchmark.md)): un agente con SicLang costa circa 2,3 volte uno che scrive il
+codice direttamente (1,96 USD contro 0,85 per esecuzione). La prima costruzione costa circa
+3,5 volte tanto, ogni modifica successiva circa il doppio. Entrambi passano tutti i test
+nascosti.
+
+Quello che il prezzo compra è ciò che il codice scritto direttamente non lascia: le regole
+scritte separate dal codice, e un gate che prova che il codice le segue a ogni modifica. Il
+gate cattura ogni regola sbagliata messa nelle specifiche scritte dall'agente (il 100% dei
+mutanti); scrivendo il codice direttamente non è rimasto nessun test. La stessa specifica
+passa con un backend in TypeScript e uno in Python.
+
 ## Provarlo
 
 Serve [uv](https://docs.astral.sh/uv/). Il backend della lista della spesa richiede Node

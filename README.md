@@ -112,6 +112,15 @@ its free logic, and sessions of random requests compared with the interpreter.
 - **In production** every error names its line in the specification, read from the IR;
   `sic fix` takes an incident to a reproduction and, when it can, to a tested fix.
 
+## What it costs, and what it gives
+
+On a small application built and changed five times, with Claude Sonnet, an agent with
+SicLang costs about 2.3 times as much as one writing the code directly, and both pass every
+hidden test. For that price the project keeps its rules apart from the code, and a gate
+that catches every wrong rule put into them (100% of the mutants) checks the code at every
+change; writing the code directly left no test. The numbers, and what is not measured
+yet: [Benchmark](docs/benchmark.md).
+
 ## Documentation
 
 The site: **https://massimilianoenea.github.io/siclang/**. In the repository the English
@@ -124,6 +133,7 @@ documentation is in [`docs/`](docs/), the Italian one in [`docs/it/`](docs/it/).
 | [Decisions](docs/decisions.md) | The decision log (D1, D2, …) |
 | [Runtime](docs/runtime.md), [Driver](docs/driver.md), [Verify](docs/verify.md) | What a backend must do and how it is tested |
 | [Project code](docs/native.md), [Screens](docs/screens.md) | What the project writes and what SicLang checks |
+| [Benchmark](docs/benchmark.md) | An agent with SicLang and without: cost, time, defects |
 
 Work is tracked on the [roadmap board](https://github.com/users/massimilianoenea/projects/3).
 

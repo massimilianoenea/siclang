@@ -5,6 +5,54 @@ rispetto a scrivere il codice direttamente? Questa pagina risponde con numeri mi
 dove SicLang costa di più. Il benchmark è uno strumento di questo repository
 (`tools/bench/`), non di `sic`: `sic` non chiama mai un modello.
 
+## In breve
+
+Le misure più recenti, Claude Sonnet, tre esecuzioni per modo; la mediana, e l'intervallo
+tra parentesi.
+
+| | Scrivere il codice direttamente | Con SicLang |
+| --- | --- | --- |
+| Prestito di oggetti, sei passi: costo per esecuzione (USD) | 0,85 (0,83–0,88) | 1,96 (1,83–1,98) |
+| Prestito di oggetti: prima costruzione (USD) | 0,16 | 0,58 |
+| Prestito di oggetti: ogni modifica successiva (USD) | 0,14 | 0,28 |
+| Prestito di oggetti: test nascosti alla fine | 64/64 in ogni esecuzione | 64/64, 62/64, 64/64 |
+| Officina, con Haiku: costo per esecuzione (USD) | 0,22 (0,20–0,30) | 1,93 (0,76–2,30) |
+| Officina: difetti lasciati | 0 in ogni esecuzione | 0 in ogni esecuzione |
+| Cosa lascia l'agente oltre al codice | niente: nessun test, nessuna descrizione delle regole | una specifica di 13.300–14.800 caratteri con 27 esempi, che `sic verify` esegue a ogni modifica |
+| Quota di regole sbagliate (mutanti) che i controlli catturano | non resta nessun controllo da eseguire | 100% |
+
+- **SicLang costa circa 2,3 volte tanto**, sceso da 2,7 alla prima misura. La prima
+  costruzione spiega circa un terzo del divario; ogni modifica poi costa circa il doppio,
+  perché l'agente cambia due cose (la specifica e il codice) ed esegue il gate.
+- **I test nascosti non distinguono i due modi.** Con regole dette con precisione, i modelli
+  di oggi le scrivono giuste senza una specifica, anche quando le regole si toccano.
+- **Quello che il prezzo compra è ciò che il codice da solo non lascia**: le regole scritte
+  una volta, separate dal codice, e un controllo che prova che il codice le segue ancora.
+  Scrivere il codice direttamente lascia 11.000–12.000 caratteri di codice e nessun test;
+  la modifica successiva, o l'agente successivo, ha solo il codice per sapere cosa deve fare
+  l'applicazione.
+
+## Cosa dà SicLang per il suo prezzo
+
+Ogni punto è misurato in questo repository; l'ultima colonna dice dove.
+
+| Cosa | Quanto | Dove si misura |
+| --- | --- | --- |
+| Le regole sono controllate, non solo scritte | il gate cattura ogni mutante delle specifiche scritte dall'agente (100%); le sue sessioni casuali da sole ne catturano il 92–98%, gli esempi da soli circa l'80% | `sic verify --mutants` sulle esecuzioni qui sopra |
+| Ogni modifica è controllata su tutte le regole fin lì | i 27 esempi e le sessioni casuali girano di nuovo a ogni passo, senza test da scrivere o mantenere | i sei passi del prestito di oggetti |
+| Il backend si può sostituire | la stessa specifica passa `sic verify` con un backend in TypeScript e uno in Python | `examples/shopping-list`, `examples/meeting-rooms` |
+| Un difetto porta alla sua regola | ogni errore a runtime indica la riga della specifica, e `sic fix` porta un incidente a una riproduzione | [Auto-fix](autofix.md) |
+| L'applicazione è descritta in un posto solo | la specifica è lunga più o meno quanto il codice scritto direttamente (13.300–14.800 caratteri contro 10.700–12.200), ma contiene solo regole ed esempi, e resta la stessa in qualunque linguaggio sia il codice | le esecuzioni qui sopra |
+
+Cosa non è ancora misurato, e potrebbe ripagare il prezzo:
+
+- **progetti lunghi**, dove il codice scritto direttamente cresce e ogni modifica rischia di
+  rompere una regola più vecchia: sei passi sono troppo pochi per vederlo;
+- **regole dette in modo impreciso o cambiate spesso**, dove una specifica fa chiedere
+  all'agente e gli esempi fissano la risposta;
+- **riscrivere o portare il backend**, dove la specifica e il gate restano e si riscrive
+  solo il codice.
+
 ## Come si misura
 
 La stessa piccola applicazione (un prestito di oggetti in un ufficio: utenti, oggetti,
@@ -64,7 +112,7 @@ In totale, sui sei passi:
 
 ## Cosa dice
 
-- **Su questa applicazione SicLang costa di più**: circa 2,7 volte il costo e i token e 3
+- **Su questa applicazione SicLang costa di più**: a questa prima misura circa 2,7 volte il costo e i token e 3
   volte il tempo, a ogni passo e in ogni esecuzione. La prima costruzione costa più di tutto
   (5 volte): l'agente scrive la specifica e i suoi esempi, poi il backend, poi esegue
   `sic test` e `sic verify` finché passano. Ogni cambiamento poi costa circa il doppio.
