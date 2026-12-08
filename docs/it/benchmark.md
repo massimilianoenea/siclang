@@ -105,6 +105,34 @@ hanno provato ad abbassarlo con la skill e il linguaggio:
 
 Dati grezzi: `tools/bench/results/2026-12-07-sonnet-cheaper.json`.
 
+### Una skill autosufficiente
+
+La traccia della prima costruzione ha mostrato che un terzo del costo era lettura: la skill
+mandava l'agente alla documentazione e ai progetti di esempio, e lui li leggeva interi,
+compreso il backend degli esempi, in un linguaggio che il progetto può non usare. Ora la
+skill contiene tutto ciò che serve all'agente, in due riferimenti compatti (la sintassi e
+il contratto del backend, senza codice di esempio), e gli dice di non leggere altro. Solo
+la prima costruzione, Sonnet, tre esecuzioni per giro:
+
+| Giro | Cosa diceva la skill | Costo per esecuzione (USD) | Turni per esecuzione | Test alla fine |
+| --- | --- | --- | --- | --- |
+| prima | la prima skill | 0,74 (0,66–0,92) | 29 (26–40) | 30/30, 30/30, 30/30 |
+| 1 | i due riferimenti; il backend scritto da un sottoagente | 0,73 (0,68–0,75) | non confrontabili | 30/30, 30/30, 30/30 |
+| 2 | i due riferimenti, un solo agente, le regole che il giro 1 ha trovato per tentativi | 0,69 (0,63–0,71) | 21 (20–21) | 30/30, 30/30, 30/30 |
+
+- La lettura è scesa da circa un terzo del costo a meno di un decimo. La scrittura è
+  cresciuta: senza un esempio da copiare l'agente scrive da sé il runtime, cosa che un
+  progetto in un linguaggio senza esempio avrebbe fatto comunque.
+- Nel giro 1 l'avvio del sottoagente (di nuovo le istruzioni dell'harness) costava circa
+  il 15% e annullava il risparmio. Il giro 2 lo toglie, e aggiunge ai riferimenti le
+  regole che il giro 1 aveva trovato facendo fallire i controlli (i record non hanno `id`,
+  `given` crea soltanto, i pattern usano cifre ASCII e coprono tutto il testo, `NaN` non è
+  JSON).
+- Il giro 2 costa un po' meno con meno turni, dentro la variazione delle esecuzioni di
+  prima; i passi che modificano un'applicazione esistente non sono stati misurati.
+
+Dati grezzi: `tools/bench/results/2026-12-08-lean-skill.json`.
+
 ## Il secondo progetto: dove scrivere il codice direttamente dovrebbe lasciare difetti
 
 Il prestito di oggetti ha misurato il prezzo di SicLang, non il suo beneficio: entrambi i
