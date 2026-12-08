@@ -123,8 +123,20 @@ Sonnet, three runs per round:
   and cancelled the saving. Round 2 drops it, and adds to the references the rules round 1
   had found by failing checks (records have no `id`, `given` only creates, patterns use
   ASCII digits and match the whole text, `NaN` is not JSON).
-- Round 2 costs a little less with fewer turns, within the spread of the runs before; the
-  steps that change an existing application were not measured.
+- Round 2 costs a little less with fewer turns, within the spread of the runs before.
+
+Then the whole application, the six steps, with round 2's skill, `sic`'s shorter output
+(#76) and the gate's own requests compared only for failing (D58), three runs:
+
+| Round | Cost per run (USD) | Turns per run | Time per run (min) | Tests at the end |
+| --- | --- | --- | --- | --- |
+| before | 2.30 (2.16–2.32) | 107 (107–113) | not measured | 64/64, 64/64, 64/64 |
+| after | 2.10 (2.08–2.46) | 95 (91–107) | 9.7 (7.8–10.2) | 64/64, 64/64, 64/64 |
+
+- Every hidden test passed at every step of every run: without example projects to read,
+  the agent changes an existing application as well as before.
+- The whole application costs about 9% less and takes about 11% fewer turns: less than the
+  spread between runs, so a direction, not a proof.
 
 Raw data: `tools/bench/results/2026-12-08-lean-skill.json`.
 
