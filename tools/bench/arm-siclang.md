@@ -9,5 +9,5 @@ with `sic verify`. Use the siclang skill (`.claude/skills/siclang`). Run `sic` a
 sic() { uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python {SICLANG}/tools/sic.py "$@"; }
 ```
 
-The siclang repository is at `{SICLANG}`: its `examples/` are complete projects to learn
-from, `docs/` has every page. The HTTP server and `start.sh` are project code too.
+Everything you need is in the skill: do not read the siclang repository at `{SICLANG}`.
+The HTTP server and `start.sh` are project code too.

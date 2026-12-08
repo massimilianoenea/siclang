@@ -49,18 +49,22 @@ Every change follows the same order. Never skip a step because the change looks 
 5. `sic test <project>`: the examples on the reference interpreter. A failing example means
    the specification does not say what you meant: fix the specification, not the example,
    unless the example is wrong.
-6. **Change the backend** in `native/` to follow the specification: read how the existing
-   code writes an operation first, and follow its pattern. Then `sic verify <project>`: the
-   gate compares it, through its drivers, with the reference interpreter (examples, the
-   semantics cases, random sessions). See [references/backend.md](references/backend.md).
+6. **Change the backend** in `native/` to follow the specification: read
+   [references/backend.md](references/backend.md) whole first, once. `sic verify <project>`
+   compares the backend, through its drivers, with the reference interpreter (examples, the
+   semantics cases, random sessions).
 7. **Change the screens** if the request is about them, with `sic design`, and show the
    person the canvas. See [references/screens.md](references/screens.md).
 8. **Tell the person** what changed, in their words: the rule, the examples that prove it,
    what the gates said, and the choices you made where they had not said. Not the YAML.
    Commit only if the person or the project's own rules say so.
 
-Details on writing the specification: [references/specification.md](references/specification.md).
-Production incidents: [references/incidents.md](references/incidents.md).
+Before writing the specification, read [references/specification.md](references/specification.md)
+whole: it is all the syntax you need. Production incidents:
+[references/incidents.md](references/incidents.md).
+
+Do not read example projects or other documentation: the references here are complete,
+and the error messages of `sic` say the rest.
 
 ## Who decides what
 
@@ -82,7 +86,7 @@ Production incidents: [references/incidents.md](references/incidents.md).
 
 - Every error names a file and a line (`spec/bookings.md:490`) and, for the compiler, a code
   (`E0215`): go to the line and read the message whole; it says what is wrong and usually what
-  to write instead. The codes are explained in the syntax reference (Compiler checks).
+  to write instead.
 - `sic verify` prints one line per driver and phase (`OK` or `FAIL`). A failure shows the
   smallest sequence of requests that reproduces it, the interpreter's answer and the
   backend's. When the sequence is small it is also printed as a specification example.
@@ -90,9 +94,3 @@ Production incidents: [references/incidents.md](references/incidents.md).
   the order of the checks); in **random sessions**, an edge of a rule or the order of two
   checks; in **the examples**, a rule the backend does not implement.
 - Exit code 1 means something failed. Do not report a change as done while a gate fails.
-
-## The reference
-
-The site has every page: https://massimilianoenea.github.io/siclang/ (syntax, IR, runtime,
-driver, verify, project code, screens, auto-fix). When a reference file here and the site
-disagree, the site and `sic` win.

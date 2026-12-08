@@ -101,6 +101,33 @@ through the skill and the language:
 
 Raw data: `tools/bench/results/2026-12-07-sonnet-cheaper.json`.
 
+### A self-contained skill
+
+A trace of the first build showed that a third of its cost was reading: the skill sent the
+agent to the documentation and to the example projects, and it read them whole, the
+examples' backend included, in a language the project may not use. The skill now holds
+everything the agent needs, in two compact references (the syntax and the backend's
+contract, with no example code), and tells it to read nothing else. The first build only,
+Sonnet, three runs per round:
+
+| Round | What the skill said | Cost per run (USD) | Turns per run | Tests at the end |
+| --- | --- | --- | --- | --- |
+| before | the first skill | 0.74 (0.66–0.92) | 29 (26–40) | 30/30, 30/30, 30/30 |
+| 1 | the two references; the backend written by a subagent | 0.73 (0.68–0.75) | not comparable | 30/30, 30/30, 30/30 |
+| 2 | the two references, one agent, the rules round 1 found by trial | 0.69 (0.63–0.71) | 21 (20–21) | 30/30, 30/30, 30/30 |
+
+- Reading fell from about a third of the cost to under a tenth. Writing grew: without an
+  example to copy, the agent writes the runtime itself, which a project in a language with
+  no example would have done anyway.
+- In round 1 the subagent's own start (the harness's instructions again) cost about 15%
+  and cancelled the saving. Round 2 drops it, and adds to the references the rules round 1
+  had found by failing checks (records have no `id`, `given` only creates, patterns use
+  ASCII digits and match the whole text, `NaN` is not JSON).
+- Round 2 costs a little less with fewer turns, within the spread of the runs before; the
+  steps that change an existing application were not measured.
+
+Raw data: `tools/bench/results/2026-12-08-lean-skill.json`.
+
 ## The second project: where writing it directly should leave defects
 
 The lending library measured SicLang's price, not its benefit: both arms passed every test.
