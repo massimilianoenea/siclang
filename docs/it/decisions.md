@@ -573,6 +573,23 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   richiesta e a un incidente di indicare un'altra riga; tenere il confronto rigoroso, che
   spende giri su nulla che un utente possa raggiungere.
 
+## D59 · SicLang lo scrivono e lo leggono gli agenti, non le persone (08/12/2026)
+- **Scelta:** la specifica, la skill, i suoi riferimenti e l'output di `sic` sono
+  ottimizzati per l'agente che li scrive e li legge, anche dove una persona li troverebbe
+  più difficili da leggere. Nessuna prosa e nessun esempio restano solo come documentazione
+  per le persone: la prosa dice ciò che lo YAML non può dire (l'intento di una regola), e
+  gli esempi si scrivono dove il gate ne ha bisogno, come mostra `sic verify --mutants`. La
+  persona parla con l'agente; il canvas resta un visore
+  ([#83](https://github.com/massimilianoenea/siclang/issues/83)).
+- **Perché:** SicLang costa circa 2,5 volte scrivere il codice direttamente
+  ([`benchmark.md`](benchmark.md)), e la maggior parte della differenza è la dimensione di
+  ciò che l'agente scrive e rilegge a ogni turno: il 73% della specifica di una prima
+  costruzione erano esempi, mentre le sessioni casuali da sole scoprono più mutanti delle
+  sue regole di quanti ne scoprano gli esempi.
+- **Scartate:** tenere formati che una persona legge (prima la prosa, esempi come test di
+  accettazione che una persona legge): pagati a ogni turno per un lettore che il
+  proprietario non prevede.
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.

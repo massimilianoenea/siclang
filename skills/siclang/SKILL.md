@@ -5,99 +5,75 @@ description: Build and change applications specified in SicLang, with its toolch
 
 # Working on a SicLang project
 
-SicLang is a specification language. The specification (`spec/*.md`) says **what** the
-application does; everything that makes it run is project code you write, in the language and
-with the libraries the project chose: the backend in `native/<target>/`, the screens in `ui/`.
-`sic` never generates or edits project code: it checks that what you built does what the
-specification says.
-
-The person never edits files. They talk to you in their own words, and look at the screens in
-the canvas. You write the specification, the backend and the screens, and you show them what
-changed in their terms.
+The specification (`spec/*.md`) says **what** the application does. Everything that runs is
+project code you write, in the project's language and libraries: the backend in
+`native/<target>/`, the screens in `ui/`. `sic` generates nothing: it checks that what you
+built does what the specification says. You write and read every file; the person only talks
+to you. Write for an agent, not for a human reader: no text whose only purpose is
+documentation.
 
 ## Running sic
 
-Use `sic` if it is installed (`sic --version`). Otherwise, from a clone of the siclang
-repository, define a shell function (an alias is not expanded in a non-interactive shell, nor
-is a command kept in a variable):
+Use `sic` if installed (`sic --version`). Otherwise define a shell function (an alias is not
+expanded in a non-interactive shell):
 
 ```bash
 sic() { uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python <siclang>/tools/sic.py "$@"; }
 ```
 
-The manifest's `toolchain: sic@X.Y.Z` must match the minor version of `sic`; if it does not,
-`sic` says which one to install.
+The manifest's `toolchain: sic@X.Y.Z` must match `sic`'s minor version.
 
 ## The loop
 
-Every change follows the same order. Never skip a step because the change looks small.
+1. **Map the request onto the specification**: entities, operations, queries, rules, errors.
+   If it is ambiguous (who may do it? what happens on the edge?), ask the person: a rule you
+   guess is a rule they did not decide.
+2. **Write the ```yaml sic blocks.** Prose only where the YAML cannot say the intent (why a
+   rule exists, what a number means): one line, not a restatement of the YAML.
+3. **Write the examples the gate needs, no others**: for each operation and query one that
+   succeeds, for each declared error one that raises it, for each permission one actor
+   refused. No examples for what types and constraints already say (lengths, `trim`, ranges,
+   enums, `unique` keys): the gate derives those edges itself.
+4. `sic check <project> && sic test <project>`: fix every error. A warning W0110/W0111 is a
+   missing example of step 3. A failing example means the specification does not say what
+   you meant: fix the specification, unless the example is wrong.
+5. `sic verify <project> --mutants`: each mutant no phase catches is a rule the gate cannot
+   tell from a slightly different one. Add one example on its edge, or leave it if no request
+   can see the difference.
+6. **Change the backend** in `native/`, then `sic verify <project>` until it passes. Read
+   [references/backend.md](references/backend.md) when you write a backend for the first
+   time or `sic verify` fails on something you do not understand; to change an existing
+   backend, the code shows how it is built.
+7. **Screens**, only if the request is about them: `sic design`, and show the person the
+   canvas. See [references/screens.md](references/screens.md).
+8. **Tell the person** what changed, in their words: the rule, what the gates said, the
+   choices you made where they had not said. Not the YAML. Commit only if the person or the
+   project's rules say so.
 
-1. **Understand the request in the specification's terms.** Which entities, operations,
-   queries, rules, errors and examples it touches. If the request is ambiguous (who may do
-   it? what happens on the edge?), ask the person before writing: a rule you guess is a rule
-   they did not decide.
-2. **Write the prose first**, in the project's `docs_language`, as a person would read it:
-   it is the documentation. Then the ```yaml sic blocks that say the same thing, next to the
-   sentence they formalize.
-3. **Write examples for every rule and every error**, including the edges (exactly at the
-   limit, one past it, the wrong actor). An example is the person's acceptance test, and the
-   only thing that pins a rule random data rarely reaches.
-4. `sic check <project>`: fix every error, and read every warning (an operation no example
-   calls, an error no example expects): each one is a missing example. Fix those your change
-   brought; mention to the person those that were already there, without fixing them
-   unasked.
-5. `sic test <project>`: the examples on the reference interpreter. A failing example means
-   the specification does not say what you meant: fix the specification, not the example,
-   unless the example is wrong.
-6. **Change the backend** in `native/` to follow the specification: read
-   [references/backend.md](references/backend.md) whole first, once. `sic verify <project>`
-   compares the backend, through its drivers, with the reference interpreter (examples, the
-   semantics cases, random sessions).
-   **What `sic` does not run** is checked by the project's own tests: whatever carries
-   requests to the application or runs it (HTTP, gRPC, WebSocket, a command line, message
-   queues, jobs and ETL pipelines, schedulers, integrations, startup). Write them the first
-   time that part exists, as project code with the tools the project chose, so that one
-   command runs them all; after every change, run that command and extend the tests for
-   what changed. Do not try that part by hand: a test you write once is run again for free,
-   a request you try by hand is gone.
-7. **Change the screens** if the request is about them, with `sic design`, and show the
-   person the canvas. See [references/screens.md](references/screens.md).
-8. **Tell the person** what changed, in their words: the rule, the examples that prove it,
-   what the gates said, and the choices you made where they had not said. Not the YAML.
-   Commit only if the person or the project's own rules say so.
-
-Before writing the specification, read [references/specification.md](references/specification.md)
-whole: it is all the syntax you need. Production incidents:
-[references/incidents.md](references/incidents.md).
-
-Do not read example projects or other documentation: the references here are complete,
-and the error messages of `sic` say the rest.
+Read [references/specification.md](references/specification.md) before writing a
+specification from nothing, or when you need syntax the existing specification does not
+show. Production incidents: [references/incidents.md](references/incidents.md). Read
+nothing else (no example projects, no other docs): `sic`'s error messages say the rest.
 
 ## Who decides what
 
-- **The specification is the person's.** You write it, but every rule in it is a decision they
-  made or confirmed. Never change a rule, an error or an example's expected outcome to make a
-  gate pass: if the gate shows the specification is wrong or incomplete, tell the person what
-  it does not say and propose the change.
-- **Project code is yours.** Fix the backend and the screens on your own, until the gates
-  pass.
+- **The specification is the person's.** Every rule is a decision they made or confirmed.
+  Never change a rule, an error or an example's expected outcome to make a gate pass: tell
+  the person what the specification does not say and propose the change.
+- **Project code is yours.** Fix the backend and the screens until the gates pass.
 - **The boundary.** What the application does (data, rules, permissions, errors, order of
-  results, when a task runs) is specification. How it runs (server, database, login library,
-  scheduler, queue, retries, logging, deployment, layout, components) is project code. "Only
-  @company.com emails get in" is specification; the sign-in page with OIDC is project code.
-- **SicLang is never a library.** Do not look for a SicLang runtime, generator or component
-  to install: there is none. Write the project's own, with established libraries the project
-  chooses.
+  results, when a task runs) is specification. How it runs (server, database, login,
+  scheduler, queue, retries, logging, deployment, layout) is project code.
+- **SicLang is never a library.** There is no SicLang runtime, generator or component to
+  install. Write the project's own, with libraries the project chooses.
 
 ## Reading sic's output
 
-- Every error names a file and a line (`spec/bookings.md:490`) and, for the compiler, a code
-  (`E0215`): go to the line and read the message whole; it says what is wrong and usually what
-  to write instead.
-- `sic verify` prints one line per driver and phase (`OK` or `FAIL`). A failure shows the
-  smallest sequence of requests that reproduces it, the interpreter's answer and the
-  backend's. When the sequence is small it is also printed as a specification example.
-- A failure in the **semantics** phase is almost always the runtime (text, numbers, times,
-  the order of the checks); in **random sessions**, an edge of a rule or the order of two
-  checks; in **the examples**, a rule the backend does not implement.
-- Exit code 1 means something failed. Do not report a change as done while a gate fails.
+- Every error names a file, a line and, for the compiler, a code (`E0215`): read the message
+  whole; it usually says what to write instead.
+- `sic verify` prints one line per driver and phase. A failure shows the fields that differ
+  and the smallest sequence of requests that reproduces it.
+- **semantics** failures are the runtime (text, numbers, times, order of the checks);
+  **random sessions**, an edge of a rule or two checks in another order; **examples**, a
+  rule the backend does not implement.
+- Exit code 1 means something failed: a change is not done while a gate fails.

@@ -571,6 +571,21 @@ they state the choice and the reason, and the text stands on its own.
   let two backends answer the same request differently and an incident point at another
   line; keeping the comparison strict, which spends rounds on nothing a user can reach.
 
+## D59 · SicLang is written and read by agents, not by people (08/12/2026)
+- **Choice:** the specification, the skill, its references and `sic`'s output are optimized
+  for the agent that writes and reads them, even where a person would find them harder to
+  read. No prose or example is kept only as documentation for people: the prose says what
+  the YAML cannot (the intent of a rule), and examples are written where the gate needs them,
+  as `sic verify --mutants` shows. The person talks to the agent; the canvas stays a viewer
+  ([#83](https://github.com/massimilianoenea/siclang/issues/83)).
+- **Why:** SicLang costs about 2.5 times writing the code directly
+  ([`benchmark.md`](benchmark.md)), and most of the difference is the size of what the agent
+  writes and rereads at every turn: 73% of a first build's specification were examples,
+  while the random sessions alone catch more of the mutants of its rules than the examples
+  do.
+- **Rejected:** keeping formats a person reads (prose first, examples as acceptance tests a
+  person reads): paid at every turn for a reader the owner does not expect.
+
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the
   ideas until a project asks for them again.

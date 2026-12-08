@@ -75,7 +75,7 @@ gets its own; deleting it is safe, the next gate installs it again.
 People who use SicLang talk to the AI, so the AI has to know how to use `sic`. The repository
 has a skill for that, in the open Agent Skills format:
 [`skills/siclang`](https://github.com/massimilianoenea/siclang/tree/main/skills/siclang). It
-gives the AI the way of working (prose first, then the blocks, the examples, `sic check`,
+gives the AI the way of working (the blocks, the examples the gate needs, `sic check`,
 `sic test`, the backend and `sic verify`, the screens with `sic design`), the boundary
 between specification and project code, how to read `sic`'s errors and the mistakes a
 backend most often makes. It is documentation, not code: it names no library and adds

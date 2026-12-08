@@ -28,9 +28,10 @@ fissata da [`sic.schema.json`](https://github.com/massimilianoenea/siclang/blob/
 
 ## File e blocchi
 
-Una specifica è un insieme di file Markdown in `spec/`. La prosa è documentazione
-libera, nella lingua dichiarata nel manifest (`docs_language`). Il compilatore legge
-solo i blocchi recintati con ` ```yaml sic `: gli editor li colorano come YAML.
+Una specifica è un insieme di file Markdown in `spec/`, scritti e letti da agenti (D59).
+Il compilatore legge solo i blocchi recintati con ` ```yaml sic `. La prosa fuori dai blocchi
+è facoltativa: una riga dove lo YAML non può dire l'intento di una regola, nella lingua
+dichiarata nel manifest (`docs_language`), mai una ripetizione dello YAML.
 
 Dentro un blocco, `---` separa più dichiarazioni. **La prima chiave di ogni
 dichiarazione ne dice il tipo e il nome**: `entity: Item`, `operation: AddItem`.
