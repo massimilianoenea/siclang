@@ -53,6 +53,13 @@ Every change follows the same order. Never skip a step because the change looks 
    [references/backend.md](references/backend.md) whole first, once. `sic verify <project>`
    compares the backend, through its drivers, with the reference interpreter (examples, the
    semantics cases, random sessions).
+   **What `sic` does not run** is checked by the project's own tests: whatever carries
+   requests to the application or runs it (HTTP, gRPC, WebSocket, a command line, message
+   queues, jobs and ETL pipelines, schedulers, integrations, startup). Write them the first
+   time that part exists, as project code with the tools the project chose, so that one
+   command runs them all; after every change, run that command and extend the tests for
+   what changed. Do not try that part by hand: a test you write once is run again for free,
+   a request you try by hand is gone.
 7. **Change the screens** if the request is about them, with `sic design`, and show the
    person the canvas. See [references/screens.md](references/screens.md).
 8. **Tell the person** what changed, in their words: the rule, the examples that prove it,

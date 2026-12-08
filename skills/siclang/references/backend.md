@@ -15,8 +15,9 @@ In `native/<target>/` (`<target>` is a name you choose, like `go` or `python`):
   top of the runtime.
 - **the stores**: where records are kept (memory, SQLite, Postgres...).
 - **the driver**: a program that speaks `sic-driver@0.1` on a new, empty store.
-- the rest, which `sic` does not run (transport, login, scheduler, startup, integrations):
-  as the person asked, covered by the project's own tests.
+- the rest, which `sic` does not run (transport of any kind, login, jobs and pipelines,
+  scheduler, startup, integrations): as the person asked, covered by the project's own
+  automated tests, all run by one command (see the skill's step 6).
 
 The manifest says how to build it and start its drivers; commands run in the project's
 folder, split into words like a shell (no pipes or variables):
