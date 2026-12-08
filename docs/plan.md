@@ -153,7 +153,7 @@ needed.
 | An auto-fix passes the tests but changes an expected behavior | Autonomy only for reproduced bugs in the project's code; only a person changes the specification (D21) |
 | Each project writes the language's semantics again, and gets it subtly wrong | [`runtime.md`](runtime.md) states every rule; `sic verify` checks them all through the driver |
 | Project code grows and the specification stops being the single source | Measure how much is project code ([#2](https://github.com/massimilianoenea/siclang/issues/2)) |
-| SicLang costs an agent more than writing the code directly, and today's hidden tests see no defect it avoids | The [benchmark](benchmark.md) measures it at every change of the skill (about 2.3 times, down from 2.7); what it has not measured yet (long projects, imprecise rules, porting a backend) is where the price should pay back |
+| The specification and the gate cost the agent more work than writing the code directly | The [benchmark](benchmark.md) measures it at every change of the skill and of `sic` (about 2.3 times, down from 2.7): every change that lowers it is kept, every one that does not is dropped |
 | SicLang becomes a framework | The binding rule and its four checks (D30) |
 | In production you still need to know the backend's language | The line of the specification in every error, read from the IR; `sic fix` from an incident to a reproduction |
 
