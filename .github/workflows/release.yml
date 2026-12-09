@@ -28,7 +28,7 @@ jobs:
       - name: The tag is on main and names the version in tools/sic_project.py
         if: github.ref_type == 'tag'
         run: |
-          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' tools/sic_project.py)
+          version=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' tools/sic_project.py)
           echo "tag: $GITHUB_REF_NAME, version: $version"
           test "$GITHUB_REF_NAME" = "v$version"
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
