@@ -407,13 +407,13 @@ direttamente. Il costo è in fase di ottimizzazione ed è già sceso di circa il
 ## Provarlo
 
 Serve [uv](https://docs.astral.sh/uv/). Il backend della lista della spesa richiede Node
-24 o più recente e npm; quello delle sale riunioni solo Python 3. `sic` non è ancora su
-PyPI: si usa da una copia del [repository](https://github.com/massimilianoenea/siclang).
+24 o più recente e npm; quello delle sale riunioni solo Python 3. `sic` si installa da
+PyPI; gli esempi vengono dal [repository](https://github.com/massimilianoenea/siclang).
 Gira su macOS e Linux.
 
 ```bash
+uv tool install siclang
 git clone https://github.com/massimilianoenea/siclang && cd siclang
-alias sic='uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py'
 sic check examples/shopping-list
 sic test examples/shopping-list
 sic verify examples/shopping-list
