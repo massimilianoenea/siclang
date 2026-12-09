@@ -1,6 +1,6 @@
 # SicLang
 
-[English](README.md) · **Italiano** · [Documentazione](https://massimilianoenea.github.io/siclang/it/)
+[English](https://github.com/massimilianoenea/siclang/blob/main/README.md) · **Italiano** · [Documentazione](https://massimilianoenea.github.io/siclang/it/)
 
 *Spec Is Code*: si esegue quello che la specifica dice, *sic*, così come è scritto.
 
@@ -23,7 +23,7 @@ sono la stessa cosa, e il codice viene provato su di essa a ogni modifica. La
 documentazione non può restare indietro rispetto al codice: se il codice smette di fare
 quello che la documentazione dice, la verifica fallisce.
 
-Se è la prima volta, parti da [SicLang in breve](docs/it/index.md): una pagina che spiega
+Se è la prima volta, parti da [SicLang in breve](https://github.com/massimilianoenea/siclang/blob/main/docs/it/index.md): una pagina che spiega
 come tutto si tiene insieme, con dei diagrammi.
 
 ## Com'è una specifica
@@ -74,15 +74,15 @@ errore a runtime porta alla riga della regola che l'ha dato.
 ## Provarlo
 
 Serve [uv](https://docs.astral.sh/uv/); il backend della lista della spesa vuole Node 24
-o più recente e npm, quello delle sale riunioni solo Python 3. `sic` non è ancora su PyPI:
-si usa da un checkout, e gira su macOS e Linux.
+o più recente e npm, quello delle sale riunioni solo Python 3. `sic` si installa da PyPI,
+gli esempi vengono dal repository. Gira su macOS e Linux.
 
 ```bash
-git clone https://github.com/massimilianoenea/siclang && cd siclang
+uv tool install siclang
 ```
 
 ```bash
-alias sic='uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py'
+git clone https://github.com/massimilianoenea/siclang && cd siclang
 ```
 
 ```bash
@@ -131,21 +131,21 @@ linguaggio, e un errore in produzione porta alla riga della specifica che viola.
 
 Oggi questo lavoro costa di più all'agente: circa 2,3 volte scrivere il codice
 direttamente. Il costo è in fase di ottimizzazione ed è già sceso di circa il 15%. I numeri:
-[Benchmark](docs/it/benchmark.md).
+[Benchmark](https://github.com/massimilianoenea/siclang/blob/main/docs/it/benchmark.md).
 
 ## Documentazione
 
 Il sito: **https://massimilianoenea.github.io/siclang/it/**. Nel repository la
-documentazione italiana è in [`docs/it/`](docs/it/), quella inglese in [`docs/`](docs/).
+documentazione italiana è in [`docs/it/`](https://github.com/massimilianoenea/siclang/tree/main/docs/it/), quella inglese in [`docs/`](https://github.com/massimilianoenea/siclang/tree/main/docs/).
 
 | Da leggere | Cosa c'è |
 | --- | --- |
-| [Sintassi](docs/it/syntax.md) | Il riferimento del linguaggio, v0.1 |
-| [Piano](docs/it/plan.md) | Visione, regola, fasi concluse e traguardi aperti |
-| [Decisioni](docs/it/decisions.md) | Il registro delle decisioni (D1, D2, …) |
-| [Runtime](docs/it/runtime.md), [Driver](docs/it/driver.md), [Verifica](docs/it/verify.md) | Cosa deve fare un backend e come si prova |
-| [Codice del progetto](docs/it/native.md), [Schermate](docs/it/screens.md) | Cosa scrive il progetto e cosa controlla SicLang |
-| [Benchmark](docs/it/benchmark.md) | Un agente con SicLang e senza: costo, tempo, difetti |
+| [Sintassi](https://github.com/massimilianoenea/siclang/blob/main/docs/it/syntax.md) | Il riferimento del linguaggio, v0.1 |
+| [Piano](https://github.com/massimilianoenea/siclang/blob/main/docs/it/plan.md) | Visione, regola, fasi concluse e traguardi aperti |
+| [Decisioni](https://github.com/massimilianoenea/siclang/blob/main/docs/it/decisions.md) | Il registro delle decisioni (D1, D2, …) |
+| [Runtime](https://github.com/massimilianoenea/siclang/blob/main/docs/it/runtime.md), [Driver](https://github.com/massimilianoenea/siclang/blob/main/docs/it/driver.md), [Verifica](https://github.com/massimilianoenea/siclang/blob/main/docs/it/verify.md) | Cosa deve fare un backend e come si prova |
+| [Codice del progetto](https://github.com/massimilianoenea/siclang/blob/main/docs/it/native.md), [Schermate](https://github.com/massimilianoenea/siclang/blob/main/docs/it/screens.md) | Cosa scrive il progetto e cosa controlla SicLang |
+| [Benchmark](https://github.com/massimilianoenea/siclang/blob/main/docs/it/benchmark.md) | Un agente con SicLang e senza: costo, tempo, difetti |
 
 Il lavoro si segue sulla [bacheca](https://github.com/users/massimilianoenea/projects/3).
 
@@ -154,13 +154,13 @@ Il lavoro si segue sulla [bacheca](https://github.com/users/massimilianoenea/pro
 Versione 0.1, sperimentale. Il linguaggio, l'interprete di riferimento, la verifica di un
 backend attraverso i suoi driver, il gate delle schermate e l'auto-fix funzionano e sono
 provati in CI, su due backend di esempio (TypeScript su Node, Python); la sintassi può
-ancora cambiare prima della 1.0 ([decisione D47](docs/it/decisions.md)). Prossimi passi: la pubblicazione su PyPI e
+ancora cambiare prima della 1.0 ([decisione D47](https://github.com/massimilianoenea/siclang/blob/main/docs/it/decisions.md)). `sic` è su PyPI. Prossimo passo:
 un nuovo progetto vero costruito da zero.
 
 ## Licenza
 
-`sic` e il resto del repository: [Apache-2.0](LICENSE). SicLang non mette codice in un
+`sic` e il resto del repository: [Apache-2.0](https://github.com/massimilianoenea/siclang/blob/main/LICENSE). SicLang non mette codice in un
 progetto: la specifica, le schermate e `native/`, backend compreso, sono del progetto.
 Quello che `sic` scrive in `.sic/` o stampa per la specifica (l'IR, la pagina del canvas,
-gli esempi che suggerisce) è sotto [0BSD](LICENSE-0BSD): nessuna condizione, nemmeno una
+gli esempi che suggerisce) è sotto [0BSD](https://github.com/massimilianoenea/siclang/blob/main/LICENSE-0BSD): nessuna condizione, nemmeno una
 nota.

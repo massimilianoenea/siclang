@@ -15,18 +15,26 @@ the rest.
 
 ## Installing sic
 
-**Today `siclang` is not on PyPI yet**, so `uv tool install` does not work. Use `sic` from a
-clone of [the repository](https://github.com/massimilianoenea/siclang):
+`sic` is on [PyPI](https://pypi.org/p/siclang), as the `siclang` package:
+
+```bash
+uv tool install siclang
+```
+
+Every release is built and uploaded by the repository's `release` workflow, with PyPI's
+trusted publishing: no token, and each file carries a Sigstore attestation of the workflow
+that built it. To check that what you installed comes from this repository, with the
+established tool:
+
+```bash
+uvx pypi-attestations verify pypi --repository https://github.com/massimilianoenea/siclang pypi:siclang-0.1.0-py3-none-any.whl
+```
+
+To work on `sic` itself, use it from a clone instead:
 
 ```bash
 git clone https://github.com/massimilianoenea/siclang && cd siclang
 alias sic='uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py'
-```
-
-Once the package is published, this is how it will install:
-
-```bash
-uv tool install siclang
 ```
 
 `sic` runs on **macOS and Linux** (inside WSL too), with Python 3.11 or newer. Windows is not

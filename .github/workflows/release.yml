@@ -1,0 +1,60 @@
+# Publishes sic, the siclang package, on PyPI (docs/distribution.md, #3). A tag vX.Y.Z on
+# main publishes that version on PyPI; run by hand, it publishes on TestPyPI, to try a
+# release first. No token: trusted publishing, PyPI trusts this workflow in its
+# environment, and each upload carries its Sigstore attestations (PEP 740). The pypi
+# environment waits for the owner's approval before anything is uploaded.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - name: The tag is on main and names the version in tools/sic_project.py
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' tools/sic_project.py)
+          echo "tag: $GITHUB_REF_NAME, version: $version"
+          test "$GITHUB_REF_NAME" = "v$version"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: sic installs and runs on a clean machine from its wheel
+        run: python3 tests/run_all.py --only check_distribution
+      - name: The wheel
+        run: uv run --no-project python tools/dist.py dist
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: ${{ github.ref_type == 'tag' && 'pypi' || 'testpypi' }}
+      url: ${{ github.ref_type == 'tag' && 'https://pypi.org/p/siclang' || 'https://test.pypi.org/p/siclang' }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: ${{ github.ref_type == 'tag' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}

@@ -405,13 +405,13 @@ is being optimized and has already fallen by about 15%. The numbers:
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/). The shopping list's backend needs Node 24 or
-newer and npm; the meeting rooms' needs only Python 3. `sic` is not on PyPI yet: use it
-from a checkout of [the repository](https://github.com/massimilianoenea/siclang). It runs
+newer and npm; the meeting rooms' needs only Python 3. `sic` installs from PyPI; the
+examples come from [the repository](https://github.com/massimilianoenea/siclang). It runs
 on macOS and Linux.
 
 ```bash
+uv tool install siclang
 git clone https://github.com/massimilianoenea/siclang && cd siclang
-alias sic='uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py'
 sic check examples/shopping-list
 sic test examples/shopping-list
 sic verify examples/shopping-list

@@ -1,6 +1,6 @@
 # SicLang
 
-**English** · [Italiano](README.it.md) · [Documentation](https://massimilianoenea.github.io/siclang/)
+**English** · [Italiano](https://github.com/massimilianoenea/siclang/blob/main/README.it.md) · [Documentation](https://massimilianoenea.github.io/siclang/)
 
 *Spec Is Code*: what the specification says is what runs, *sic*, exactly as written.
 
@@ -22,7 +22,7 @@ the tests are the same thing, and the code is proven against it at every change.
 documentation cannot fall behind the code: if the code stops doing what the documentation
 says, verification fails.
 
-New here? Start with [SicLang in brief](docs/index.md): one page that explains how
+New here? Start with [SicLang in brief](https://github.com/massimilianoenea/siclang/blob/main/docs/index.md): one page that explains how
 everything fits together, with diagrams.
 
 ## What a specification looks like
@@ -73,15 +73,15 @@ error leads to the line of the rule that raised it.
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/); the shopping list's backend needs Node 24 or
-newer and npm, the meeting rooms' only Python 3. `sic` is not on PyPI yet: use it from a
-checkout. It runs on macOS and Linux.
+newer and npm, the meeting rooms' only Python 3. Install `sic` from PyPI, and clone the
+repository for the examples. It runs on macOS and Linux.
 
 ```bash
-git clone https://github.com/massimilianoenea/siclang && cd siclang
+uv tool install siclang
 ```
 
 ```bash
-alias sic='uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py'
+git clone https://github.com/massimilianoenea/siclang && cd siclang
 ```
 
 ```bash
@@ -129,21 +129,21 @@ production leads to the line of the specification that it breaks.
 
 This work costs the agent more today: about 2.3 times writing the code directly. The cost
 is being optimized and has already fallen by about 15%. The numbers:
-[Benchmark](docs/benchmark.md).
+[Benchmark](https://github.com/massimilianoenea/siclang/blob/main/docs/benchmark.md).
 
 ## Documentation
 
 The site: **https://massimilianoenea.github.io/siclang/**. In the repository the English
-documentation is in [`docs/`](docs/), the Italian one in [`docs/it/`](docs/it/).
+documentation is in [`docs/`](https://github.com/massimilianoenea/siclang/tree/main/docs/), the Italian one in [`docs/it/`](https://github.com/massimilianoenea/siclang/tree/main/docs/it/).
 
 | Read | What is there |
 | --- | --- |
-| [Syntax](docs/syntax.md) | The language reference, v0.1 |
-| [Plan](docs/plan.md) | Vision, rule, completed phases and open milestones |
-| [Decisions](docs/decisions.md) | The decision log (D1, D2, …) |
-| [Runtime](docs/runtime.md), [Driver](docs/driver.md), [Verify](docs/verify.md) | What a backend must do and how it is tested |
-| [Project code](docs/native.md), [Screens](docs/screens.md) | What the project writes and what SicLang checks |
-| [Benchmark](docs/benchmark.md) | An agent with SicLang and without: cost, time, defects |
+| [Syntax](https://github.com/massimilianoenea/siclang/blob/main/docs/syntax.md) | The language reference, v0.1 |
+| [Plan](https://github.com/massimilianoenea/siclang/blob/main/docs/plan.md) | Vision, rule, completed phases and open milestones |
+| [Decisions](https://github.com/massimilianoenea/siclang/blob/main/docs/decisions.md) | The decision log (D1, D2, …) |
+| [Runtime](https://github.com/massimilianoenea/siclang/blob/main/docs/runtime.md), [Driver](https://github.com/massimilianoenea/siclang/blob/main/docs/driver.md), [Verify](https://github.com/massimilianoenea/siclang/blob/main/docs/verify.md) | What a backend must do and how it is tested |
+| [Project code](https://github.com/massimilianoenea/siclang/blob/main/docs/native.md), [Screens](https://github.com/massimilianoenea/siclang/blob/main/docs/screens.md) | What the project writes and what SicLang checks |
+| [Benchmark](https://github.com/massimilianoenea/siclang/blob/main/docs/benchmark.md) | An agent with SicLang and without: cost, time, defects |
 
 Work is tracked on the [roadmap board](https://github.com/users/massimilianoenea/projects/3).
 
@@ -152,13 +152,13 @@ Work is tracked on the [roadmap board](https://github.com/users/massimilianoenea
 Version 0.1, experimental. The language, the reference interpreter, the verification of
 a backend through its drivers, the screens gate and auto-fix work and are tested in CI,
 on two example backends (TypeScript on Node, Python); the syntax may still change before
-1.0 ([decision D47](docs/decisions.md)). Next: publishing on PyPI, and a new real project
+1.0 ([decision D47](https://github.com/massimilianoenea/siclang/blob/main/docs/decisions.md)). `sic` is on PyPI. Next: a new real project
 built from scratch.
 
 ## License
 
-`sic` and the rest of the repository: [Apache-2.0](LICENSE). SicLang puts no code into a
+`sic` and the rest of the repository: [Apache-2.0](https://github.com/massimilianoenea/siclang/blob/main/LICENSE). SicLang puts no code into a
 project: the specification, the screens and `native/`, the backend included, belong to
 the project. What `sic` writes into `.sic/` or prints for the specification (the IR, the
-canvas page, the examples it suggests) is under [0BSD](LICENSE-0BSD): no conditions, not
+canvas page, the examples it suggests) is under [0BSD](https://github.com/massimilianoenea/siclang/blob/main/LICENSE-0BSD): no conditions, not
 even a notice.
