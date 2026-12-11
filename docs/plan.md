@@ -168,7 +168,8 @@ Cited from memory from the old roadmap; they matter for the lessons, not for the
   hand in the generated code; Wasp taught the cost of an entirely new grammar (D3).
 - **OpenAPI, TypeSpec, Smithy, Protobuf:** multiple languages work well when the domain is
   narrow.
-- **Gherkin and BDD:** readable examples can be the executable contract.
+- **Gherkin and BDD:** readable examples can be the executable contract, but a step means
+  what its step definition does, so the meaning stays in the code (D60).
 - **Haxe:** a language that compiles to many targets exists, but it is still code.
 - **GitHub Spec Kit, Kiro, Tessl:** specification-driven development with models is the
   direction of the industry.

@@ -586,6 +586,21 @@ they state the choice and the reason, and the text stands on its own.
 - **Rejected:** keeping formats a person reads (prose first, examples as acceptance tests a
   person reads): paid at every turn for a reader the owner does not expect.
 
+## D60 · SicLang keeps its own examples; Gherkin syntax only if it costs less (11/12/2026)
+- **Choice:** the examples keep SicLang's syntax, and the documentation says how SicLang
+  relates to Gherkin ([#95](https://github.com/massimilianoenea/siclang/issues/95)). Gherkin syntax for the examples (given, when, then as Gherkin
+  steps, with SicLang's rules giving them their meaning) is measured first ([#96](https://github.com/massimilianoenea/siclang/issues/96)): if it
+  does not lower the agent's cost (D59), the code is not touched and the decision on it is
+  deferred.
+- **Why:** a Gherkin step means what its step definition, code the team writes, does. The
+  scenarios have no meaning of their own, cannot run before the code exists and check only
+  what is written: the examples alone catch about 80% of the wrong rules, with the random
+  sessions of the interpreter every one ([`benchmark.md`](benchmark.md)). Gherkin's syntax is
+  a standard models already know, which could save the agent a syntax to learn; whether it
+  does is measured, not assumed.
+- **Rejected:** Gherkin as the specification's format, with step definitions in the
+  project: the meaning would go back into the code, and with it a single source.
+
 ## Deferred (05/12/2026)
 - Steps repeated for each element ([#26](https://github.com/massimilianoenea/siclang/issues/26)) and the gate's ports stay among the
   ideas until a project asks for them again.

@@ -164,7 +164,9 @@ Citati a memoria dalla vecchia roadmap; contano per le lezioni, non per i dettag
   nel generato; Wasp ha insegnato il costo di una grammatica tutta nuova (D3).
 - **OpenAPI, TypeSpec, Smithy, Protobuf:** più linguaggi funzionano bene quando il dominio
   è ristretto.
-- **Gherkin e BDD:** gli esempi leggibili possono essere il contratto eseguibile.
+- **Gherkin e BDD:** gli esempi leggibili possono essere il contratto eseguibile, ma uno
+  step significa quello che fa la sua step definition, quindi il significato resta nel
+  codice (D60).
 - **Haxe:** un linguaggio che compila in molti target esiste, ma resta codice.
 - **GitHub Spec Kit, Kiro, Tessl:** lo sviluppo guidato dalla specifica con i modelli è la
   direzione del settore.
