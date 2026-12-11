@@ -59,48 +59,38 @@ steps:
         item.list == input.list
         && item.location == {"aisle": input.aisle, "shelf": input.shelf}
       order_by: [item.name]
----
-example: an item placed by hand is where it was placed
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk }
-actor: anna
-when:
-  call: PlaceItem
-  with: { item: milk, aisle: 2, shelf: 3 }
-then:
-  - expect: has(milk.location) && milk.location.aisle == 2 && milk.location.shelf == 3
----
-example: a shelf that does not exist is refused
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk }
-actor: anna
-when:
-  call: PlaceItem
-  with: { item: milk, aisle: 2, shelf: 0 }
-then:
-  error: invalid_input
----
-example: the items at a place are those placed there
-given:
-  - fixture: home_list
-  - create: Item
-    as: bread
-    set: { list: groceries, name: bread, location: { aisle: 1, shelf: 4 } }
-  - create: Item
-    as: salt
-    set: { list: groceries, name: salt, location: { aisle: 1, shelf: 5 } }
-actor: anna
-when:
-  call: ItemsAt
-  with: { list: groceries, aisle: 1, shelf: 4 }
-then:
-  - expect: output == [bread]
+```
+
+```gherkin sic
+Feature: Placing
+
+  Scenario: an item placed by hand is where it was placed
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name |
+      | milk | groceries | milk |
+    And I am anna
+    When I call PlaceItem with { item: milk, aisle: 2, shelf: 3 }
+    Then has(milk.location) && milk.location.aisle == 2 && milk.location.shelf == 3
+
+  Scenario: a shelf that does not exist is refused
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name |
+      | milk | groceries | milk |
+    And I am anna
+    When I call PlaceItem with { item: milk, aisle: 2, shelf: 0 }
+    Then it fails with invalid_input
+
+  Scenario: the items at a place are those placed there
+    Given the fixture home_list
+    And these Item exist:
+      | as    | list      | name  | location               |
+      | bread | groceries | bread | { aisle: 1, shelf: 4 } |
+      | salt  | groceries | salt  | { aisle: 1, shelf: 5 } |
+    And I am anna
+    When I call ItemsAt with { list: groceries, aisle: 1, shelf: 4 }
+    Then output == [bread]
 ```
 """
 

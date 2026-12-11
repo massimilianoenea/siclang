@@ -2092,5 +2092,9 @@ def verify_backend(project: Path, ir: dict, backend, drivers: list[str] | None =
             out(f"  {s!r}")
         ex = example(ir, small, seed) if f.kind == "differs" else None
         if ex:
-            out("\nas an example for the spec (what the interpreter does):\n\n```yaml sic\n" + ex + "\n```")
+            import sic_gherkin
+            from ruamel.yaml import YAML
+            doc = YAML(typ="safe").load(ex)
+            out("\nas an example for the spec (what the interpreter does):\n\n```gherkin sic\n"
+                + sic_gherkin.feature("found by sic verify", [doc]) + "```")
     return 1 if bad else 0

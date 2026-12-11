@@ -10,7 +10,7 @@ its first driver: the shopping list's TypeScript one, the meeting rooms' Python 
 few cases change the backend instead of the UI: a login that refuses requests without a
 session, with and without the project's session hook, and a driver with no transport.
 
-Usage: uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python \\
+Usage: uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official \\
          python tests/check_screens_gate.py      (needs node, npm and Chromium for Playwright)
 """
 from __future__ import annotations
@@ -165,7 +165,7 @@ R = [
 
 def gate(project: Path) -> str:
     r = subprocess.run(["uv", "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with",
-                        "cel-python", "python", str(ROOT / "tools/sic.py"), "test", str(project), "--screens"],
+                        "cel-python", "--with", "gherkin-official", "python", str(ROOT / "tools/sic.py"), "test", str(project), "--screens"],
                        capture_output=True, text=True)
     return r.stdout + r.stderr
 

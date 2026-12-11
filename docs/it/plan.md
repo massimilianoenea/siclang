@@ -166,7 +166,8 @@ Citati a memoria dalla vecchia roadmap; contano per le lezioni, non per i dettag
   è ristretto.
 - **Gherkin e BDD:** gli esempi leggibili possono essere il contratto eseguibile, ma uno
   step significa quello che fa la sua step definition, quindi il significato resta nel
-  codice (D60).
+  codice (D60); SicLang ne prende la sintassi per gli esempi, con step fissi il cui
+  significato è il suo (D61).
 - **Haxe:** un linguaggio che compila in molti target esiste, ma resta codice.
 - **GitHub Spec Kit, Kiro, Tessl:** lo sviluppo guidato dalla specifica con i modelli è la
   direzione del settore.

@@ -1410,7 +1410,7 @@ def check_example(p: Project, c: Checker, doc):
     names: dict = {}
     c.given(doc.get("given") or [], names, ["given"])
     if "actor" in doc and names.get(doc["actor"]) != USER:
-        c.err("E0104", f"actor '{doc['actor']}' is not a User created in given", ["actor"])
+        c.err("E0104", f"`I am {doc['actor']}`: {doc['actor']} is not a User the Given steps create", ["actor"])
     env = {**names, "now": TIME}
     if "actor" in doc:
         env["me"] = USER
@@ -1439,7 +1439,7 @@ def check_example(p: Project, c: Checker, doc):
             if "output" in target.doc:
                 env["output"] = p.resolve(target.doc["output"])
             if target.kind in ("operation", "query") and target.doc.get("allow") != "anyone" and "actor" not in doc:
-                c.err("E0104", f"{name} needs an actor", ["when"])
+                c.err("E0104", f"{name} needs a caller: `Given I am <user>`", ["when"])
     then = doc["then"]
     if isinstance(then, dict):
         if target is not None and then["error"] not in possible_errors(target, p):

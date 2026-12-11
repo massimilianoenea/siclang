@@ -606,6 +606,23 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
 - **Scartate:** Gherkin come formato della specifica, con le step definition nel progetto:
   il significato tornerebbe nel codice, e con lui una fonte unica in meno.
 
+## D61 · Esempi e fixture si scrivono in Gherkin (11/12/2026)
+- **Scelta:** esempi e fixture si scrivono solo in blocchi ` ```gherkin sic `: uno
+  `Scenario` per esempio, uno `Scenario` con il tag `@fixture` per fixture, con un insieme
+  fisso di step che `sic` legge negli stessi esempi di prima
+  ([#96](https://github.com/massimilianoenea/siclang/issues/96)). Lo YAML tiene le
+  dichiarazioni; un esempio o una fixture in YAML è un errore (E0007). Gli step non hanno
+  step definition: il loro significato è quello di SicLang, come in D60.
+- **Perché:** misurato sui sei passi del benchmark, tre esecuzioni per braccio nello stesso
+  giro, l'agente ha speso circa il 13% in meno con gli esempi in Gherkin che con quelli in
+  YAML, ogni esecuzione sotto ogni esecuzione YAML, con gli stessi test superati; gli esempi
+  richiedono circa il 18% di token in meno per scriverli. Il costo è una dipendenza
+  (`gherkin-official`, il parser del progetto Cucumber) e una piccola grammatica di step.
+- **Scartate:** tenere lo YAML accanto a Gherkin: due modi di scrivere lo stesso esempio
+  sono una cosa in più da imparare e controllare. `Background`, `Rule` e `Scenario
+  Outline`: ogni esempio dice tutto ciò che gli serve, e una copia (`the scenario "..."`)
+  copre le varianti.
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.

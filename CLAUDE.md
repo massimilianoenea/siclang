@@ -94,7 +94,7 @@ only as documentation, and every line an agent writes is paid again at each turn
   `.claude/` or `CLAUDE.local.md`.
 - Prefer established libraries to code written from scratch.
 - Commands run with
-  `uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py <command> <project>`.
+  `uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py <command> <project>`.
 - The tests (all together: `python3 tests/run_all.py`): `tests/check_mutations.py`,
   `tests/check_screens.py`, `tests/check_screens_gate.py`, `tests/check_design.py`,
   `tests/check_distribution.py`, `tests/check_schedules.py`, `tests/check_autofix.py`,

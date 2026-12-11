@@ -59,7 +59,7 @@
 SIC_DEBUG=1 shows the traceback of an error.
 
 Run it through uv:
-  uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python \\
+  uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official \\
       python tools/sic.py test examples/shopping-list
 """
 

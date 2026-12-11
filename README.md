@@ -27,8 +27,9 @@ everything fits together, with diagrams.
 
 ## What a specification looks like
 
-A specification is Markdown: free prose, in any language, and ` ```yaml sic ` blocks in
-constrained YAML, with rules and conditions in [CEL](https://cel.dev).
+A specification is Markdown: free prose, in any language, ` ```yaml sic ` blocks in
+constrained YAML, with rules and conditions in [CEL](https://cel.dev), and the examples
+that prove them in ` ```gherkin sic ` blocks.
 
 ```yaml
 operation: AddItem
@@ -52,19 +53,17 @@ steps:
         as: added
         set: { list: input.list, name: input.name, quantity: input.quantity }
       - return: added
----
-example: adding an item already on the list increases its quantity
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk, quantity: 1 }
-actor: anna
-when:
-  call: AddItem
-  with: { list: groceries, name: Milk, quantity: 2 }
-then:
-  - expect: milk.quantity == 3
+```
+
+```gherkin
+Scenario: adding an item already on the list increases its quantity
+  Given the fixture home_list
+  And this Item exists:
+    | as   | list      | name | quantity |
+    | milk | groceries | milk | 1        |
+  And I am anna
+  When I call AddItem with { list: groceries, name: Milk, quantity: 2 }
+  Then milk.quantity == 3
 ```
 
 Every ambiguity is a compile error, every operation is a transaction, and every runtime

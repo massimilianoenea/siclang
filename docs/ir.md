@@ -10,7 +10,7 @@ code, and the oracle of the tests: every backend must behave like it on every ex
 ([`runtime.md`](runtime.md)).
 
 ```bash
-uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py ir examples/shopping-list
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py ir examples/shopping-list
 ```
 
 The file ends up in `<project>/.sic/ir.json` and is not committed: `sic` writes it again on every
@@ -187,7 +187,7 @@ to `page`, defaulting to `page`). The read of its final `return` has `"page": tr
 ## The reference interpreter
 
 ```bash
-uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py test examples/shopping-list
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py test examples/shopping-list
 ```
 
 It is slow and simple on purpose. What it does with values, transactions, reactions, ordering and

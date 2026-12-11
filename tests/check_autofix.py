@@ -49,7 +49,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-PYTHON = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "python"]
+PYTHON = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "--with", "gherkin-official", "python"]
 LOGIC = "OrderForShopping"
 ORDERING = "native/typescript/ordering.ts"
 APP_TS = "native/typescript/app.ts"

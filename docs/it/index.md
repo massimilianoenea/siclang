@@ -89,7 +89,7 @@ flowchart TB
 | Parte | Cosa contiene | Chi la scrive |
 | --- | --- | --- |
 | `project.yaml` | il manifest: il nome del progetto, la versione della grammatica, il fuso orario, il comando di build e i driver del backend, la cartella dell'interfaccia | l'AI |
-| `spec/` | la specifica: documenti Markdown, prosa nella lingua del progetto con dentro i blocchi `yaml sic` | l'AI |
+| `spec/` | la specifica: documenti Markdown, prosa nella lingua del progetto con dentro i blocchi `yaml sic` e `gherkin sic` | l'AI |
 | `ui/` | l'interfaccia, con lo stack che il progetto sceglie, e la sua mappa `ui/screens.yaml` | l'AI |
 | `native/<linguaggio>/` | il backend e tutto il resto che gira: trasporto, login, store, scheduler | l'AI |
 | `.sic/` | quello che scrive `sic`: la IR (la forma controllata della specifica), il canvas, le riproduzioni degli incidenti | `sic` |
@@ -159,34 +159,25 @@ blocco:
   fallisce, non viene scritto niente.
 
 Più avanti, lo stesso documento ha gli **esempi**: piccole storie con un titolo in
-linguaggio naturale, che sono anche i test. Questo dice che quattro invitati non entrano
+linguaggio naturale, scritte in Gherkin, che sono anche i test. Questo dice che quattro invitati non entrano
 nella Sala Rossa, che ha quattro posti:
 
-```yaml sic
-example: a room too small for the attendees
-given:
-  - fixture: agenda
-  - create: User
-    as: dario
-    set: { email: dario@example.com }
-  - create: User
-    as: elena
-    set: { email: elena@example.com }
-actor: anna
-when:
-  call: RequestBooking
-  with:
-    room: red
-    title: All hands
-    starts_at: "2026-01-03T09:00:00Z"
-    ends_at: "2026-01-03T10:00:00Z"
-    attendees: [bruno, carla, dario, elena]
-then:
-  error: room_too_small
+```gherkin sic
+Feature: Bookings
+
+  Scenario: a room too small for the attendees
+    Given the fixture agenda
+    And these User exist:
+      | as    | email             |
+      | dario | dario@example.com |
+      | elena | elena@example.com |
+    And I am anna
+    When I call RequestBooking with { room: red, title: "All hands", starts_at: 2026-01-03T09:00:00Z, ends_at: 2026-01-03T10:00:00Z, attendees: [bruno, carla, dario, elena] }
+    Then it fails with room_too_small
 ```
 
-I record di partenza (`given`), chi agisce (`actor`), la chiamata (`when`) e cosa deve
-valere dopo (`then`). Ogni ambiguità è un errore di compilazione, e ogni errore a runtime
+I record di partenza (`Given`), chi agisce (`I am`), la chiamata (`When`) e cosa deve
+valere dopo (`Then`). Ogni ambiguità è un errore di compilazione, e ogni errore a runtime
 porta alla riga della regola che l'ha sollevato. La specifica della lista della spesa,
 `examples/shopping-list`, è scritta allo stesso modo in inglese. La sintassi è in
 [Sintassi](syntax.md).
@@ -406,20 +397,22 @@ direttamente. Il costo è in fase di ottimizzazione ed è già sceso di circa il
 
 ## SicLang e Gherkin
 
-Gherkin (Cucumber, BDD) è il precedente più vicino: i suoi scenari hanno la stessa forma
-given, when, then degli esempi di SicLang. La differenza è dove sta il significato. Uno step
-Gherkin significa quello che fa la sua step definition, codice che scrive il team: gli
-scenari non girano prima che quel codice esista, e controllano solo ciò che è scritto. In
-SicLang le regole hanno un significato proprio, quello dell'interprete di riferimento:
+SicLang scrive i suoi esempi in Gherkin, la sintassi di Cucumber e del BDD: Scenario con
+Given, When e Then ([D61](decisions.md)). Agenti e team la conoscono già, e costa
+all'agente meno dello YAML che ha sostituito. Quello che SicLang non prende da Cucumber sono
+le step definition. In Cucumber uno step significa quello che fa la sua step definition,
+codice che scrive il team: gli scenari non girano prima che quel codice esista, e
+controllano solo ciò che è scritto. In SicLang gli step sono un insieme fisso, e le regole
+che provano hanno un significato proprio, quello dell'interprete di riferimento:
 `sic check` e `sic test` controllano la specifica prima che esista un backend, e
 `sic verify` aggiunge agli esempi le sessioni casuali. I soli esempi colgono circa l'80%
 delle regole sbagliate, con le sessioni casuali tutte. Il backend parla con il gate
 attraverso un contratto piccolo e fisso, quindi si può riscrivere in un altro linguaggio con
 la stessa specifica, mentre le step definition si riscrivono insieme al codice.
 
-Gherkin è uno standard diffuso, con strumenti in ogni linguaggio: per test di accettazione
-che un team legge, basta e costa meno. SicLang serve quando la specifica deve essere la
-fonte unica che controlla da sola qualunque backend ([D60](decisions.md)).
+Per test di accettazione che un team legge sopra codice che ha già, Cucumber basta e costa
+meno. SicLang serve quando la specifica deve essere la fonte unica che controlla da sola
+qualunque backend ([D60](decisions.md)).
 
 ## Provarlo
 

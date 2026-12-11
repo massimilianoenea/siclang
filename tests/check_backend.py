@@ -40,7 +40,7 @@ FAST = ["--sessions", "1", "--steps", "150", "--shrink-seconds", "10"]
 if "--inner" not in sys.argv:
     # the drivers run with this Python: the one uv gives, with the spec tools' libraries
     sys.exit(subprocess.run([UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with",
-                             "cel-python", "python", __file__, "--inner"]).returncode)
+                             "cel-python", "--with", "gherkin-official", "python", __file__, "--inner"]).returncode)
 
 PY = sys.executable
 REF = [PY, str(TOOLS / "sic_refdriver.py")]
@@ -189,8 +189,8 @@ def main() -> int:
                     backend({"memory": REF + [str(write(broken, tmp / "off-by-one.json"))]}))
         # one session, on a seed whose session reaches the edge (seed 0's does not)
         code, out = sic("verify", p, "--sessions", "1", "--shrink-seconds", "60", "--seed", "1")
-        expect("a failure shrinks across records", code, out, "spec/bookings.md:490  a room too small for the attendees",
-               "FAIL memory: random sessions", "3 requests reproduce it", "error: room_too_small")
+        expect("a failure shrinks across records", code, out, "spec/bookings.md:381  a room too small for the attendees",
+               "FAIL memory: random sessions", "3 requests reproduce it", "Then it fails with room_too_small")
 
         # the manifest and the commands
         p = project(tmp, "targets", FIXTURE, "targets:\n  app: typescript@0.2\n" + backend({"memory": REF}))

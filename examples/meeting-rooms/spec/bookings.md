@@ -286,423 +286,172 @@ steps:
 
 ## Esempi
 
-```yaml sic
-fixture: agenda
-given:
-  - fixture: office
-  - create: User
-    as: bruno
-    set: { email: bruno@example.com }
-  - create: User
-    as: carla
-    set: { email: carla@example.com }
----
-example: a request becomes a booking once confirmed, and is logged
-given:
-  - fixture: agenda
-  - create: Booking
-    as: standup
-    set:
-      room: blue
-      organizer: anna
-      title: Standup
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T09:30:00Z"
-      attendees: [bruno]
-actor: anna
-when:
-  call: ConfirmBooking
-  with: { booking: standup }
-then:
-  - expect: standup.state == "confirmed"
-  - expect: has(standup.confirmed_at)
-  - count: LogEntry
-    where: log_entry.booking == standup && log_entry.change == "confirmed"
-    equals: 1
----
-example: a room cannot hold two confirmed bookings at once
-given:
-  - fixture: agenda
-  - create: Booking
-    as: review
-    set:
-      room: blue
-      organizer: bruno
-      title: Review
-      starts_at: "2026-01-02T10:00:00Z"
-      ends_at: "2026-01-02T11:00:00Z"
-      attendees: []
-      state: confirmed
-  - create: Booking
-    as: planning
-    set:
-      room: blue
-      organizer: anna
-      title: Planning
-      starts_at: "2026-01-02T10:30:00Z"
-      ends_at: "2026-01-02T12:00:00Z"
-      attendees: []
-actor: anna
-when:
-  call: ConfirmBooking
-  with: { booking: planning }
-then:
-  error: room_busy
----
-example: a booking can start when another one in the same room ends
-given:
-  - fixture: agenda
-  - create: Booking
-    as: review
-    set:
-      room: blue
-      organizer: bruno
-      title: Review
-      starts_at: "2026-01-02T10:00:00Z"
-      ends_at: "2026-01-02T11:00:00Z"
-      attendees: []
-      state: confirmed
-  - create: Booking
-    as: planning
-    set:
-      room: blue
-      organizer: anna
-      title: Planning
-      starts_at: "2026-01-02T11:00:00Z"
-      ends_at: "2026-01-02T12:00:00Z"
-      attendees: []
-actor: anna
-when:
-  call: ConfirmBooking
-  with: { booking: planning }
-then:
-  - expect: planning.state == "confirmed"
----
-example: a booking can end when another one in the same room starts
-given:
-  - fixture: agenda
-  - create: Booking
-    as: review
-    set:
-      room: blue
-      organizer: bruno
-      title: Review
-      starts_at: "2026-01-02T10:00:00Z"
-      ends_at: "2026-01-02T11:00:00Z"
-      attendees: []
-      state: confirmed
-  - create: Booking
-    as: standup
-    set:
-      room: blue
-      organizer: anna
-      title: Standup
-      starts_at: "2026-01-02T09:30:00Z"
-      ends_at: "2026-01-02T10:00:00Z"
-      attendees: []
-actor: anna
-when:
-  call: ConfirmBooking
-  with: { booking: standup }
-then:
-  - expect: standup.state == "confirmed"
----
-example: a request can be extended within eight hours
-given:
-  - fixture: agenda
-  - create: Booking
-    as: workshop
-    set:
-      room: blue
-      organizer: anna
-      title: Workshop
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T15:00:00Z"
-      attendees: []
-actor: anna
-when:
-  call: ExtendBooking
-  with: { booking: workshop, by: 90 minutes }
-then:
-  - expect: workshop.ends_at == workshop.starts_at + minutes(450)
----
-example: a request can be extended to exactly eight hours
-like: a request can be extended within eight hours
-with: { by: 2 hours }
-then:
-  - expect: workshop.ends_at == workshop.starts_at + hours(8)
----
-example: a request cannot be extended beyond eight hours
-like: a request can be extended within eight hours
-with: { by: 3 hours }
-then:
-  error: bad_interval
----
-example: requests move to another room, confirmed bookings stay
-given:
-  - fixture: agenda
-  - create: Booking
-    as: standup
-    set:
-      room: blue
-      organizer: anna
-      title: Standup
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T09:30:00Z"
-      attendees: []
-  - create: Booking
-    as: review
-    set:
-      room: blue
-      organizer: bruno
-      title: Review
-      starts_at: "2026-01-02T10:00:00Z"
-      ends_at: "2026-01-02T11:00:00Z"
-      attendees: []
-      state: confirmed
-actor: anna
-when:
-  call: MoveRequests
-  with: { from_room: blue, to_room: red }
-then:
-  - expect: standup.room == red && standup.title == "Standup (spostata)"
-  - expect: review.room == blue && review.title == "Review"
----
-example: only the organizer confirms
-given:
-  - fixture: agenda
-  - create: Booking
-    as: standup
-    set:
-      room: blue
-      organizer: anna
-      title: Standup
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T09:30:00Z"
-      attendees: [bruno]
-actor: bruno
-when:
-  call: ConfirmBooking
-  with: { booking: standup }
-then:
-  error: forbidden
----
-example: a room too small for the attendees
-given:
-  - fixture: agenda
-  - create: User
-    as: dario
-    set: { email: dario@example.com }
-  - create: User
-    as: elena
-    set: { email: elena@example.com }
-actor: anna
-when:
-  call: RequestBooking
-  with:
-    room: red
-    title: All hands
-    starts_at: "2026-01-03T09:00:00Z"
-    ends_at: "2026-01-03T10:00:00Z"
-    attendees: [bruno, carla, dario, elena]
-then:
-  error: room_too_small
----
-example: a room's bookings, the latest confirmed first and the unconfirmed last
-given:
-  - fixture: agenda
-  - create: Booking
-    as: standup
-    set:
-      room: blue
-      organizer: anna
-      title: Standup
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T09:30:00Z"
-      attendees: []
-  - create: Booking
-    as: review
-    set:
-      room: blue
-      organizer: bruno
-      title: Review
-      starts_at: "2026-01-02T10:00:00Z"
-      ends_at: "2026-01-02T11:00:00Z"
-      attendees: []
-      state: confirmed
-      confirmed_at: "2025-12-30T08:00:00Z"
-  - create: Booking
-    as: planning
-    set:
-      room: blue
-      organizer: anna
-      title: Planning
-      starts_at: "2026-01-02T14:00:00Z"
-      ends_at: "2026-01-02T15:00:00Z"
-      attendees: []
-      state: confirmed
-      confirmed_at: "2025-12-31T08:00:00Z"
-actor: anna
-when:
-  call: RoomBookings
-  with: { room: blue }
-then:
-  - expect: output == [planning, review, standup]
----
-example: a room with bookings cannot be deleted
-given:
-  - fixture: agenda
-  - create: Booking
-    as: standup
-    set:
-      room: blue
-      organizer: anna
-      title: Standup
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T09:30:00Z"
-      attendees: []
-actor: anna
-when:
-  call: DeleteRoom
-  with: { record: blue }
-then:
-  error: restricted
----
-example: the agenda shows confirmed bookings where I take part
-given:
-  - fixture: agenda
-  - create: Booking
-    as: late
-    set:
-      room: red
-      organizer: bruno
-      title: Retro
-      starts_at: "2026-01-02T16:00:00Z"
-      ends_at: "2026-01-02T17:00:00Z"
-      attendees: [anna]
-      state: confirmed
-  - create: Booking
-    as: early
-    set:
-      room: blue
-      organizer: anna
-      title: Standup
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T09:30:00Z"
-      attendees: []
-      state: confirmed
-  - create: Booking
-    as: other
-    set:
-      room: red
-      organizer: bruno
-      title: Interview
-      starts_at: "2026-01-02T11:00:00Z"
-      ends_at: "2026-01-02T12:00:00Z"
-      attendees: [carla]
-      state: confirmed
-actor: anna
-when:
-  call: MyAgenda
-  with: { from: "2026-01-02T00:00:00Z" }
-then:
-  - expect: output == [early, late]
----
-example: in the agenda, bookings that start together are in order of title
-given:
-  - fixture: agenda
-  - create: Booking
-    as: retro
-    set:
-      room: red
-      organizer: anna
-      title: Retro
-      starts_at: "2026-01-02T16:00:00Z"
-      ends_at: "2026-01-02T17:00:00Z"
-      attendees: []
-      state: confirmed
-  - create: Booking
-    as: budget
-    set:
-      room: blue
-      organizer: bruno
-      title: Budget
-      starts_at: "2026-01-02T16:00:00Z"
-      ends_at: "2026-01-02T16:30:00Z"
-      attendees: [anna]
-      state: confirmed
-actor: anna
-when:
-  call: MyAgenda
-  with: { from: "2026-01-02T00:00:00Z" }
-then:
-  - expect: output == [budget, retro]
----
-example: the agenda leaves out a booking that ends exactly when it starts
-given:
-  - fixture: agenda
-  - create: Booking
-    as: standup
-    set:
-      room: blue
-      organizer: anna
-      title: Standup
-      starts_at: "2026-01-02T09:00:00Z"
-      ends_at: "2026-01-02T09:30:00Z"
-      attendees: []
-      state: confirmed
-  - create: Booking
-    as: review
-    set:
-      room: blue
-      organizer: anna
-      title: Review
-      starts_at: "2026-01-02T09:30:00Z"
-      ends_at: "2026-01-02T10:00:00Z"
-      attendees: []
-      state: confirmed
-actor: anna
-when:
-  call: MyAgenda
-  with: { from: "2026-01-02T09:30:00Z" }
-then:
-  - expect: output == [review]
----
-example: my colleagues are the others, by email
-given:
-  - fixture: agenda
-actor: bruno
-when:
-  call: Colleagues
-then:
-  - expect: output == [anna, carla]
----
-example: old requests are dropped, recent ones stay
-given:
-  - fixture: agenda
-  - create: Booking
-    as: old
-    set:
-      room: blue
-      organizer: anna
-      title: Old
-      starts_at: "2026-01-01T09:00:00Z"
-      ends_at: "2026-01-01T10:00:00Z"
-      attendees: []
-  - create: Booking
-    as: recent
-    set:
-      room: blue
-      organizer: anna
-      title: Recent
-      starts_at: "2026-01-08T09:00:00Z"
-      ends_at: "2026-01-08T10:00:00Z"
-      attendees: []
-now: "2026-01-09T00:00:00Z"
-when:
-  schedule: ExpireRequests
-then:
-  - none: Booking
-    where: booking == old
-  - expect: recent.state == "expired"
+```gherkin sic
+Feature: Bookings
+
+  @fixture
+  Scenario: agenda
+    Given the fixture office
+    And these User exist:
+      | as    | email             |
+      | bruno | bruno@example.com |
+      | carla | carla@example.com |
+
+  Scenario: a request becomes a booking once confirmed, and is logged
+    Given the fixture agenda
+    And this Booking exists:
+      | as      | room | organizer | title   | starts_at            | ends_at              | attendees |
+      | standup | blue | anna      | Standup | 2026-01-02T09:00:00Z | 2026-01-02T09:30:00Z | [bruno]   |
+    And I am anna
+    When I call ConfirmBooking with { booking: standup }
+    Then standup.state == "confirmed"
+    And has(standup.confirmed_at)
+    And there is 1 LogEntry where log_entry.booking == standup && log_entry.change == "confirmed"
+
+  Scenario: a room cannot hold two confirmed bookings at once
+    Given the fixture agenda
+    And these Booking exist:
+      | as       | room | organizer | title    | starts_at            | ends_at              | attendees | state     |
+      | review   | blue | bruno     | Review   | 2026-01-02T10:00:00Z | 2026-01-02T11:00:00Z | []        | confirmed |
+      | planning | blue | anna      | Planning | 2026-01-02T10:30:00Z | 2026-01-02T12:00:00Z | []        |           |
+    And I am anna
+    When I call ConfirmBooking with { booking: planning }
+    Then it fails with room_busy
+
+  Scenario: a booking can start when another one in the same room ends
+    Given the fixture agenda
+    And these Booking exist:
+      | as       | room | organizer | title    | starts_at            | ends_at              | attendees | state     |
+      | review   | blue | bruno     | Review   | 2026-01-02T10:00:00Z | 2026-01-02T11:00:00Z | []        | confirmed |
+      | planning | blue | anna      | Planning | 2026-01-02T11:00:00Z | 2026-01-02T12:00:00Z | []        |           |
+    And I am anna
+    When I call ConfirmBooking with { booking: planning }
+    Then planning.state == "confirmed"
+
+  Scenario: a booking can end when another one in the same room starts
+    Given the fixture agenda
+    And these Booking exist:
+      | as      | room | organizer | title   | starts_at            | ends_at              | attendees | state     |
+      | review  | blue | bruno     | Review  | 2026-01-02T10:00:00Z | 2026-01-02T11:00:00Z | []        | confirmed |
+      | standup | blue | anna      | Standup | 2026-01-02T09:30:00Z | 2026-01-02T10:00:00Z | []        |           |
+    And I am anna
+    When I call ConfirmBooking with { booking: standup }
+    Then standup.state == "confirmed"
+
+  Scenario: a request can be extended within eight hours
+    Given the fixture agenda
+    And this Booking exists:
+      | as       | room | organizer | title    | starts_at            | ends_at              | attendees |
+      | workshop | blue | anna      | Workshop | 2026-01-02T09:00:00Z | 2026-01-02T15:00:00Z | []        |
+    And I am anna
+    When I call ExtendBooking with { booking: workshop, by: "90 minutes" }
+    Then workshop.ends_at == workshop.starts_at + minutes(450)
+
+  Scenario: a request can be extended to exactly eight hours
+    Given the scenario "a request can be extended within eight hours"
+    When it is called with { by: "2 hours" }
+    Then workshop.ends_at == workshop.starts_at + hours(8)
+
+  Scenario: a request cannot be extended beyond eight hours
+    Given the scenario "a request can be extended within eight hours"
+    When it is called with { by: "3 hours" }
+    Then it fails with bad_interval
+
+  Scenario: requests move to another room, confirmed bookings stay
+    Given the fixture agenda
+    And these Booking exist:
+      | as      | room | organizer | title   | starts_at            | ends_at              | attendees | state     |
+      | standup | blue | anna      | Standup | 2026-01-02T09:00:00Z | 2026-01-02T09:30:00Z | []        |           |
+      | review  | blue | bruno     | Review  | 2026-01-02T10:00:00Z | 2026-01-02T11:00:00Z | []        | confirmed |
+    And I am anna
+    When I call MoveRequests with { from_room: blue, to_room: red }
+    Then standup.room == red && standup.title == "Standup (spostata)"
+    And review.room == blue && review.title == "Review"
+
+  Scenario: only the organizer confirms
+    Given the fixture agenda
+    And this Booking exists:
+      | as      | room | organizer | title   | starts_at            | ends_at              | attendees |
+      | standup | blue | anna      | Standup | 2026-01-02T09:00:00Z | 2026-01-02T09:30:00Z | [bruno]   |
+    And I am bruno
+    When I call ConfirmBooking with { booking: standup }
+    Then it fails with forbidden
+
+  Scenario: a room too small for the attendees
+    Given the fixture agenda
+    And these User exist:
+      | as    | email             |
+      | dario | dario@example.com |
+      | elena | elena@example.com |
+    And I am anna
+    When I call RequestBooking with { room: red, title: "All hands", starts_at: 2026-01-03T09:00:00Z, ends_at: 2026-01-03T10:00:00Z, attendees: [bruno, carla, dario, elena] }
+    Then it fails with room_too_small
+
+  Scenario: a room's bookings, the latest confirmed first and the unconfirmed last
+    Given the fixture agenda
+    And these Booking exist:
+      | as       | room | organizer | title    | starts_at            | ends_at              | attendees | state     | confirmed_at         |
+      | standup  | blue | anna      | Standup  | 2026-01-02T09:00:00Z | 2026-01-02T09:30:00Z | []        |           |                      |
+      | review   | blue | bruno     | Review   | 2026-01-02T10:00:00Z | 2026-01-02T11:00:00Z | []        | confirmed | 2025-12-30T08:00:00Z |
+      | planning | blue | anna      | Planning | 2026-01-02T14:00:00Z | 2026-01-02T15:00:00Z | []        | confirmed | 2025-12-31T08:00:00Z |
+    And I am anna
+    When I call RoomBookings with { room: blue }
+    Then output == [planning, review, standup]
+
+  Scenario: a room with bookings cannot be deleted
+    Given the fixture agenda
+    And this Booking exists:
+      | as      | room | organizer | title   | starts_at            | ends_at              | attendees |
+      | standup | blue | anna      | Standup | 2026-01-02T09:00:00Z | 2026-01-02T09:30:00Z | []        |
+    And I am anna
+    When I call DeleteRoom with { record: blue }
+    Then it fails with restricted
+
+  Scenario: the agenda shows confirmed bookings where I take part
+    Given the fixture agenda
+    And these Booking exist:
+      | as    | room | organizer | title     | starts_at            | ends_at              | attendees | state     |
+      | late  | red  | bruno     | Retro     | 2026-01-02T16:00:00Z | 2026-01-02T17:00:00Z | [anna]    | confirmed |
+      | early | blue | anna      | Standup   | 2026-01-02T09:00:00Z | 2026-01-02T09:30:00Z | []        | confirmed |
+      | other | red  | bruno     | Interview | 2026-01-02T11:00:00Z | 2026-01-02T12:00:00Z | [carla]   | confirmed |
+    And I am anna
+    When I call MyAgenda with { from: 2026-01-02T00:00:00Z }
+    Then output == [early, late]
+
+  Scenario: in the agenda, bookings that start together are in order of title
+    Given the fixture agenda
+    And these Booking exist:
+      | as     | room | organizer | title  | starts_at            | ends_at              | attendees | state     |
+      | retro  | red  | anna      | Retro  | 2026-01-02T16:00:00Z | 2026-01-02T17:00:00Z | []        | confirmed |
+      | budget | blue | bruno     | Budget | 2026-01-02T16:00:00Z | 2026-01-02T16:30:00Z | [anna]    | confirmed |
+    And I am anna
+    When I call MyAgenda with { from: 2026-01-02T00:00:00Z }
+    Then output == [budget, retro]
+
+  Scenario: the agenda leaves out a booking that ends exactly when it starts
+    Given the fixture agenda
+    And these Booking exist:
+      | as      | room | organizer | title   | starts_at            | ends_at              | attendees | state     |
+      | standup | blue | anna      | Standup | 2026-01-02T09:00:00Z | 2026-01-02T09:30:00Z | []        | confirmed |
+      | review  | blue | anna      | Review  | 2026-01-02T09:30:00Z | 2026-01-02T10:00:00Z | []        | confirmed |
+    And I am anna
+    When I call MyAgenda with { from: 2026-01-02T09:30:00Z }
+    Then output == [review]
+
+  Scenario: my colleagues are the others, by email
+    Given the fixture agenda
+    And I am bruno
+    When I call Colleagues
+    Then output == [anna, carla]
+
+  Scenario: old requests are dropped, recent ones stay
+    Given the fixture agenda
+    And these Booking exist:
+      | as     | room | organizer | title  | starts_at            | ends_at              | attendees |
+      | old    | blue | anna      | Old    | 2026-01-01T09:00:00Z | 2026-01-01T10:00:00Z | []        |
+      | recent | blue | anna      | Recent | 2026-01-08T09:00:00Z | 2026-01-08T10:00:00Z | []        |
+    And it is 2026-01-09T00:00:00Z
+    When the schedule ExpireRequests runs
+    Then no Booking exists where booking == old
+    And recent.state == "expired"
 ```

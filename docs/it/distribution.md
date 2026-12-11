@@ -34,7 +34,7 @@ Per lavorare su `sic` stesso, si usa invece da una copia del repository:
 
 ```bash
 git clone https://github.com/massimilianoenea/siclang && cd siclang
-alias sic='uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py'
+alias sic='uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py'
 ```
 
 `sic` gira su **macOS e Linux** (anche dentro WSL), con Python 3.11 o più recente. Windows non

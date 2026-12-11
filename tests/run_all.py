@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-PY = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "python"]
+PY = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "--with", "gherkin-official", "python"]
 
 # Minutes each takes in CI (4 cores), to split them into groups of about the same length:
 # measured locally (December 2026) and scaled by 1.5, as the screens' gate is in CI.

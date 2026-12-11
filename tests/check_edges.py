@@ -40,7 +40,7 @@ UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
 
 if "--inner" not in sys.argv:
     sys.exit(subprocess.run([UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with",
-                             "cel-python", "python", __file__, "--inner"]).returncode)
+                             "cel-python", "--with", "gherkin-official", "python", __file__, "--inner"]).returncode)
 
 sys.path.insert(0, str(TOOLS))
 import sic_edges  # noqa: E402

@@ -19,11 +19,11 @@ M = [
  ("lists.md", "item.state == \"bought\"", "item.state == \"boughtt\"", "E0241"),
  ("lists.md", "apply: buy", "apply: purchase", "E0241"),
  ("households.md", "require: user != null", "require: true", "E0221"),
- ("lists.md", "error: invalid_transition", "error: already_bought", "E0251"),
+ ("lists.md", "it fails with invalid_transition", "it fails with already_bought", "E0251"),
  ("lists.md", "quantity: existing.quantity + input.quantity", "quantity: input.name", "E0210"),
  ("lists.md", "          list: input.list\n          name: input.name\n", "          list: input.list\n", "E0208"),
  ("households.md", "expr: me in household.members", "expr: me in household.member", "E0103"),
- ("lists.md", "household: home }", "household: house }", "E0104"),
+ ("lists.md", "| Groceries | home      |", "| Groceries | house     |", "E0104"),
  ("lists.md", "clear: [bought_at]", "clear: [name]", "E0209"),
  ("ordering.md", "same_elements(output", "same_elementz(output", "E0105"),
  ("ordering.md", "location: ProductLocator.locate(event.item.name)", "quantity: 2", "W0108"),
@@ -44,7 +44,7 @@ M = [
  ("lists.md", "every: day\nat: \"03:00\"", "every: 2 hours\nat: \"03:00\"", "E0271"),
  ("lists.md", "at: \"03:00\"", "at: \"24:00\"", "E0271"),
  ("lists.md", "page: 20\nallow: authenticated", "page: 20\ninput:\n  after: Text\nallow: authenticated", "E0107"),
- ("households.md", "actor: anna\nwhen:\n  call: CreateHousehold", "when:\n  call: CreateHousehold", "E0104"),
+ ("households.md", "    And I am anna\n    When I call CreateHousehold", "    When I call CreateHousehold", "E0104"),
  ("ordering.md", "OrderForShopping(to_buy)", "OrderForShopping(to_buy, 1)", "E0106"),
  ("ordering.md", "  tie_break: >-\n    consecutive(output).all(p,\n      p.a.location != p.b.location || p.a.name <= p.b.name)\n", "", "E0412"),
  ("ordering.md", "      || p.a.location.aisle != p.b.location.aisle\n", "", "E0413"),
@@ -55,12 +55,17 @@ M = [
  ("households.md", "steps:\n  - create: Household\n    as: household\n    set:\n      name: input.name\n      members: [me]",
   "steps:\n  - create: User\n    as: friend\n    set: { email: input.name }\n  - create: Household\n    as: household\n    set:\n      name: input.name\n      members: [me]", "E0216"),
  ("lists.md", "item.bought_at < now - days(7)", "item.bought_at < item.quantity", "E0210"),
- ("households.md", "with: { name: Home }", "with: { name: Home, Smith }", "E0001"),
- ("households.md", "  call: InviteMember\n  with: { household: home, email: nobody@example.com }", "  call: CreateHousehold\n  with: { name: Other }", "W0111"),
+ ("households.md", "with { name: Home }", "with { name: Home, Smith }", "E0001"),
+ ("households.md", "I call InviteMember with { household: home, email: nobody@example.com }", "I call CreateHousehold with { name: Other }", "W0111"),
+ # examples and fixtures are Gherkin (D61): not in a yaml block, and only the steps there are
+ ("households.md", "```gherkin sic\nFeature: Households\n", "```yaml sic\nexample: in YAML\nwhen: { call: CreateHousehold, with: { name: x } }\nthen: { error: forbidden }\n```\n\n```gherkin sic\nFeature: Households\n", "E0007"),
+ ("households.md", "    When I call CreateHousehold", "    When I make CreateHousehold", "E0008"),
+ ("lists.md", "  @fixture\n  Scenario: home_list\n", "  @fixture\n  Scenario: home_list\n    Given I am anna\n", "E0008"),
+ ("lists.md", "  Scenario: an item cannot be bought twice\n", "  Scenario Outline: an item cannot be bought twice\n", "E0008"),
  # `like`: an example copies another (E0112)
- ("lists.md", "---\nexample: an item cannot be bought twice\n", "---\nexample: copy\nlike: no such example\n---\nexample: an item cannot be bought twice\n", "E0112"),
- ("lists.md", "---\nexample: an item cannot be bought twice\n", "---\nexample: one\nlike: two\n---\nexample: two\nlike: one\n---\nexample: an item cannot be bought twice\n", "E0112"),
- ("lists.md", "---\nexample: an item cannot be bought twice\n", "---\nexample: copy\nwith: { quantity: 5 }\nactor: anna\nwhen: { call: AddItem, with: { list: groceries, name: x } }\nthen: { error: forbidden }\n---\nexample: an item cannot be bought twice\n", "E0112"),
+ ("lists.md", "  Scenario: an item cannot be bought twice\n", "  Scenario: copy\n    Given the scenario \"no such example\"\n\n" + "  Scenario: an item cannot be bought twice\n", "E0112"),
+ ("lists.md", "  Scenario: an item cannot be bought twice\n", "  Scenario: one\n    Given the scenario \"two\"\n\n  Scenario: two\n    Given the scenario \"one\"\n\n" + "  Scenario: an item cannot be bought twice\n", "E0112"),
+ ("lists.md", "  Scenario: an item cannot be bought twice\n", "  Scenario: copy\n    Given I am anna\n    When I call AddItem with { list: groceries, name: x }\n    And it is called with { quantity: 5 }\n    Then it fails with forbidden\n\n" + "  Scenario: an item cannot be bought twice\n", "E0112"),
 ]
 # Behaviour changes: (file, old, new, text expected in a FAIL of `sic.py test`).
 B = [
@@ -73,10 +78,10 @@ B = [
  ("ordering.md", "|| p.a.location.aisle <= p.b.location.aisle)", "|| p.a.location.aisle >= p.b.location.aisle)", "expect output == [pasta, bread, salt, milk, candles] is false"),
  ("ordering.md", "? p.a.location.shelf <= p.b.location.shelf\n          : p.a.location.shelf >= p.b.location.shelf", "? p.a.location.shelf >= p.b.location.shelf\n          : p.a.location.shelf <= p.b.location.shelf", "is false"),
  # a `like` example runs with the other's call and its own `with`, and fails on its own
- ("lists.md", "---\nexample: an item cannot be bought twice\n", "---\nexample: adding five more\nlike: adding an item already on the list increases its quantity\nwith: { quantity: 5 }\nthen:\n  - expect: milk.quantity == 7\n---\nexample: an item cannot be bought twice\n", "expect milk.quantity == 7 is false"),
+ ("lists.md", "  Scenario: an item cannot be bought twice\n", "  Scenario: adding five more\n    Given the scenario \"adding an item already on the list increases its quantity\"\n    When it is called with { quantity: 5 }\n    Then milk.quantity == 7\n\n" + "  Scenario: an item cannot be bought twice\n", "expect milk.quantity == 7 is false"),
 ]
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-run = lambda cmd, d: subprocess.run([UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "python", str(ROOT/"tools/sic.py"), cmd, d], capture_output=True, text=True).stdout
+run = lambda cmd, d: subprocess.run([UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "--with", "gherkin-official", "python", str(ROOT/"tools/sic.py"), cmd, d], capture_output=True, text=True).stdout
 
 
 def mutated(f, old, new):

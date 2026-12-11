@@ -85,51 +85,35 @@ steps:
 
 ## Examples
 
-```yaml sic
-example: items follow the serpentine path, unknown items last
-given:
-  - fixture: home_list
-  - create: Item
-    as: bread
-    set: { list: groceries, name: bread, location: { aisle: 1, shelf: 5 } }
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk, location: { aisle: 2, shelf: 1 } }
-  - create: Item
-    as: pasta
-    set: { list: groceries, name: pasta, location: { aisle: 1, shelf: 2 } }
-  - create: Item
-    as: salt
-    set: { list: groceries, name: salt, location: { aisle: 2, shelf: 8 } }
-  - create: Item
-    as: candles
-    set: { list: groceries, name: candles }
-when:
-  call: OrderForShopping
-  with: { items: [bread, milk, pasta, salt, candles] }
-then:
-  - expect: output == [pasta, bread, salt, milk, candles]
+```gherkin sic
+Feature: Ordering
+
+  Scenario: items follow the serpentine path, unknown items last
+    Given the fixture home_list
+    And these Item exist:
+      | as      | list      | name    | location               |
+      | bread   | groceries | bread   | { aisle: 1, shelf: 5 } |
+      | milk    | groceries | milk    | { aisle: 2, shelf: 1 } |
+      | pasta   | groceries | pasta   | { aisle: 1, shelf: 2 } |
+      | salt    | groceries | salt    | { aisle: 2, shelf: 8 } |
+      | candles | groceries | candles |                        |
+    When I call OrderForShopping with { items: [bread, milk, pasta, salt, candles] }
+    Then output == [pasta, bread, salt, milk, candles]
 ```
 
 The route of a list follows the aisles and leaves out what has already been picked up.
 
-```yaml sic
-example: the route of a list leaves out what is bought
-given:
-  - fixture: home_list
-  - create: Item
-    as: bread
-    set: { list: groceries, name: bread, location: { aisle: 1, shelf: 5 } }
-  - create: Item
-    as: pasta
-    set: { list: groceries, name: pasta, location: { aisle: 1, shelf: 2 } }
-  - create: Item
-    as: tea
-    set: { list: groceries, name: tea, state: bought, bought_at: "2026-12-01T10:00:00Z" }
-actor: anna
-when:
-  call: ShoppingRoute
-  with: { list: groceries }
-then:
-  - expect: output == [pasta, bread]
+```gherkin sic
+Feature: Ordering
+
+  Scenario: the route of a list leaves out what is bought
+    Given the fixture home_list
+    And these Item exist:
+      | as    | list      | name  | location               | state  | bought_at            |
+      | bread | groceries | bread | { aisle: 1, shelf: 5 } |        |                      |
+      | pasta | groceries | pasta | { aisle: 1, shelf: 2 } |        |                      |
+      | tea   | groceries | tea   |                        | bought | 2026-12-01T10:00:00Z |
+    And I am anna
+    When I call ShoppingRoute with { list: groceries }
+    Then output == [pasta, bread]
 ```
