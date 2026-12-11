@@ -11,7 +11,7 @@ sends the drivers and the reference interpreter the same requests and compares a
 data. It knows nothing of the project: it derives everything from the IR.
 
 ```bash
-uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py verify examples/shopping-list
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py verify examples/shopping-list
 ```
 
 ```text
@@ -190,23 +190,20 @@ run makes, so a record the failure does not need never stays only to keep an id.
 sequence is initial records plus one request, it also prints it as a specification example,
 with the interpreter's result:
 
-```yaml
-example: found by sic verify (seed 0)
-given:
-  - create: User
-    as: user_1
-    set: { email: anna@example.com }
-  - create: Household
-    as: household_2
-    set: { name: Home, members: [user_1] }
-actor: user_1
-now: "2026-01-03T10:00:00.000Z"
-when:
-  call: CreateShoppingList
-  with: { name: Groceries, household: household_2 }
-then:
-  - count: ShoppingList
-    equals: 1
+```gherkin
+Feature: found by sic verify
+
+  Scenario: found by sic verify (seed 0)
+    Given this User exists:
+      | as     | email            |
+      | user_1 | anna@example.com |
+    And this Household exists:
+      | as          | name | members  |
+      | household_2 | Home | [user_1] |
+    And I am user_1
+    And it is 2026-01-03T10:00:00.000Z
+    When I call CreateShoppingList with { name: Groceries, household: household_2 }
+    Then there is 1 ShoppingList
 ```
 
 Added to the specification, it becomes an example that every run checks: every incident
@@ -227,7 +224,7 @@ states them.
 `sic verify --mutants` measures it on a project's own specification, with no backend:
 
 ```bash
-uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py verify examples/meeting-rooms --mutants
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py verify examples/meeting-rooms --mutants
 ```
 
 ```text

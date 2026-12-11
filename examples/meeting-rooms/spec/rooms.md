@@ -72,49 +72,35 @@ steps:
 
 ## Esempi
 
-```yaml sic
-fixture: office
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: Room
-    as: blue
-    set: { name: Sala Blu, floor: first, capacity: 8, price_per_hour: 30 }
-  - create: Room
-    as: red
-    set: { name: Sala Rossa, floor: ground, capacity: 4, price_per_hour: 12.5 }
-  - create: Room
-    as: attic
-    set: { name: Soffitta, floor: second, capacity: 2, price_per_hour: 12.5, active: false }
----
-example: rooms within a budget, the dearest first
-given:
-  - fixture: office
-actor: anna
-when:
-  call: RoomsWithin
-  with: { max_price: 40 }
-then:
-  - expect: output == [blue, red]
----
-example: a floor narrows the search
-given:
-  - fixture: office
-actor: anna
-when:
-  call: RoomsWithin
-  with: { max_price: 40, floor: ground }
-then:
-  - expect: output == [red]
----
-example: two rooms cannot share a name
-given:
-  - fixture: office
-actor: anna
-when:
-  call: CreateRoom
-  with: { name: sala blu, floor: ground, capacity: 3, price_per_hour: 5 }
-then:
-  error: conflict
+```gherkin sic
+Feature: Rooms
+
+  @fixture
+  Scenario: office
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And these Room exist:
+      | as    | name         | floor  | capacity | price_per_hour | active |
+      | blue  | "Sala Blu"   | first  | 8        | 30             |        |
+      | red   | "Sala Rossa" | ground | 4        | 12.5           |        |
+      | attic | Soffitta     | second | 2        | 12.5           | false  |
+
+  Scenario: rooms within a budget, the dearest first
+    Given the fixture office
+    And I am anna
+    When I call RoomsWithin with { max_price: 40 }
+    Then output == [blue, red]
+
+  Scenario: a floor narrows the search
+    Given the fixture office
+    And I am anna
+    When I call RoomsWithin with { max_price: 40, floor: ground }
+    Then output == [red]
+
+  Scenario: two rooms cannot share a name
+    Given the fixture office
+    And I am anna
+    When I call CreateRoom with { name: "sala blu", floor: ground, capacity: 3, price_per_hour: 5 }
+    Then it fails with conflict
 ```

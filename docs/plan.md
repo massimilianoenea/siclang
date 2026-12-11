@@ -169,7 +169,8 @@ Cited from memory from the old roadmap; they matter for the lessons, not for the
 - **OpenAPI, TypeSpec, Smithy, Protobuf:** multiple languages work well when the domain is
   narrow.
 - **Gherkin and BDD:** readable examples can be the executable contract, but a step means
-  what its step definition does, so the meaning stays in the code (D60).
+  what its step definition does, so the meaning stays in the code (D60); SicLang takes its
+  syntax for the examples, with fixed steps whose meaning is its own (D61).
 - **Haxe:** a language that compiles to many targets exists, but it is still code.
 - **GitHub Spec Kit, Kiro, Tessl:** specification-driven development with models is the
   direction of the industry.

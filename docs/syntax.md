@@ -24,13 +24,14 @@ fixed by [`sic.schema.json`](https://github.com/massimilianoenea/siclang/blob/ma
    it stops and asks (see [Compiler checks](#compiler-checks)).
 4. **Every operation is a transaction.** Either it succeeds entirely, or it changes nothing.
 5. **The context is explicit.** The current user (`me`) and the current time (`now`) are
-   inputs of the operation, not hidden reads: in examples they are fixed with `actor` and
-   `now`.
+   inputs of the operation, not hidden reads: in examples they are fixed with `I am` and
+   `it is`.
 
 ## Files and blocks
 
 A specification is a set of Markdown files in `spec/`, written and read by agents (D59).
-The compiler reads only the blocks fenced with ` ```yaml sic `. Prose outside them is
+The compiler reads only the blocks fenced with ` ```yaml sic ` (declarations) and
+` ```gherkin sic ` (examples and fixtures). Prose outside them is
 optional: a line where the YAML cannot carry the intent of a rule, in the language declared
 in the manifest (`docs_language`), never a restatement of the YAML.
 
@@ -154,8 +155,8 @@ values: [pieces, kg, liters]
 | `schedule` | a scheduled task |
 | `logic` | free logic, described by guarantees |
 | `integration` | an external service, and what happens when it does not respond |
-| `fixture` | reusable test data |
-| `example` | a test case: data, action, expected result |
+| `fixture` | reusable test data, a Gherkin `@fixture` Scenario |
+| `example` | a test case: data, action, expected result, a Gherkin Scenario |
 
 ### `entity`
 
@@ -482,62 +483,72 @@ Actions are called like functions, with the arguments in the order of `input`:
 in `native/` ([`native.md`](native.md)): how long to wait for it before
 considering it failed is also its choice.
 
-### `fixture` and `example`
+### Examples and fixtures
 
-```yaml sic
-fixture: home_list
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: Household
-    as: home
-    set: { name: Home, members: [anna] }
----
-example: adding an item already on the list increases its quantity
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk, quantity: 1 }
-actor: anna
-when:
-  call: AddItem
-  with: { list: groceries, name: Milk, quantity: 2 }
-then:
-  - expect: milk.quantity == 3
-  - count: Item
-    where: item.list == groceries
-    equals: 1
+Examples and fixtures are written in ` ```gherkin sic ` blocks, in Gherkin ([D61](decisions.md)):
+one `Feature` per block, a `Scenario` for each example, a `Scenario` tagged `@fixture` for
+each fixture, the records a fixture gives to the examples that name it. The steps are a
+fixed set, and the compiler says which one a line should have been (E0008); an example or
+a fixture in a `yaml sic` block is E0007.
+
+```gherkin sic
+Feature: Lists
+
+  @fixture
+  Scenario: home_list
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And this Household exists:
+      | as   | name | members |
+      | home | Home | [anna]  |
+    And this ShoppingList exists:
+      | as        | name      | household |
+      | groceries | Groceries | home      |
+
+  Scenario: adding an item already on the list increases its quantity
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name | quantity |
+      | milk | groceries | milk | 1        |
+    And I am anna
+    When I call AddItem with { list: groceries, name: Milk, quantity: 2 }
+    Then milk.quantity == 3
+    And there is 1 Item where item.list == groceries
+
+  Scenario: adding an item already on the list with quantity 5 makes it 6
+    Given the scenario "adding an item already on the list increases its quantity"
+    When it is called with { quantity: 5 }
+    Then milk.quantity == 6
 ```
 
-- `actor` fixes `me`, `now` fixes the time.
-- `when` calls an operation, a query or a logic (`call` + `with`), or runs
-  a scheduled task (`schedule: ArchiveBought`).
-- `then` is an expected error (`error: forbidden`) or a list of checks: `expect`
-  (a true expression), `count` + `equals`, `exists`, `none`.
+| Step | What it says |
+| --- | --- |
+| `Given the fixture <name>` | the fixture's records |
+| `Given these <Type> exist:` / `this <Type> exists:` | records, one per row of the table that follows; the column `as` names each one, the others are fields (YAML flow values), an empty cell leaves the field unset |
+| `Given I am <name>` | the caller, `me` |
+| `Given it is <instant>` | the time, `now` |
+| `Given the scenario "<example>"` | starts as a copy of another example |
+| `When I call <Name> [with { ... }]` | calls an operation, a query or a logic, with its inputs |
+| `When the schedule <Name> runs` | runs a scheduled task |
+| `When it is called with { ... }` | in a copy, changes only the inputs it names |
+| `Then it fails with <error>` | the expected error |
+| `Then there are <n> <Type> [as x] [where <expr>]` | how many records hold; `there is 1` |
+| `Then a <Type> exists ...` / `no <Type> exists ...` | one record holds, or none does |
+| `Then <expression>` | any other line: a CEL expression that must be true |
 
-An example that differs from another in a value or two says only what changes, with
-`like`:
-
-```yaml sic
-example: adding an item already on the list with quantity 5 makes it 6
-like: adding an item already on the list increases its quantity
-with: { quantity: 5 }
-then:
-  - expect: milk.quantity == 6
-```
-
-- `like` names another example: this one starts as a copy of it. Its own `given` is added
-  after the other's; `actor`, `now`, `when` and `then`, when it has them, replace the
-  other's; `with` changes only the inputs it names in the other's `call`.
-- The example still runs on its own and fails with its own name and line.
+- A fixture has only `Given` steps that make records, and a snake_case name.
+- `And` and `But` continue the step before. No `Background`, `Rule` or `Scenario
+  Outline`: each example says all it needs.
+- A copy (`the scenario "..."`) adds its own records after the other's; its `I am`, `it
+  is`, `When` and `Then`, when it has them, replace the other's. It still runs on its own
+  and fails with its own name and line.
 
 ## Values: data or expressions
 
 This is the rule that avoids having to put quotes inside quotes.
 
-- **In `given` and in `when.with` values are data**, interpreted according to the type of the
+- **In the tables of `Given` and in the inputs of `When` values are data**, interpreted according to the type of the
   field: `name: Milk` is the text "Milk", `members: [anna]` is the set containing the
   record created as `anna`, `location: { aisle: 1, shelf: 5 }` is a `ShelfLocation`,
   `by: 90 minutes` is a `Duration` (as in `every`: `minute`, `hour`, `day`, `week`,
@@ -691,7 +702,7 @@ through its own examples and `sic verify`.
 ## Compiler checks
 
 `tools/sic.py check` performs all the checks below. First it checks the shape
-(YAML, schema, CEL parsing, from E0001 to E0006), then the meaning: it resolves every name across modules and infers
+(YAML, schema, CEL parsing, Gherkin, from E0001 to E0008), then the meaning: it resolves every name across modules and infers
 the type of every expression. Finally it tests the `logic` declarations on the reference interpreter
 (E0412, E0413). `tests/check_mutations.py` breaks the example one error at a time and
 verifies that each one is reported with its code.
@@ -704,21 +715,23 @@ verifies that each one is reported with its code.
 | E0004 | The declaration does not match the schema (missing keys, extra keys, keys of the wrong type): an operation or a query without `allow`, for example. A mapping that may take several forms (a step of `given`) and names none of them gets the forms it may take |
 | E0005 | A CEL expression that cannot be parsed |
 | E0006 | A file that does not start with its single `module` |
+| E0007 | An example or a fixture in a `yaml sic` block: they are written in a `gherkin sic` block |
+| E0008 | A `gherkin sic` block that does not parse, or a step that is none of the steps (the error lists them) |
 | E0101 | Unknown name: type, entity, rule, logic, event, fixture, action, module in `uses` |
 | E0102 | Name declared in a module that does not appear in `uses` (imports are not transitive) |
 | E0103 | Unknown field; `me.<field>` without an entity that declares `me` |
-| E0104 | Unknown variable or test record; example without `actor` where one is needed |
+| E0104 | Unknown variable or test record; example without `I am` where one is needed |
 | E0105 | Unknown function or method |
 | E0106 | Wrong number of arguments |
 | E0107 | Name already used in the same context, or declaration already declared |
 | E0109 | A word that is both a name and a value of the field's enum |
-| E0112 | An example `like` a name that is no example, or `like` examples that go round in a loop; `with` without `like`, or on an example that makes no `call` |
+| E0112 | An example copying (`the scenario "..."`) a name that is no example, or copies that go round in a loop; `it is called with` outside a copy, or on a copy of an example that makes no call |
 | E0207 | A reference points to a deletable entity without `on_delete` |
 | E0208 | Required field not assigned in a creation, an event, a call or a value with fields |
 | E0209 | `clear` on a non-optional field |
 | E0210 | Wrong type; a comparison between different types (a `Date` with a `Timestamp`); a text method on a non-text; `date()` on anything other than an instant or a date written `YYYY-MM-DD`; a map where the context does not expect a type with fields; an operator, a condition, a branch of `? :` or an element of a list of the wrong type (see [How types relate](#how-types-relate)) |
 | E0215 | `one` used where no `unique` constraint guarantees a single result |
-| E0216 | `create: User` in an operation: users come from the project's login (in `given` they are created) |
+| E0216 | `create: User` in an operation: users come from the project's login (in examples they are created) |
 | E0217 | `me:` on a field that is not a required `User`, without its `unique`, or in more than one entity |
 | E0221 | Value that may be missing used without `has()` or `!= null` |
 | E0231 | Text in a `unique` constraint without `case` |

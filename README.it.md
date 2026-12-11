@@ -28,8 +28,9 @@ come tutto si tiene insieme, con dei diagrammi.
 
 ## Com'è una specifica
 
-Una specifica è Markdown: prosa libera, in qualsiasi lingua, e blocchi ` ```yaml sic `
-in YAML vincolato, con regole e condizioni in [CEL](https://cel.dev).
+Una specifica è Markdown: prosa libera, in qualsiasi lingua, blocchi ` ```yaml sic `
+in YAML vincolato, con regole e condizioni in [CEL](https://cel.dev), e gli esempi che le
+provano in blocchi ` ```gherkin sic `.
 
 ```yaml
 operation: AddItem
@@ -53,19 +54,17 @@ steps:
         as: added
         set: { list: input.list, name: input.name, quantity: input.quantity }
       - return: added
----
-example: adding an item already on the list increases its quantity
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk, quantity: 1 }
-actor: anna
-when:
-  call: AddItem
-  with: { list: groceries, name: Milk, quantity: 2 }
-then:
-  - expect: milk.quantity == 3
+```
+
+```gherkin
+Scenario: adding an item already on the list increases its quantity
+  Given the fixture home_list
+  And this Item exists:
+    | as   | list      | name | quantity |
+    | milk | groceries | milk | 1        |
+  And I am anna
+  When I call AddItem with { list: groceries, name: Milk, quantity: 2 }
+  Then milk.quantity == 3
 ```
 
 Ogni ambiguità è un errore di compilazione, ogni operazione è una transazione e ogni

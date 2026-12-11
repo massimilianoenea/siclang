@@ -536,333 +536,286 @@ allow: anyone
 steps:
   - emit: Counted
     with: { quantity: input.i }
----
-fixture: a_note
-given:
-  - fixture: home_list
-  - create: Note
-    as: note
-    set: { list: groceries, text: hello, labels: [ab], people: [] }
 ```
 
-```yaml sic
-example: a text goes into a label within its length
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetLabel, with: { note: note, t: abc } }
-then:
-  - expect: note.label == "abc"
----
-example: a text beyond the length of a label is refused
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetLabel, with: { note: note, t: abcdefghijklmnop } }
-then:
-  error: invalid_input
----
-example: an item name copied into a plain text is compared as plain text
-given:
-  - fixture: a_note
-  - create: Item
-    as: milk
-    set: { list: groceries, name: Milk }
-actor: anna
-when: { call: CopyName, with: { note: note, item: milk } }
-then:
-  - expect: note.text == "Milk" && note.text != "MILK"
----
-example: a plain text is compared with its case
-given:
-  - fixture: home_list
-  - create: Note
-    as: note
-    set: { list: groceries, text: Milk, labels: [ab], people: [] }
-actor: anna
-when: { call: NotesWithText, with: { list: groceries, t: MILK } }
-then:
-  - expect: output == []
----
-example: an item name returned as a text
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: Milk }
-actor: anna
-when: { call: NameOf, with: { item: milk } }
-then:
-  - expect: output == "Milk"
----
-example: a text that is not an email is refused
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetMail, with: { note: note, t: nope } }
-then:
-  error: invalid_input
----
-example: an integer plus a decimal is a decimal
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: AddMixed, with: { note: note, i: 1, d: 0.5 } }
-then:
-  - expect: note.ratio == 1.5
----
-example: an integer equals the same decimal
-when: { call: SameNumber, with: { i: 1, d: 1.0 } }
-then:
-  - expect: output == true
----
-example: an integer divided by an integer stays an integer
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: Halve, with: { note: note, i: 7 } }
-then:
-  - expect: note.count == 3
----
-example: whole decimals divided keep the fraction
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: Divide, with: { note: note, d: 5, e: 2 } }
-then:
-  - expect: note.ratio == 2.5
----
-example: the remainder of decimals takes the sign of the dividend
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: Remainder, with: { note: note, d: -7.5, e: 2 } }
-then:
-  - expect: note.ratio == -1.5
----
-example: a computed whole decimal goes into an integer
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: DoubleCount, with: { note: note, d: 2.5 } }
-then:
-  - expect: note.count == 5
----
-example: texts into labels, one too long, are refused
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetLabels, with: { note: note, ts: [ab, abcdefghijklmnop] } }
-then:
-  error: invalid_input
----
-example: a list with a repetition into a set keeps one
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: Twice, with: { note: note } }
-then:
-  - expect: note.people.size() == 1
----
-example: values of an enumeration are ordered as texts
-when: { call: Before, with: { u: pieces, v: kg } }
-then:
-  - expect: output == false
----
-example: the argument of a rule is not checked against the parameter's constraints
-when: { call: LongLabel, with: { t: abcdefghijklmnop } }
-then:
-  - expect: output == true
----
-example: null into an optional field empties it
-given:
-  - fixture: home_list
-  - create: Note
-    as: note
-    set: { list: groceries, text: hello, label: abc, labels: [ab], people: [] }
-actor: anna
-when: { call: NullLabel, with: { note: note } }
-then:
-  - expect: "!has(note.label)"
----
-example: a whole decimal goes into an integer
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetCount, with: { note: note, d: 2 } }
-then:
-  - expect: note.count == 2
----
-example: a decimal with a fraction does not go into an integer
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetCount, with: { note: note, d: 2.5 } }
-then:
-  error: invalid_input
----
-example: an integer goes into a decimal
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetRatio, with: { note: note, i: 3 } }
-then:
-  - expect: note.ratio == 3
----
-example: a text that is a value goes into an enumeration
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetUnit, with: { note: note, t: kg } }
-then:
-  - expect: note.unit == "kg"
----
-example: a text that is not a value does not go into an enumeration
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetUnit, with: { note: note, t: liters } }
-then:
-  error: invalid_input
----
-example: a value of an enumeration goes into a text
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: UnitAsText, with: { note: note, u: kg } }
-then:
-  - expect: note.text == "kg"
----
-example: a value of an enumeration equals its text
-when: { call: IsUnit, with: { u: kg, t: kg } }
-then:
-  - expect: output == true
----
-example: a value of an enumeration is found among texts
-when: { call: UnitAmong, with: { u: kg, ts: [pieces, kg] } }
-then:
-  - expect: output == true
----
-example: whole decimals go into a list of integers
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetCounts, with: { note: note, ds: [1, 2] } }
-then:
-  - expect: has(note.counts) && note.counts == [1, 2]
----
-example: a decimal with a fraction does not go into a list of integers
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetCounts, with: { note: note, ds: [1, 1.5] } }
-then:
-  error: invalid_input
----
-example: texts that are values go into a list of an enumeration
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetUnits, with: { note: note, ts: [kg, pieces] } }
-then:
-  - expect: has(note.units) && note.units == ["kg", "pieces"]
----
-example: a text that is not a value does not go into a list of an enumeration
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: SetUnits, with: { note: note, ts: [kg, liters] } }
-then:
-  error: invalid_input
----
-example: values of an enumeration go into a list of texts
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: UnitNames, with: { note: note, us: [kg] } }
-then:
-  - expect: has(note.names) && note.names == ["kg"]
----
-example: an item name and a text in the branches of a choice
-given:
-  - fixture: a_note
-  - create: Item
-    as: milk
-    set: { list: groceries, name: Milk }
-actor: anna
-when: { call: Pick, with: { note: note, item: milk, b: false, t: other } }
-then:
-  - expect: note.text == "Milk" && note.text != "MILK"
----
-example: an item name and a text in one list
-given:
-  - fixture: a_note
-  - create: Item
-    as: milk
-    set: { list: groceries, name: Milk }
-actor: anna
-when: { call: Both, with: { note: note, item: milk, t: other } }
-then:
-  - expect: has(note.names) && note.names == ["Milk", "other"]
----
-example: the names of items as a list of texts
-given:
-  - fixture: a_note
-  - create: Item
-    as: milk
-    set: { list: groceries, name: Milk }
-actor: anna
-when: { call: AllNames, with: { note: note, items: [milk] } }
-then:
-  - expect: has(note.names) && note.names == ["Milk"] && note.names != ["MILK"]
----
-example: an integer and a decimal in the branches of a choice
-given: [{ fixture: a_note }]
-actor: anna
-when: { call: Mix, with: { note: note, b: true, i: 2, d: 0.5 } }
-then:
-  - expect: note.ratio == 2
----
-example: texts passed to item names are compared without case
-when: { call: Alike, with: { a: Milk, b: MILK } }
-then:
-  - expect: output == true
----
-example: an item name compared with a text ignores case
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: Milk }
-actor: anna
-when: { call: NameIs, with: { item: milk, t: MILK } }
-then:
-  - expect: output == true
----
-example: an integer returned as a quantity
-when: { call: AsQuantity, with: { i: 2 } }
-then:
-  - expect: output == 2
----
-example: an integer below the min of the output is the specification's fault
-when: { call: AsQuantity, with: { i: 0 } }
-then:
-  error: invalid_output
----
-example: a text beyond the length of the output is the specification's fault
-when: { call: AsLabel, with: { t: abcdefghijklmnop } }
-then:
-  error: invalid_output
----
-example: a text returned as a value of an enumeration
-when: { call: AsUnit, with: { t: kg } }
-then:
-  - expect: output == "kg"
----
-example: a text that is not a value of the output is the specification's fault
-when: { call: AsUnit, with: { t: liters } }
-then:
-  error: invalid_output
----
-example: an event field below its min is the specification's fault
-when: { call: Note0, with: { i: 0 } }
-then:
-  error: invalid_output
----
-example: an event field below the min of its type is the specification's fault
-when: { call: Count0, with: { i: 0 } }
-then:
-  error: invalid_output
----
-example: an empty list of labels in test data
-given:
-  - fixture: home_list
-  - create: Note
-    as: note
-    set: { list: groceries, text: hello, labels: [], people: [] }
-actor: anna
-when: { call: SetLabel, with: { note: note, t: abc } }
-then:
-  - expect: note.label == "abc" && note.labels.size() == 0
+```gherkin sic
+Feature: Variance
+
+  @fixture
+  Scenario: a_note
+    Given the fixture home_list
+    And this Note exists:
+      | as   | list      | text  | labels | people |
+      | note | groceries | hello | [ab]   | []     |
+```
+
+```gherkin sic
+Feature: Variance
+
+  Scenario: a text goes into a label within its length
+    Given the fixture a_note
+    And I am anna
+    When I call SetLabel with { note: note, t: abc }
+    Then note.label == "abc"
+
+  Scenario: a text beyond the length of a label is refused
+    Given the fixture a_note
+    And I am anna
+    When I call SetLabel with { note: note, t: abcdefghijklmnop }
+    Then it fails with invalid_input
+
+  Scenario: an item name copied into a plain text is compared as plain text
+    Given the fixture a_note
+    And this Item exists:
+      | as   | list      | name |
+      | milk | groceries | Milk |
+    And I am anna
+    When I call CopyName with { note: note, item: milk }
+    Then note.text == "Milk" && note.text != "MILK"
+
+  Scenario: a plain text is compared with its case
+    Given the fixture home_list
+    And this Note exists:
+      | as   | list      | text | labels | people |
+      | note | groceries | Milk | [ab]   | []     |
+    And I am anna
+    When I call NotesWithText with { list: groceries, t: MILK }
+    Then output == []
+
+  Scenario: an item name returned as a text
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name |
+      | milk | groceries | Milk |
+    And I am anna
+    When I call NameOf with { item: milk }
+    Then output == "Milk"
+
+  Scenario: a text that is not an email is refused
+    Given the fixture a_note
+    And I am anna
+    When I call SetMail with { note: note, t: nope }
+    Then it fails with invalid_input
+
+  Scenario: an integer plus a decimal is a decimal
+    Given the fixture a_note
+    And I am anna
+    When I call AddMixed with { note: note, i: 1, d: 0.5 }
+    Then note.ratio == 1.5
+
+  Scenario: an integer equals the same decimal
+    When I call SameNumber with { i: 1, d: 1.0 }
+    Then output == true
+
+  Scenario: an integer divided by an integer stays an integer
+    Given the fixture a_note
+    And I am anna
+    When I call Halve with { note: note, i: 7 }
+    Then note.count == 3
+
+  Scenario: whole decimals divided keep the fraction
+    Given the fixture a_note
+    And I am anna
+    When I call Divide with { note: note, d: 5, e: 2 }
+    Then note.ratio == 2.5
+
+  Scenario: the remainder of decimals takes the sign of the dividend
+    Given the fixture a_note
+    And I am anna
+    When I call Remainder with { note: note, d: -7.5, e: 2 }
+    Then note.ratio == -1.5
+
+  Scenario: a computed whole decimal goes into an integer
+    Given the fixture a_note
+    And I am anna
+    When I call DoubleCount with { note: note, d: 2.5 }
+    Then note.count == 5
+
+  Scenario: texts into labels, one too long, are refused
+    Given the fixture a_note
+    And I am anna
+    When I call SetLabels with { note: note, ts: [ab, abcdefghijklmnop] }
+    Then it fails with invalid_input
+
+  Scenario: a list with a repetition into a set keeps one
+    Given the fixture a_note
+    And I am anna
+    When I call Twice with { note: note }
+    Then note.people.size() == 1
+
+  Scenario: values of an enumeration are ordered as texts
+    When I call Before with { u: pieces, v: kg }
+    Then output == false
+
+  Scenario: the argument of a rule is not checked against the parameter's constraints
+    When I call LongLabel with { t: abcdefghijklmnop }
+    Then output == true
+
+  Scenario: null into an optional field empties it
+    Given the fixture home_list
+    And this Note exists:
+      | as   | list      | text  | label | labels | people |
+      | note | groceries | hello | abc   | [ab]   | []     |
+    And I am anna
+    When I call NullLabel with { note: note }
+    Then !has(note.label)
+
+  Scenario: a whole decimal goes into an integer
+    Given the fixture a_note
+    And I am anna
+    When I call SetCount with { note: note, d: 2 }
+    Then note.count == 2
+
+  Scenario: a decimal with a fraction does not go into an integer
+    Given the fixture a_note
+    And I am anna
+    When I call SetCount with { note: note, d: 2.5 }
+    Then it fails with invalid_input
+
+  Scenario: an integer goes into a decimal
+    Given the fixture a_note
+    And I am anna
+    When I call SetRatio with { note: note, i: 3 }
+    Then note.ratio == 3
+
+  Scenario: a text that is a value goes into an enumeration
+    Given the fixture a_note
+    And I am anna
+    When I call SetUnit with { note: note, t: kg }
+    Then note.unit == "kg"
+
+  Scenario: a text that is not a value does not go into an enumeration
+    Given the fixture a_note
+    And I am anna
+    When I call SetUnit with { note: note, t: liters }
+    Then it fails with invalid_input
+
+  Scenario: a value of an enumeration goes into a text
+    Given the fixture a_note
+    And I am anna
+    When I call UnitAsText with { note: note, u: kg }
+    Then note.text == "kg"
+
+  Scenario: a value of an enumeration equals its text
+    When I call IsUnit with { u: kg, t: kg }
+    Then output == true
+
+  Scenario: a value of an enumeration is found among texts
+    When I call UnitAmong with { u: kg, ts: [pieces, kg] }
+    Then output == true
+
+  Scenario: whole decimals go into a list of integers
+    Given the fixture a_note
+    And I am anna
+    When I call SetCounts with { note: note, ds: [1, 2] }
+    Then has(note.counts) && note.counts == [1, 2]
+
+  Scenario: a decimal with a fraction does not go into a list of integers
+    Given the fixture a_note
+    And I am anna
+    When I call SetCounts with { note: note, ds: [1, 1.5] }
+    Then it fails with invalid_input
+
+  Scenario: texts that are values go into a list of an enumeration
+    Given the fixture a_note
+    And I am anna
+    When I call SetUnits with { note: note, ts: [kg, pieces] }
+    Then has(note.units) && note.units == ["kg", "pieces"]
+
+  Scenario: a text that is not a value does not go into a list of an enumeration
+    Given the fixture a_note
+    And I am anna
+    When I call SetUnits with { note: note, ts: [kg, liters] }
+    Then it fails with invalid_input
+
+  Scenario: values of an enumeration go into a list of texts
+    Given the fixture a_note
+    And I am anna
+    When I call UnitNames with { note: note, us: [kg] }
+    Then has(note.names) && note.names == ["kg"]
+
+  Scenario: an item name and a text in the branches of a choice
+    Given the fixture a_note
+    And this Item exists:
+      | as   | list      | name |
+      | milk | groceries | Milk |
+    And I am anna
+    When I call Pick with { note: note, item: milk, b: false, t: other }
+    Then note.text == "Milk" && note.text != "MILK"
+
+  Scenario: an item name and a text in one list
+    Given the fixture a_note
+    And this Item exists:
+      | as   | list      | name |
+      | milk | groceries | Milk |
+    And I am anna
+    When I call Both with { note: note, item: milk, t: other }
+    Then has(note.names) && note.names == ["Milk", "other"]
+
+  Scenario: the names of items as a list of texts
+    Given the fixture a_note
+    And this Item exists:
+      | as   | list      | name |
+      | milk | groceries | Milk |
+    And I am anna
+    When I call AllNames with { note: note, items: [milk] }
+    Then has(note.names) && note.names == ["Milk"] && note.names != ["MILK"]
+
+  Scenario: an integer and a decimal in the branches of a choice
+    Given the fixture a_note
+    And I am anna
+    When I call Mix with { note: note, b: true, i: 2, d: 0.5 }
+    Then note.ratio == 2
+
+  Scenario: texts passed to item names are compared without case
+    When I call Alike with { a: Milk, b: MILK }
+    Then output == true
+
+  Scenario: an item name compared with a text ignores case
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name |
+      | milk | groceries | Milk |
+    And I am anna
+    When I call NameIs with { item: milk, t: MILK }
+    Then output == true
+
+  Scenario: an integer returned as a quantity
+    When I call AsQuantity with { i: 2 }
+    Then output == 2
+
+  Scenario: an integer below the min of the output is the specification's fault
+    When I call AsQuantity with { i: 0 }
+    Then it fails with invalid_output
+
+  Scenario: a text beyond the length of the output is the specification's fault
+    When I call AsLabel with { t: abcdefghijklmnop }
+    Then it fails with invalid_output
+
+  Scenario: a text returned as a value of an enumeration
+    When I call AsUnit with { t: kg }
+    Then output == "kg"
+
+  Scenario: a text that is not a value of the output is the specification's fault
+    When I call AsUnit with { t: liters }
+    Then it fails with invalid_output
+
+  Scenario: an event field below its min is the specification's fault
+    When I call Note0 with { i: 0 }
+    Then it fails with invalid_output
+
+  Scenario: an event field below the min of its type is the specification's fault
+    When I call Count0 with { i: 0 }
+    Then it fails with invalid_output
+
+  Scenario: an empty list of labels in test data
+    Given the fixture home_list
+    And this Note exists:
+      | as   | list      | text  | labels | people |
+      | note | groceries | hello | []     | []     |
+    And I am anna
+    When I call SetLabel with { note: note, t: abc }
+    Then note.label == "abc" && note.labels.size() == 0
 ```
 """
 

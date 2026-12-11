@@ -17,6 +17,8 @@ dependencies = [
     "ruamel.yaml>=0.19.1,<0.20",
     "jsonschema>=4.26.0,<5",
     "cel-python>=0.5.0,<0.6",
+    # reads the examples, written in Gherkin (D61)
+    "gherkin-official>=43.1,<44",
     # imported by the checks (sic_check.py), not only through cel-python
     "lark>=1.2,<2",
     # the tz database where the system has none (a slim container): zoneinfo reads it

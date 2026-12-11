@@ -129,102 +129,74 @@ steps:
 
 ## Examples
 
-```yaml sic
-fixture: desk
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: Note
-    as: milk
-    set: { owner: anna, title: milk, body: any brand }
----
-example: adding a note already there counts one more copy
-given:
-  - fixture: desk
-actor: anna
-when:
-  call: AddNote
-  with: { title: Milk }
-then:
-  - expect: milk.copies == 2
-  - expect: milk.body == "any brand"
----
-example: a body given with a note already there replaces its body
-given:
-  - fixture: desk
-actor: anna
-when:
-  call: AddNote
-  with: { title: milk, body: lactose-free }
-then:
-  - expect: milk.copies == 2
-  - expect: milk.body == "lactose-free"
----
-example: an archived note cannot be renamed
-given:
-  - fixture: desk
-  - create: Note
-    as: old
-    set: { owner: anna, title: old, state: archived }
-actor: anna
-when:
-  call: RenameNote
-  with: { note: old, title: new }
-then:
-  error: archived_note
----
-example: only the owner renames a note
-given:
-  - fixture: desk
-  - create: User
-    as: eve
-    set: { email: eve@example.com }
-actor: eve
-when:
-  call: RenameNote
-  with: { note: milk, title: mine }
-then:
-  error: forbidden
----
-example: a note is archived once
-given:
-  - fixture: desk
-  - create: Note
-    as: old
-    set: { owner: anna, title: old, state: archived }
-actor: anna
-when:
-  call: ArchiveNote
-  with: { note: old }
-then:
-  error: invalid_transition
----
-example: the most copied first, then by title
-given:
-  - fixture: desk
-  - create: Note
-    as: bread
-    set: { owner: anna, title: bread, copies: 3 }
-  - create: Note
-    as: apples
-    set: { owner: anna, title: apples }
-when:
-  call: ByCopies
-  with: { notes: [milk, bread, apples] }
-then:
-  - expect: output == [bread, apples, milk]
----
-example: my notes, the most copied first
-given:
-  - fixture: desk
-  - create: Note
-    as: bread
-    set: { owner: anna, title: bread, copies: 3 }
-actor: anna
-when:
-  call: MyNotes
-  with: {}
-then:
-  - expect: output == [bread, milk]
+```gherkin sic
+Feature: Notes
+
+  @fixture
+  Scenario: desk
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And this Note exists:
+      | as   | owner | title | body        |
+      | milk | anna  | milk  | "any brand" |
+
+  Scenario: adding a note already there counts one more copy
+    Given the fixture desk
+    And I am anna
+    When I call AddNote with { title: Milk }
+    Then milk.copies == 2
+    And milk.body == "any brand"
+
+  Scenario: a body given with a note already there replaces its body
+    Given the fixture desk
+    And I am anna
+    When I call AddNote with { title: milk, body: lactose-free }
+    Then milk.copies == 2
+    And milk.body == "lactose-free"
+
+  Scenario: an archived note cannot be renamed
+    Given the fixture desk
+    And this Note exists:
+      | as  | owner | title | state    |
+      | old | anna  | old   | archived |
+    And I am anna
+    When I call RenameNote with { note: old, title: new }
+    Then it fails with archived_note
+
+  Scenario: only the owner renames a note
+    Given the fixture desk
+    And this User exists:
+      | as  | email           |
+      | eve | eve@example.com |
+    And I am eve
+    When I call RenameNote with { note: milk, title: mine }
+    Then it fails with forbidden
+
+  Scenario: a note is archived once
+    Given the fixture desk
+    And this Note exists:
+      | as  | owner | title | state    |
+      | old | anna  | old   | archived |
+    And I am anna
+    When I call ArchiveNote with { note: old }
+    Then it fails with invalid_transition
+
+  Scenario: the most copied first, then by title
+    Given the fixture desk
+    And these Note exist:
+      | as     | owner | title  | copies |
+      | bread  | anna  | bread  | 3      |
+      | apples | anna  | apples |        |
+    When I call ByCopies with { notes: [milk, bread, apples] }
+    Then output == [bread, apples, milk]
+
+  Scenario: my notes, the most copied first
+    Given the fixture desk
+    And this Note exists:
+      | as    | owner | title | copies |
+      | bread | anna  | bread | 3      |
+    And I am anna
+    When I call MyNotes
+    Then output == [bread, milk]
 ```

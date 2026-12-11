@@ -10,7 +10,7 @@ del linguaggio scritta come codice, e l'oracolo dei test: ogni backend deve comp
 lui su ogni esempio ([`runtime.md`](runtime.md)).
 
 ```bash
-uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py ir examples/shopping-list
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py ir examples/shopping-list
 ```
 
 Il file finisce in `<progetto>/.sic/ir.json` e non si versiona: `sic` lo riscrive a ogni
@@ -185,7 +185,7 @@ da 1 a `page`, con default `page`). Nella lettura del suo `return` finale c'è `
 ## L'interprete di riferimento
 
 ```bash
-uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py test examples/shopping-list
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py test examples/shopping-list
 ```
 
 È lento e semplice di proposito. Cosa fa con valori, transazioni, reazioni, ordinamento e

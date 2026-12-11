@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-LIBS = ["--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python"]
+LIBS = ["--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "--with", "gherkin-official"]
 
 
 def under_uv(script: str) -> None:

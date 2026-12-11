@@ -13,7 +13,7 @@ Checks, in order:
      expressions, compiler errors E0101-E0261 and W0108.
 
 Usage:
-  uv run --with ruamel.yaml --with jsonschema --with cel-python \
+  uv run --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official \
       python tools/validate_spec.py examples/shopping-list
 """
 
@@ -46,7 +46,7 @@ KINDS = [
     "module", "type", "entity", "crud", "rule", "operation", "query", "event",
     "reaction", "schedule", "logic", "integration", "fixture", "example",
 ]
-FENCE_OPEN = re.compile(r"^```yaml\s+sic\s*$")
+FENCE_OPEN = re.compile(r"^```(yaml|gherkin)\s+sic\s*$")
 FENCE_CLOSE = re.compile(r"^```\s*$")
 YAML11_TRAPS = re.compile(
     r"^(y|Y|yes|Yes|YES|n|N|no|No|NO|on|On|ON|off|Off|OFF|[0-9]+(:[0-5][0-9])+)$"
@@ -82,16 +82,18 @@ class Decl:
 
 
 def blocks(md: Path):
-    """Yield (first_line_number, text) for each sic block, 1-based lines."""
+    """Yield (first_line_number, text, lang) for each sic block, 1-based lines; lang is
+    yaml (declarations) or gherkin (examples and fixtures, D61)."""
     lines = md.read_text(encoding="utf-8").splitlines()
     i = 0
     while i < len(lines):
-        if FENCE_OPEN.match(lines[i]):
+        m = FENCE_OPEN.match(lines[i])
+        if m:
             start = i + 1
             j = start
             while j < len(lines) and not FENCE_CLOSE.match(lines[j]):
                 j += 1
-            yield start + 1, "\n".join(lines[start:j]) + "\n"
+            yield start + 1, "\n".join(lines[start:j]) + "\n", m.group(1)
             i = j
         i += 1
 
@@ -293,12 +295,23 @@ def split_flow_values(text: str) -> list[tuple[int, str]]:
     return found
 
 
-def check_block(md: Path, start: int, text: str, report: Report, decls: list[Decl]):
+def check_block(md: Path, start: int, text: str, report: Report, decls: list[Decl],
+                lang: str = "yaml"):
+    """A ```gherkin sic block is read as the example and fixture documents it stands for
+    (tools/sic_gherkin.py); examples and fixtures go nowhere else (E0007)."""
+    if lang == "gherkin":
+        import sic_gherkin
+        try:
+            text = sic_gherkin.to_yaml(text)
+        except sic_gherkin.GherkinError as e:
+            report.error(f"{md}:{start + e.line - 1}", f"E0008 {e}")
+            return
     for offset, doc_text in documents(text):
-        check_document(md, start + offset, doc_text, report, decls)
+        check_document(md, start + offset, doc_text, report, decls, lang == "gherkin")
 
 
-def check_document(md: Path, start: int, text: str, report: Report, decls: list[Decl]):
+def check_document(md: Path, start: int, text: str, report: Report, decls: list[Decl],
+                   gherkin: bool = False):
     """start is the 1-based Markdown line of the document's first line."""
 
     # 1-2. YAML events: aliases, anchors, tags, YAML 1.1 traps.
@@ -353,6 +366,9 @@ def check_document(md: Path, start: int, text: str, report: Report, decls: list[
     kind = next(iter(doc))
     if kind not in KINDS:
         report.error(at, f"E0003 the first key must name the declaration kind, got '{kind}'")
+        return
+    if kind in ("example", "fixture") and not gherkin:
+        report.error(at, f"E0007 {kind}s are written in a ```gherkin sic block, as Scenarios (D61)")
         return
 
     # 3. Schema.
@@ -490,17 +506,17 @@ def likes(decls: list[Decl], report: Report) -> None:
         doc = d.doc
         if "like" not in doc:
             if "with" in doc:
-                report.error(f"{d.file}:{d.line}", f"E0112 example '{d.name}': `with` changes the call of the "
-                                                    "example it is `like`, and it has no `like`")
+                report.error(f"{d.file}:{d.line}", f"E0112 example '{d.name}': `it is called with` changes the call of the "
+                                                    "scenario it copies, and it copies none (`Given the scenario \"...\"`)")
                 return None
             return doc
         base = examples.get(doc["like"])
         if base is None:
             report.error(f"{d.file}:{d.line + line_of(d.node, ['like'])}",
-                         f"E0112 example '{d.name}' is like '{doc['like']}', which is no example")
+                         f"E0112 example '{d.name}' copies the scenario '{doc['like']}', which is no example")
             return None
         if base.name in seen:
-            report.error(f"{d.file}:{d.line}", f"E0112 example '{d.name}': `like` goes round in a loop "
+            report.error(f"{d.file}:{d.line}", f"E0112 example '{d.name}': the copies go round in a loop "
                                                f"({' -> '.join([*seen, base.name])})")
             return None
         start = whole(base, (*seen, base.name))
@@ -518,7 +534,7 @@ def likes(decls: list[Decl], report: Report) -> None:
             when = out.get("when") or {}
             if "call" not in when:
                 report.error(f"{d.file}:{d.line + line_of(d.node, ['with'])}",
-                             f"E0112 example '{d.name}': `with` changes the inputs of a call, and "
+                             f"E0112 example '{d.name}': `it is called with` changes the inputs of a call, and "
                              f"'{base.name}' runs no call")
                 return None
             out["when"] = {**when, "with": {**(when.get("with") or {}), **doc["with"]}}
@@ -550,9 +566,9 @@ def analyse(project: Path) -> Analysis:
     decls: list[Decl] = []
     block_count = 0
     for md in files:
-        for start, text in blocks(md):
+        for start, text, lang in blocks(md):
             block_count += 1
-            check_block(md, start, text, report, decls)
+            check_block(md, start, text, report, decls, lang)
     check_project(project, report, decls)
     likes(decls, report)
     a = Analysis(project, report, decls, files, block_count)

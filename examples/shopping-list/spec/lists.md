@@ -214,191 +214,125 @@ steps:
 
 ## Examples
 
-```yaml sic
-fixture: home_list
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: Household
-    as: home
-    set: { name: Home, members: [anna] }
-  - create: ShoppingList
-    as: groceries
-    set: { name: Groceries, household: home }
----
-example: adding an item already on the list increases its quantity
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk, quantity: 1 }
-actor: anna
-when:
-  call: AddItem
-  with: { list: groceries, name: Milk, quantity: 2 }
-then:
-  - expect: milk.quantity == 3
-  - count: Item
-    where: item.list == groceries
-    equals: 1
----
-example: only members can add items
-given:
-  - fixture: home_list
-  - create: User
-    as: eve
-    set: { email: eve@example.com }
-actor: eve
-when:
-  call: AddItem
-  with: { list: groceries, name: bread }
-then:
-  error: forbidden
----
-example: an item cannot be bought twice
-given:
-  - fixture: home_list
-  - create: Item
-    as: bread
-    set:
-      list: groceries
-      name: bread
-      state: bought
-      bought_at: "2026-12-01T10:00:00Z"
-actor: anna
-when:
-  call: MarkBought
-  with: { item: bread }
-then:
-  error: invalid_transition
----
-example: unmarking an item already back on the list merges the two
-given:
-  - fixture: home_list
-  - create: Item
-    as: old_milk
-    set:
-      list: groceries
-      name: milk
-      quantity: 2
-      state: bought
-      bought_at: "2026-12-01T10:00:00Z"
-  - create: Item
-    as: new_milk
-    set: { list: groceries, name: Milk, quantity: 1 }
-actor: anna
-when:
-  call: UnmarkBought
-  with: { item: old_milk }
-then:
-  - expect: new_milk.quantity == 3
-  - count: Item
-    where: item.list == groceries
-    equals: 1
----
-example: bought items disappear after a week
-given:
-  - fixture: home_list
-  - create: Item
-    as: bread
-    set:
-      list: groceries
-      name: bread
-      state: bought
-      bought_at: "2026-12-01T10:00:00Z"
-  - create: Item
-    as: eggs
-    set:
-      list: groceries
-      name: eggs
-      state: bought
-      bought_at: "2026-12-08T10:00:00Z"
-now: "2026-12-09T03:00:00Z"
-when:
-  schedule: ArchiveBought
-then:
-  - none: Item
-    where: item.name == "bread"
-  - exists: Item
-    where: item.name == "eggs"
----
-example: my lists are those of my households, by name
-given:
-  - fixture: home_list
-  - create: ShoppingList
-    as: party
-    set: { name: Party, household: home }
-  - create: User
-    as: eve
-    set: { email: eve@example.com }
-  - create: Household
-    as: other
-    set: { name: Other home, members: [eve] }
-  - create: ShoppingList
-    as: hidden
-    set: { name: Other groceries, household: other }
-actor: anna
-when:
-  call: MyLists
-  with: {}
-then:
-  - expect: output.items == [groceries, party]
-  - expect: output.next == null
----
-example: a page ends where the next one starts
-given:
-  - fixture: home_list
-  - create: ShoppingList
-    as: party
-    set: { name: Party, household: home }
-  - create: ShoppingList
-    as: weekend
-    set: { name: Weekend, household: home }
-actor: anna
-when:
-  call: MyLists
-  with: { after: groceries, limit: 1 }
-then:
-  - expect: output.items == [party]
-  - expect: output.next == party
+```gherkin sic
+Feature: Lists
+
+  @fixture
+  Scenario: home_list
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And this Household exists:
+      | as   | name | members |
+      | home | Home | [anna]  |
+    And this ShoppingList exists:
+      | as        | name      | household |
+      | groceries | Groceries | home      |
+
+  Scenario: adding an item already on the list increases its quantity
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name | quantity |
+      | milk | groceries | milk | 1        |
+    And I am anna
+    When I call AddItem with { list: groceries, name: Milk, quantity: 2 }
+    Then milk.quantity == 3
+    And there is 1 Item where item.list == groceries
+
+  Scenario: only members can add items
+    Given the fixture home_list
+    And this User exists:
+      | as  | email           |
+      | eve | eve@example.com |
+    And I am eve
+    When I call AddItem with { list: groceries, name: bread }
+    Then it fails with forbidden
+
+  Scenario: an item cannot be bought twice
+    Given the fixture home_list
+    And this Item exists:
+      | as    | list      | name  | state  | bought_at            |
+      | bread | groceries | bread | bought | 2026-12-01T10:00:00Z |
+    And I am anna
+    When I call MarkBought with { item: bread }
+    Then it fails with invalid_transition
+
+  Scenario: unmarking an item already back on the list merges the two
+    Given the fixture home_list
+    And these Item exist:
+      | as       | list      | name | quantity | state  | bought_at            |
+      | old_milk | groceries | milk | 2        | bought | 2026-12-01T10:00:00Z |
+      | new_milk | groceries | Milk | 1        |        |                      |
+    And I am anna
+    When I call UnmarkBought with { item: old_milk }
+    Then new_milk.quantity == 3
+    And there is 1 Item where item.list == groceries
+
+  Scenario: bought items disappear after a week
+    Given the fixture home_list
+    And these Item exist:
+      | as    | list      | name  | state  | bought_at            |
+      | bread | groceries | bread | bought | 2026-12-01T10:00:00Z |
+      | eggs  | groceries | eggs  | bought | 2026-12-08T10:00:00Z |
+    And it is 2026-12-09T03:00:00Z
+    When the schedule ArchiveBought runs
+    Then no Item exists where item.name == "bread"
+    And an Item exists where item.name == "eggs"
+
+  Scenario: my lists are those of my households, by name
+    Given the fixture home_list
+    And this ShoppingList exists:
+      | as    | name  | household |
+      | party | Party | home      |
+    And this User exists:
+      | as  | email           |
+      | eve | eve@example.com |
+    And this Household exists:
+      | as    | name         | members |
+      | other | "Other home" | [eve]   |
+    And this ShoppingList exists:
+      | as     | name              | household |
+      | hidden | "Other groceries" | other     |
+    And I am anna
+    When I call MyLists
+    Then output.items == [groceries, party]
+    And output.next == null
+
+  Scenario: a page ends where the next one starts
+    Given the fixture home_list
+    And these ShoppingList exist:
+      | as      | name    | household |
+      | party   | Party   | home      |
+      | weekend | Weekend | home      |
+    And I am anna
+    When I call MyLists with { after: groceries, limit: 1 }
+    Then output.items == [party]
+    And output.next == party
 ```
 
 Removing an item deletes it from the list; what is left to buy is in name order,
 without what has already been picked up.
 
-```yaml sic
-example: a removed item leaves the list
-given:
-  - fixture: home_list
-  - create: Item
-    as: eggs
-    set: { list: groceries, name: eggs }
-actor: anna
-when:
-  call: RemoveItem
-  with: { item: eggs }
-then:
-  - count: Item
-    where: item.list == groceries
-    equals: 0
----
-example: to buy, by name, without what is already bought
-given:
-  - fixture: home_list
-  - create: Item
-    as: rice
-    set: { list: groceries, name: rice }
-  - create: Item
-    as: apples
-    set: { list: groceries, name: apples }
-  - create: Item
-    as: tea
-    set: { list: groceries, name: tea, state: bought, bought_at: "2026-12-01T10:00:00Z" }
-actor: anna
-when:
-  call: ItemsToBuy
-  with: { list: groceries }
-then:
-  - expect: output == [apples, rice]
+```gherkin sic
+Feature: Lists
+
+  Scenario: a removed item leaves the list
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name |
+      | eggs | groceries | eggs |
+    And I am anna
+    When I call RemoveItem with { item: eggs }
+    Then there are 0 Item where item.list == groceries
+
+  Scenario: to buy, by name, without what is already bought
+    Given the fixture home_list
+    And these Item exist:
+      | as     | list      | name   | state  | bought_at            |
+      | rice   | groceries | rice   |        |                      |
+      | apples | groceries | apples |        |                      |
+      | tea    | groceries | tea    | bought | 2026-12-01T10:00:00Z |
+    And I am anna
+    When I call ItemsToBuy with { list: groceries }
+    Then output == [apples, rice]
 ```

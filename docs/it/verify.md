@@ -11,7 +11,7 @@ non lo legge mai: gli parla attraverso i driver che il manifest dichiara
 richieste e confronta risposte e dati. Non sa niente del progetto: ricava tutto dalla IR.
 
 ```bash
-uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py verify examples/shopping-list
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py verify examples/shopping-list
 ```
 
 ```text
@@ -192,23 +192,20 @@ record che crea la loro esecuzione, così un record che all'errore non serve non
 per tenere un id. Se la sequenza è fatta di record iniziali più una sola richiesta, la
 stampa anche come esempio della specifica, con il risultato dell'interprete:
 
-```yaml
-example: found by sic verify (seed 0)
-given:
-  - create: User
-    as: user_1
-    set: { email: anna@example.com }
-  - create: Household
-    as: household_2
-    set: { name: Home, members: [user_1] }
-actor: user_1
-now: "2026-01-03T10:00:00.000Z"
-when:
-  call: CreateShoppingList
-  with: { name: Groceries, household: household_2 }
-then:
-  - count: ShoppingList
-    equals: 1
+```gherkin
+Feature: found by sic verify
+
+  Scenario: found by sic verify (seed 0)
+    Given this User exists:
+      | as     | email            |
+      | user_1 | anna@example.com |
+    And this Household exists:
+      | as          | name | members  |
+      | household_2 | Home | [user_1] |
+    And I am user_1
+    And it is 2026-01-03T10:00:00.000Z
+    When I call CreateShoppingList with { name: Groceries, household: household_2 }
+    Then there is 1 ShoppingList
 ```
 
 Aggiunto alla specifica, diventa un esempio che ogni esecuzione controlla: ogni incidente
@@ -229,7 +226,7 @@ intervallo. [`runtime.md`](runtime.md) ora li fissa.
 `sic verify --mutants` lo misura sulla specifica del progetto, senza backend:
 
 ```bash
-uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python tools/sic.py verify examples/meeting-rooms --mutants
+uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python tools/sic.py verify examples/meeting-rooms --mutants
 ```
 
 ```text

@@ -23,13 +23,14 @@ fissata da [`sic.schema.json`](https://github.com/massimilianoenea/siclang/blob/
    si ferma e chiede (vedi [Controlli del compilatore](#controlli-del-compilatore)).
 4. **Ogni operazione è una transazione.** O va a buon fine tutta, o non cambia nulla.
 5. **Il contesto è esplicito.** L'utente corrente (`me`) e l'ora corrente (`now`) sono
-   input dell'operazione, non letture nascoste: negli esempi si fissano con `actor` e
-   `now`.
+   input dell'operazione, non letture nascoste: negli esempi si fissano con `I am` e
+   `it is`.
 
 ## File e blocchi
 
 Una specifica è un insieme di file Markdown in `spec/`, scritti e letti da agenti (D59).
-Il compilatore legge solo i blocchi recintati con ` ```yaml sic `. La prosa fuori dai blocchi
+Il compilatore legge solo i blocchi recintati con ` ```yaml sic ` (dichiarazioni) e
+` ```gherkin sic ` (esempi e fixture). La prosa fuori dai blocchi
 è facoltativa: una riga dove lo YAML non può dire l'intento di una regola, nella lingua
 dichiarata nel manifest (`docs_language`), mai una ripetizione dello YAML.
 
@@ -153,8 +154,8 @@ values: [pieces, kg, liters]
 | `schedule` | un'attività pianificata |
 | `logic` | logica libera, descritta da garanzie |
 | `integration` | un servizio esterno, e cosa succede quando non risponde |
-| `fixture` | dati di prova riusabili |
-| `example` | un caso di prova: dati, azione, risultato atteso |
+| `fixture` | dati di prova riusabili, uno Scenario Gherkin `@fixture` |
+| `example` | un caso di prova: dati, azione, risultato atteso, uno Scenario Gherkin |
 
 ### `entity`
 
@@ -481,63 +482,72 @@ Le azioni si chiamano come funzioni, con gli argomenti nell'ordine di `input`:
 progetto, in `native/` ([`native.md`](native.md)): anche quanto aspettarlo prima di
 considerarlo fallito è una sua scelta.
 
-### `fixture` ed `example`
+### Esempi e fixture
 
-```yaml sic
-fixture: home_list
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: Household
-    as: home
-    set: { name: Home, members: [anna] }
----
-example: adding an item already on the list increases its quantity
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk, quantity: 1 }
-actor: anna
-when:
-  call: AddItem
-  with: { list: groceries, name: Milk, quantity: 2 }
-then:
-  - expect: milk.quantity == 3
-  - count: Item
-    where: item.list == groceries
-    equals: 1
+Esempi e fixture si scrivono in blocchi ` ```gherkin sic `, in Gherkin ([D61](decisions.md)):
+una `Feature` per blocco, uno `Scenario` per ogni esempio, uno `Scenario` con il tag
+`@fixture` per ogni fixture, i record che una fixture dà agli esempi che la nominano. Gli
+step sono un insieme fisso, e il compilatore dice quale doveva avere una riga (E0008); un
+esempio o una fixture in un blocco `yaml sic` è E0007.
+
+```gherkin sic
+Feature: Lists
+
+  @fixture
+  Scenario: home_list
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And this Household exists:
+      | as   | name | members |
+      | home | Home | [anna]  |
+    And this ShoppingList exists:
+      | as        | name      | household |
+      | groceries | Groceries | home      |
+
+  Scenario: adding an item already on the list increases its quantity
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name | quantity |
+      | milk | groceries | milk | 1        |
+    And I am anna
+    When I call AddItem with { list: groceries, name: Milk, quantity: 2 }
+    Then milk.quantity == 3
+    And there is 1 Item where item.list == groceries
+
+  Scenario: adding an item already on the list with quantity 5 makes it 6
+    Given the scenario "adding an item already on the list increases its quantity"
+    When it is called with { quantity: 5 }
+    Then milk.quantity == 6
 ```
 
-- `actor` fissa `me`, `now` fissa l'ora.
-- `when` chiama un'operazione, una query o una logica (`call` + `with`), oppure lancia
-  un'attività pianificata (`schedule: ArchiveBought`).
-- `then` è un errore atteso (`error: forbidden`) o una lista di controlli: `expect`
-  (un'espressione vera), `count` + `equals`, `exists`, `none`.
+| Step | Cosa dice |
+| --- | --- |
+| `Given the fixture <name>` | i record della fixture |
+| `Given these <Type> exist:` / `this <Type> exists:` | record, uno per riga della tabella che segue; la colonna `as` dà il nome a ciascuno, le altre sono campi (valori YAML in forma compatta), una cella vuota lascia il campo non impostato |
+| `Given I am <name>` | chi chiama, `me` |
+| `Given it is <instant>` | l'ora, `now` |
+| `Given the scenario "<example>"` | parte come una copia di un altro esempio |
+| `When I call <Name> [with { ... }]` | chiama un'operazione, una query o una logica, con i suoi input |
+| `When the schedule <Name> runs` | lancia un'attività pianificata |
+| `When it is called with { ... }` | in una copia, cambia solo gli input che nomina |
+| `Then it fails with <error>` | l'errore atteso |
+| `Then there are <n> <Type> [as x] [where <expr>]` | quanti record valgono; `there is 1` |
+| `Then a <Type> exists ...` / `no <Type> exists ...` | un record vale, o nessuno |
+| `Then <expression>` | qualunque altra riga: un'espressione CEL che deve essere vera |
 
-Un esempio che differisce da un altro per un valore o due dice solo cosa cambia, con
-`like`:
-
-```yaml sic
-example: adding an item already on the list with quantity 5 makes it 6
-like: adding an item already on the list increases its quantity
-with: { quantity: 5 }
-then:
-  - expect: milk.quantity == 6
-```
-
-- `like` nomina un altro esempio: questo parte come una sua copia. Il suo `given` si
-  aggiunge dopo quello dell'altro; `actor`, `now`, `when` e `then`, quando li ha,
-  sostituiscono quelli dell'altro; `with` cambia solo gli input che nomina nella `call`
-  dell'altro.
-- L'esempio gira comunque da solo e fallisce con il suo nome e la sua riga.
+- Una fixture ha solo step `Given` che creano record, e un nome snake_case.
+- `And` e `But` continuano lo step precedente. Niente `Background`, `Rule` o `Scenario
+  Outline`: ogni esempio dice tutto ciò che gli serve.
+- Una copia (`the scenario "..."`) aggiunge i suoi record dopo quelli dell'altro; i suoi
+  `I am`, `it is`, `When` e `Then`, quando li ha, sostituiscono quelli dell'altro. Gira
+  comunque da sola e fallisce con il suo nome e la sua riga.
 
 ## Valori: dati o espressioni
 
 È la regola che evita di dover mettere virgolette dentro le virgolette.
 
-- **In `given` e in `when.with` i valori sono dati**, interpretati secondo il tipo del
+- **Nelle tabelle di `Given` e negli input di `When` i valori sono dati**, interpretati secondo il tipo del
   campo: `name: Milk` è il testo "Milk", `members: [anna]` è l'insieme che contiene il
   record creato come `anna`, `location: { aisle: 1, shelf: 5 }` è un `ShelfLocation`,
   `by: 90 minutes` è una `Duration` (come in `every`: `minute`, `hour`, `day`, `week`,
@@ -691,7 +701,7 @@ rispetta queste regole con i suoi esempi e `sic verify`.
 ## Controlli del compilatore
 
 `tools/sic.py check` fa tutti i controlli qui sotto. Prima controlla la forma
-(YAML, schema, parsing CEL, da E0001 a E0006), poi il significato: risolve ogni nome tra i moduli e ricava
+(YAML, schema, parsing CEL, Gherkin, da E0001 a E0008), poi il significato: risolve ogni nome tra i moduli e ricava
 il tipo di ogni espressione. Infine prova le `logic` sull'interprete di riferimento
 (E0412, E0413). `tests/check_mutations.py` rompe l'esempio un errore alla volta e
 verifica che ognuno venga segnalato con il suo codice.
@@ -704,21 +714,23 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0004 | La dichiarazione non rispetta lo schema (chiavi mancanti, in più, di tipo sbagliato): per esempio un'operazione o una query senza `allow`. Una mappa che può avere più forme (un passo di `given`) e non ne nomina nessuna riceve le forme ammesse |
 | E0005 | Un'espressione CEL che non si legge |
 | E0006 | Un file che non comincia con il suo unico `module` |
+| E0007 | Un esempio o una fixture in un blocco `yaml sic`: si scrivono in un blocco `gherkin sic` |
+| E0008 | Un blocco `gherkin sic` che non si legge, o uno step che non è nessuno degli step (l'errore li elenca) |
 | E0101 | Nome sconosciuto: tipo, entità, regola, logica, evento, fixture, azione, modulo in `uses` |
 | E0102 | Nome dichiarato in un modulo che non compare in `uses` (gli import non sono transitivi) |
 | E0103 | Campo sconosciuto; `me.<campo>` senza un'entità che dichiara `me` |
-| E0104 | Variabile o record di prova sconosciuto; esempio senza `actor` dove serve |
+| E0104 | Variabile o record di prova sconosciuto; esempio senza `I am` dove serve |
 | E0105 | Funzione o metodo sconosciuti |
 | E0106 | Numero di argomenti sbagliato |
 | E0107 | Nome già usato nello stesso contesto, o dichiarazione già dichiarata |
 | E0109 | Una parola che è sia un nome sia un valore dell'enum del campo |
-| E0112 | Un esempio `like` un nome che non è un esempio, o esempi `like` che girano in tondo; `with` senza `like`, o su un esempio che non fa una `call` |
+| E0112 | Un esempio che copia (`the scenario "..."`) un nome che non è un esempio, o copie che girano in tondo; `it is called with` fuori da una copia, o sulla copia di un esempio che non fa una chiamata |
 | E0207 | Un riferimento punta a un'entità cancellabile senza `on_delete` |
 | E0208 | Campo obbligatorio non assegnato in una creazione, un evento, una chiamata o un valore con campi |
 | E0209 | `clear` su un campo non opzionale |
 | E0210 | Tipo sbagliato; un confronto tra tipi diversi (una `Date` con un `Timestamp`); un metodo dei testi su un non testo; `date()` su altro che un istante o una data scritta `AAAA-MM-GG`; una mappa dove il contesto non aspetta un tipo con campi; un operatore, una condizione, un ramo di `? :` o un elemento di una lista del tipo sbagliato (vedi [Come si relazionano i tipi](#come-si-relazionano-i-tipi)) |
 | E0215 | `one` usato dove nessun vincolo `unique` garantisce un solo risultato |
-| E0216 | `create: User` in un'operazione: gli utenti vengono dal login del progetto (in `given` si creano) |
+| E0216 | `create: User` in un'operazione: gli utenti vengono dal login del progetto (negli esempi si creano) |
 | E0217 | `me:` su un campo che non è un `User` obbligatorio, senza il suo `unique`, o in più di un'entità |
 | E0221 | Valore che può mancare usato senza `has()` o `!= null` |
 | E0231 | Testo in un vincolo `unique` senza `case` |

@@ -89,7 +89,7 @@ flowchart TB
 | Part | What it holds | Who writes it |
 | --- | --- | --- |
 | `project.yaml` | the manifest: the project's name, the grammar version, the time zone, the backend's build command and drivers, the UI folder | the AI |
-| `spec/` | the specification: Markdown documents, prose in the project's language with `yaml sic` blocks inside | the AI |
+| `spec/` | the specification: Markdown documents, prose in the project's language with `yaml sic` and `gherkin sic` blocks inside | the AI |
 | `ui/` | the user interface, in the stack the project chooses, and its map `ui/screens.yaml` | the AI |
 | `native/<lang>/` | the backend and everything else that runs: transport, login, stores, scheduler | the AI |
 | `.sic/` | what `sic` writes: the IR (the checked form of the specification), the canvas, the reproductions of incidents | `sic` |
@@ -164,29 +164,25 @@ quantity goes up" is the `then` branch; "instead of a duplicate being created" i
   is written.
 
 Further on, the same document has its **examples**: short stories with a title in natural
-language, which are also the tests. This one says that adding "Milk" to a list that
+language, written in Gherkin, which are also the tests. This one says that adding "Milk" to a list that
 already has "milk" raises its quantity:
 
-```yaml sic
-example: adding an item already on the list increases its quantity
-given:
-  - fixture: home_list
-  - create: Item
-    as: milk
-    set: { list: groceries, name: milk, quantity: 1 }
-actor: anna
-when:
-  call: AddItem
-  with: { list: groceries, name: Milk, quantity: 2 }
-then:
-  - expect: milk.quantity == 3
-  - count: Item
-    where: item.list == groceries
-    equals: 1
+```gherkin sic
+Feature: Lists
+
+  Scenario: adding an item already on the list increases its quantity
+    Given the fixture home_list
+    And this Item exists:
+      | as   | list      | name | quantity |
+      | milk | groceries | milk | 1        |
+    And I am anna
+    When I call AddItem with { list: groceries, name: Milk, quantity: 2 }
+    Then milk.quantity == 3
+    And there is 1 Item where item.list == groceries
 ```
 
-The starting records (`given`), who acts (`actor`), the call (`when`) and what must hold
-afterwards (`then`). Every ambiguity is a compile error, and every runtime error leads to
+The starting records (`Given`), who acts (`I am`), the call (`When`) and what must hold
+afterwards (`Then`). Every ambiguity is a compile error, and every runtime error leads to
 the line of the rule that raised it. The meeting rooms' specification,
 `examples/meeting-rooms`, is written the same way in Italian. The syntax is in
 [Syntax](syntax.md).
@@ -404,19 +400,21 @@ is being optimized and has already fallen by about 15%. The numbers:
 
 ## SicLang and Gherkin
 
-Gherkin (Cucumber, BDD) is the closest precedent: its scenarios have the same given, when,
-then shape as SicLang's examples. The difference is where the meaning lives. A Gherkin step
-means what its step definition, code the team writes, does: the scenarios cannot run before
-that code exists, and they check only what is written. In SicLang the rules have a meaning of
+SicLang writes its examples in Gherkin, the syntax of Cucumber and BDD: Scenarios with
+Given, When and Then ([D61](decisions.md)). Agents and teams already know it, and it costs
+the agent less than the YAML it replaced. What SicLang does not take from Cucumber is the
+step definitions. In Cucumber a step means what its step definition, code the team writes,
+does: the scenarios cannot run before that code exists, and they check only what is
+written. In SicLang the steps are a fixed set, and the rules they test have a meaning of
 their own, the reference interpreter's: `sic check` and `sic test` check the specification
 before any backend exists, and `sic verify` adds random sessions to the examples. The
 examples alone catch about 80% of the wrong rules, with the random sessions every one. The
 backend talks to the gate through a small fixed contract, so it can be rewritten in another
 language with the same specification, while step definitions are rewritten with the code.
 
-Gherkin is an established standard, with tools in every language: for acceptance tests a
-team reads, it is enough and costs less. SicLang is for when the specification has to be the
-single source that checks any backend on its own ([D60](decisions.md)).
+For acceptance tests a team reads over code it already has, Cucumber is enough and costs
+less. SicLang is for when the specification has to be the single source that checks any
+backend on its own ([D60](decisions.md)).
 
 ## Try it
 

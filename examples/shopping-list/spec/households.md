@@ -67,69 +67,55 @@ steps:
 
 ## Examples
 
-```yaml sic
-example: a new household has its creator as the only member
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-actor: anna
-when:
-  call: CreateHousehold
-  with: { name: Home }
-then:
-  - expect: same_elements(output.members, [anna])
----
-example: only members can invite
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: User
-    as: eve
-    set: { email: eve@example.com }
-  - create: Household
-    as: home
-    set: { name: Home, members: [anna] }
-actor: eve
-when:
-  call: InviteMember
-  with: { household: home, email: eve@example.com }
-then:
-  error: forbidden
----
-example: inviting an existing member is refused
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: Household
-    as: home
-    set: { name: Home, members: [anna] }
-actor: anna
-when:
-  call: InviteMember
-  with: { household: home, email: anna@example.com }
-then:
-  error: already_member
+```gherkin sic
+Feature: Households
+
+  Scenario: a new household has its creator as the only member
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And I am anna
+    When I call CreateHousehold with { name: Home }
+    Then same_elements(output.members, [anna])
+
+  Scenario: only members can invite
+    Given these User exist:
+      | as   | email            |
+      | anna | anna@example.com |
+      | eve  | eve@example.com  |
+    And this Household exists:
+      | as   | name | members |
+      | home | Home | [anna]  |
+    And I am eve
+    When I call InviteMember with { household: home, email: eve@example.com }
+    Then it fails with forbidden
+
+  Scenario: inviting an existing member is refused
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And this Household exists:
+      | as   | name | members |
+      | home | Home | [anna]  |
+    And I am anna
+    When I call InviteMember with { household: home, email: anna@example.com }
+    Then it fails with already_member
 ```
 
 Only people who already have an account can be invited: an address nobody uses does
 not get in.
 
-```yaml sic
-example: only people with an account can be invited
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: Household
-    as: home
-    set: { name: Home, members: [anna] }
-actor: anna
-when:
-  call: InviteMember
-  with: { household: home, email: nobody@example.com }
-then:
-  error: unknown_user
+```gherkin sic
+Feature: Households
+
+  Scenario: only people with an account can be invited
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And this Household exists:
+      | as   | name | members |
+      | home | Home | [anna]  |
+    And I am anna
+    When I call InviteMember with { household: home, email: nobody@example.com }
+    Then it fails with unknown_user
 ```

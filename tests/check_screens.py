@@ -2,7 +2,7 @@
 check that sic check notices each one with the expected code (tools/sic_ui.py,
 docs/screens.md). The map as it is must pass.
 
-Usage: uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python \\
+Usage: uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official \\
          python tests/check_screens.py
 """
 from __future__ import annotations

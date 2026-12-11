@@ -29,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
-SIC = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "python",
+SIC = [UV, "run", "--no-project", "--with", "ruamel.yaml", "--with", "jsonschema", "--with", "cel-python", "--with", "gherkin-official", "python",
        str(ROOT / "tools" / "sic.py"), "design"]
 LIST = Path("ui/src/screens/ShoppingList.tsx")
 REQUEST = 'The "Remove" button should say "Delete".'

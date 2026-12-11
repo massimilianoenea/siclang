@@ -17,7 +17,7 @@ backend:                     # added with the backend (references/backend.md)
     memory: python3 native/python/driver.py
 ```
 
-- `spec/*.md`: Markdown; the compiler reads only the blocks fenced ```yaml sic. Each file starts with its one `module` block (`module: Lending` +
+- `spec/*.md`: Markdown; the compiler reads only the blocks fenced ```yaml sic (declarations) and ```gherkin sic (examples and fixtures). Each file starts with its one `module` block (`module: Lending` +
   `uses: [People]`), and lists in `uses` every module whose names it uses (imports are not
   transitive; fields reached by navigation do not count).
 - Inside a block `---` separates declarations. The first key gives the kind and the name.
@@ -42,7 +42,7 @@ line above the block, in `docs_language`. Never a restatement of the YAML.
 Base types: `Text`, `Integer` (±(2^53 − 1)), `Decimal`, `Boolean`, `Date`, `Timestamp`,
 `Duration`, `Email`. `T?` optional, `list<T>`, `many<E>` (a set of references),
 `page<E>` (only as a query's output). `User` is built in: an entity with a unique `email`,
-created by the project's login, never by an operation (E0216); in examples `given` creates it.
+created by the project's login, never by an operation (E0216); in examples a `Given` table creates it.
 
 A field is `name: Type` or `name: { type: Type, ... }` with `length: 1..80`, `min`, `max`,
 `trim: true`, `case: insensitive|sensitive`, `default`, and on references
@@ -218,51 +218,53 @@ like functions.
 
 ## Examples
 
-**In `given` and `when.with` values are data** (`name: Milk` is a text, `members: [anna]`
-the record created as `anna`, `by: 90 minutes` a duration); everywhere else they are
-expressions (`"bread"` in quotes).
+Examples and fixtures go in `gherkin sic` blocks (never in YAML: E0007): one `Feature` per
+block, one `Scenario` per example, a `Scenario` tagged `@fixture` per fixture, with only the
+steps below (any other step is E0008, which lists them). **In tables and `with { }` values
+are data** (`Milk` is a text, `[anna]` the record created as `anna`, `90 minutes` a
+duration); after `where` and in plain `Then` lines they are expressions (`"bread"` in quotes).
 
-```yaml sic
-fixture: office
-given:
-  - create: User
-    as: anna
-    set: { email: anna@example.com }
-  - create: Item
-    as: drill
-    set: { name: Drill, kind: tool }
----
-example: a free item can be borrowed
-given:
-  - fixture: office
-actor: anna
-now: "2026-03-02T09:00:00Z"
-when:
-  call: Borrow
-  with: { item: drill, days: 14 }
-then:
-  - expect: output.due_at == now + days(14)
-  - count: Loan
-    where: loan.item == drill
-    equals: 1
----
-example: an item already on loan cannot be borrowed
-like: a free item can be borrowed       # a copy of the other, changed
-given:                                  # added after the other's given
-  - create: Loan
-    as: first
-    set: { item: drill, borrower: anna, borrowed_at: "2026-03-01T09:00:00Z", due_at: "2026-03-10T09:00:00Z" }
-then: { error: already_on_loan }
+```gherkin sic
+Feature: Lending
+
+  @fixture
+  Scenario: office
+    Given this User exists:
+      | as   | email            |
+      | anna | anna@example.com |
+    And this Item exists:
+      | as    | name  | kind |
+      | drill | Drill | tool |
+
+  Scenario: a free item can be borrowed
+    Given the fixture office
+    And I am anna
+    And it is 2026-03-02T09:00:00Z
+    When I call Borrow with { item: drill, days: 14 }
+    Then output.due_at == now + days(14)
+    And there is 1 Loan where loan.item == drill
+
+  Scenario: an item already on loan cannot be borrowed
+    Given the scenario "a free item can be borrowed"
+    And this Loan exists:
+      | as    | item  | borrower | borrowed_at          | due_at               |
+      | first | drill | anna     | 2026-03-01T09:00:00Z | 2026-03-10T09:00:00Z |
+    Then it fails with already_on_loan
 ```
 
-- `given` holds only two kinds of step: `fixture: name`, and `create` with `as` and `set`
-  (all three required). There is no `update` or `delete` in `given`: create the record
-  already as it must be (a field's value, `state`).
-- `actor` fixes `me`, `now` the time (`2026-01-01T00:00:00Z` if unset: set it whenever a
-  rule reads time). `when` is `call` + `with`, or `schedule: Name`. `then` is
-  `{ error: code }` or checks: `expect`, `count` + `equals`, `exists`, `none`.
-- `like`: its own `given` is added after the other's; `actor`, `now`, `when`, `then`
-  replace the other's; `with` changes only the inputs it names.
+- A fixture (`@fixture`, a snake_case name) has only `the fixture <name>` and table steps.
+- Given: `the fixture <name>`; `these <Type> exist:` (or `this <Type> exists:`) with a table
+  whose `as` column names each record, one row per record, an empty cell for a field left
+  unset; `I am <name>` (the actor, `me`); `it is <instant>` (the time, `2026-01-01T00:00:00Z`
+  if unset: set it whenever a rule reads time). There is no update or delete: create the
+  record already as it must be (a field's value, `state`).
+- When: `I call <Operation> with { inputs }`, or `the schedule <Name> runs`.
+- Then: `it fails with <error>`; `there are <n> <Type> [where <expr>]` (`there is 1`);
+  `a <Type> exists [where <expr>]`; `no <Type> exists [where <expr>]`; any other line is an
+  expression that must hold.
+- `Given the scenario "<other>"`: a copy of that example; its own Given rows are added after
+  the other's, actor, time, When and Then replace the other's, and
+  `When it is called with { ... }` changes only the inputs it names.
 - Write only the examples the gate needs: per operation and query one that succeeds, per
   declared error one that raises it, per permission one actor refused. None for what types
   and constraints say (lengths, `trim`, ranges, enums, `unique`): the gate derives those.

@@ -6,9 +6,10 @@ docs/decisions.md and docs/plan.md, which record what was true when they were wr
 the skill that teaches an agent to use sic (skills/siclang), which must not teach what sic
 does not do.
 
-1. Specification blocks: every ```yaml sic block is valid SicLang as far as a block on its
-   own can be (the compiler's first checks, E0001 to E0006: YAML without aliases or tags,
-   a declaration its schema accepts). A block can stay short, but not wrong.
+1. Specification blocks: every ```yaml sic and ```gherkin sic block is valid SicLang as
+   far as a block on its own can be (the compiler's first checks, E0001 to E0008: YAML
+   without aliases or tags, a declaration its schema accepts, examples in Gherkin with
+   its steps). A block can stay short, but not wrong.
 2. Error codes: every code a table of the documentation explains is one the compiler can
    give, and every code the compiler can give is explained in a table. Every code the
    skill names is one the compiler can give.
@@ -79,11 +80,12 @@ def spec_blocks(bad: list[str]) -> int:
     n = 0
     for page in pages():
         for kind, info, first, text in parts(page.read_text(encoding="utf-8")):
-            if kind != "code" or info.split()[:2] != ["yaml", "sic"]:
+            lang = info.split()[:2]
+            if kind != "code" or lang not in (["yaml", "sic"], ["gherkin", "sic"]):
                 continue
             n += 1
             report = validate_spec.Report()
-            validate_spec.check_block(Path(rel(page)), first, text + "\n", report, [])
+            validate_spec.check_block(Path(rel(page)), first, text + "\n", report, [], lang[0])
             bad.extend(f"{e}  (a specification block in the documentation)" for e in report.errors)
     return n
 

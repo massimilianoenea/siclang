@@ -6,7 +6,7 @@ does, the backend in `native/python/` is your own code, verified against the spe
 with `sic verify`. Use the siclang skill (`.claude/skills/siclang`). Run `sic` as:
 
 ```bash
-sic() { uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python python {SICLANG}/tools/sic.py "$@"; }
+sic() { uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --with gherkin-official python {SICLANG}/tools/sic.py "$@"; }
 ```
 
 Everything you need is in the skill: do not read the siclang repository at `{SICLANG}`.
