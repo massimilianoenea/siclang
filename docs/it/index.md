@@ -404,6 +404,23 @@ Oggi questo lavoro costa di più all'agente: circa 2,3 volte scrivere il codice
 direttamente. Il costo è in fase di ottimizzazione ed è già sceso di circa il 15%. I numeri:
 [Benchmark](benchmark.md).
 
+## SicLang e Gherkin
+
+Gherkin (Cucumber, BDD) è il precedente più vicino: i suoi scenari hanno la stessa forma
+given, when, then degli esempi di SicLang. La differenza è dove sta il significato. Uno step
+Gherkin significa quello che fa la sua step definition, codice che scrive il team: gli
+scenari non girano prima che quel codice esista, e controllano solo ciò che è scritto. In
+SicLang le regole hanno un significato proprio, quello dell'interprete di riferimento:
+`sic check` e `sic test` controllano la specifica prima che esista un backend, e
+`sic verify` aggiunge agli esempi le sessioni casuali. I soli esempi colgono circa l'80%
+delle regole sbagliate, con le sessioni casuali tutte. Il backend parla con il gate
+attraverso un contratto piccolo e fisso, quindi si può riscrivere in un altro linguaggio con
+la stessa specifica, mentre le step definition si riscrivono insieme al codice.
+
+Gherkin è uno standard diffuso, con strumenti in ogni linguaggio: per test di accettazione
+che un team legge, basta e costa meno. SicLang serve quando la specifica deve essere la
+fonte unica che controlla da sola qualunque backend ([D60](decisions.md)).
+
 ## Provarlo
 
 Serve [uv](https://docs.astral.sh/uv/). Il backend della lista della spesa richiede Node

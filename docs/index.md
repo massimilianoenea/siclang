@@ -402,6 +402,22 @@ This work costs the agent more today: about 2.3 times writing the code directly.
 is being optimized and has already fallen by about 15%. The numbers:
 [Benchmark](benchmark.md).
 
+## SicLang and Gherkin
+
+Gherkin (Cucumber, BDD) is the closest precedent: its scenarios have the same given, when,
+then shape as SicLang's examples. The difference is where the meaning lives. A Gherkin step
+means what its step definition, code the team writes, does: the scenarios cannot run before
+that code exists, and they check only what is written. In SicLang the rules have a meaning of
+their own, the reference interpreter's: `sic check` and `sic test` check the specification
+before any backend exists, and `sic verify` adds random sessions to the examples. The
+examples alone catch about 80% of the wrong rules, with the random sessions every one. The
+backend talks to the gate through a small fixed contract, so it can be rewritten in another
+language with the same specification, while step definitions are rewritten with the code.
+
+Gherkin is an established standard, with tools in every language: for acceptance tests a
+team reads, it is enough and costs less. SicLang is for when the specification has to be the
+single source that checks any backend on its own ([D60](decisions.md)).
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/). The shopping list's backend needs Node 24 or

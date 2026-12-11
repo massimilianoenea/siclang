@@ -590,6 +590,22 @@ pubblico: dicono la scelta e il perché, e il testo basta da solo.
   accettazione che una persona legge): pagati a ogni turno per un lettore che il
   proprietario non prevede.
 
+## D60 · SicLang tiene i suoi esempi; la sintassi Gherkin solo se costa meno (11/12/2026)
+- **Scelta:** gli esempi tengono la sintassi di SicLang, e la documentazione dice come
+  SicLang sta rispetto a Gherkin ([#95](https://github.com/massimilianoenea/siclang/issues/95)). La sintassi Gherkin per gli esempi (given, when,
+  then come step Gherkin, con le regole di SicLang a dargli il significato) si misura prima
+  ([#96](https://github.com/massimilianoenea/siclang/issues/96)): se non abbassa il costo per l'agente (D59), il codice non si tocca e la decisione
+  su di essa è rimandata.
+- **Perché:** uno step Gherkin significa quello che fa la sua step definition, codice che
+  scrive il team. Gli scenari non hanno un significato proprio, non girano prima che esista
+  il codice e controllano solo ciò che è scritto: i soli esempi colgono circa l'80% delle
+  regole sbagliate, con le sessioni casuali dell'interprete tutte
+  ([`benchmark.md`](benchmark.md)). La sintassi Gherkin è uno standard che i modelli già
+  conoscono, e potrebbe risparmiare all'agente una sintassi da imparare; se lo fa si misura,
+  non si presume.
+- **Scartate:** Gherkin come formato della specifica, con le step definition nel progetto:
+  il significato tornerebbe nel codice, e con lui una fonte unica in meno.
+
 ## Rimandati (05/12/2026)
 - I passi ripetuti per ogni elemento ([#26](https://github.com/massimilianoenea/siclang/issues/26)) e le porte del gate restano tra le
   idee finché un progetto non li chiede di nuovo.
