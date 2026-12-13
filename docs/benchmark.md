@@ -96,7 +96,9 @@ times), the cost of SicLang fell by about 15%:
 What did not lower it, and was dropped: reading little at a time (more turns, each paying
 the whole conversation again), a subagent for the backend (its own start cancelled the
 saving), asking for the project's own tests (about 15% dearer), and a backend that
-evaluates the IR (larger, and dearer to write than the changes it saves).
+evaluates the IR (larger, and dearer to write than the changes it saves). Telling the
+agent to test by hand only what the driver does not reach, or to start a change with a
+single read, changed nothing measurable either: the agent kept its habits.
 
 ## Limits
 

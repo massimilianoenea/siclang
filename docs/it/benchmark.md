@@ -100,7 +100,10 @@ volte), il costo di SicLang è sceso di circa il 15%:
 Cosa non l'ha abbassato, ed è stato tolto: leggere poco alla volta (più turni, ognuno dei
 quali paga di nuovo tutta la conversazione), un sottoagente per il backend (il suo avvio
 annullava il risparmio), chiedere i test del progetto (circa il 15% più caro) e un backend
-che valuta l'IR (più grande, e più caro da scrivere delle modifiche che risparmia).
+che valuta l'IR (più grande, e più caro da scrivere delle modifiche che risparmia). Non ha
+cambiato niente di misurabile nemmeno dire all'agente di provare a mano solo quello che il
+driver non raggiunge, o di cominciare una modifica con una sola lettura: l'agente ha tenuto
+le sue abitudini.
 
 ## Limiti
 
