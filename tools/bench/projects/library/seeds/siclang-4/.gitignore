@@ -1,0 +1,4 @@
+.sic/
+library.data
+*.tmp
+__pycache__/
