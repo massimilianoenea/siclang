@@ -718,6 +718,7 @@ verifica che ognuno venga segnalato con il suo codice.
 | E0006 | Un file che non comincia con il suo unico `module` |
 | E0007 | Un esempio o una fixture in un blocco `yaml sic`: si scrivono in un blocco `gherkin sic` |
 | E0008 | Un blocco `gherkin sic` che non si legge, o uno step che non è nessuno degli step (l'errore li elenca) |
+| E0009 | Un blocco `sic` mai chiuso, o un blocco che si apre dentro un altro: chiudilo con una riga ```` ``` ```` |
 | E0101 | Nome sconosciuto: tipo, entità, regola, logica, evento, fixture, azione, modulo in `uses` |
 | E0102 | Nome dichiarato in un modulo che non compare in `uses` (gli import non sono transitivi) |
 | E0103 | Campo sconosciuto; `me.<campo>` senza un'entità che dichiara `me` |

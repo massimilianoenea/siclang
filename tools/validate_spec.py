@@ -48,6 +48,7 @@ KINDS = [
 ]
 FENCE_OPEN = re.compile(r"^```(yaml|gherkin)\s+sic\s*$")
 FENCE_CLOSE = re.compile(r"^```\s*$")
+FENCE_ANY = re.compile(r"^```\S")  # a fence with an info string: a block opening
 YAML11_TRAPS = re.compile(
     r"^(y|Y|yes|Yes|YES|n|N|no|No|NO|on|On|ON|off|Off|OFF|[0-9]+(:[0-5][0-9])+)$"
 )
@@ -81,9 +82,11 @@ class Decl:
     node: object = None
 
 
-def blocks(md: Path):
+def blocks(md: Path, report: "Report | None" = None):
     """Yield (first_line_number, text, lang) for each sic block, 1-based lines; lang is
-    yaml (declarations) or gherkin (examples and fixtures, D61)."""
+    yaml (declarations) or gherkin (examples and fixtures, D61). A block left open, with
+    another fence opening inside it or the file ending first, is E0009 in the report: an
+    edit that adds a block often forgets to close the one before."""
     lines = md.read_text(encoding="utf-8").splitlines()
     i = 0
     while i < len(lines):
@@ -91,10 +94,16 @@ def blocks(md: Path):
         if m:
             start = i + 1
             j = start
-            while j < len(lines) and not FENCE_CLOSE.match(lines[j]):
+            while j < len(lines) and not FENCE_CLOSE.match(lines[j]) and not FENCE_ANY.match(lines[j]):
                 j += 1
+            if report is not None and j == len(lines):
+                report.error(f"{md}:{i + 1}", f"E0009 the {m.group(1)} sic block opened here is never closed: "
+                                              "end it with a line ```")
+            elif report is not None and not FENCE_CLOSE.match(lines[j]):
+                report.error(f"{md}:{j + 1}", f"E0009 a block opens here inside the {m.group(1)} sic block of line "
+                                              f"{i + 1}: close that block with a line ``` before this one")
             yield start + 1, "\n".join(lines[start:j]) + "\n", m.group(1)
-            i = j
+            i = j if j < len(lines) and FENCE_CLOSE.match(lines[j]) else j - 1
         i += 1
 
 
@@ -567,7 +576,7 @@ def analyse(project: Path) -> Analysis:
     decls: list[Decl] = []
     block_count = 0
     for md in files:
-        for start, text, lang in blocks(md):
+        for start, text, lang in blocks(md, report):
             block_count += 1
             check_block(md, start, text, report, decls, lang)
     check_project(project, report, decls)

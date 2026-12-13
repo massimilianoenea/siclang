@@ -719,6 +719,7 @@ verifies that each one is reported with its code.
 | E0006 | A file that does not start with its single `module` |
 | E0007 | An example or a fixture in a `yaml sic` block: they are written in a `gherkin sic` block |
 | E0008 | A `gherkin sic` block that does not parse, or a step that is none of the steps (the error lists them) |
+| E0009 | A `sic` block never closed, or a block that opens inside another: close it with a line ```` ``` ```` |
 | E0101 | Unknown name: type, entity, rule, logic, event, fixture, action, module in `uses` |
 | E0102 | Name declared in a module that does not appear in `uses` (imports are not transitive) |
 | E0103 | Unknown field; `me.<field>` without an entity that declares `me` |

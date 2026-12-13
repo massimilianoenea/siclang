@@ -28,6 +28,8 @@ M = [
  ("ordering.md", "same_elements(output", "same_elementz(output", "E0105"),
  ("ordering.md", "location: ProductLocator.locate(event.item.name)", "quantity: 2", "W0108"),
  ("ordering.md", "uses: [Lists, Households]", "uses: [Lists]", "E0102"),
+ # a block left open: another opens inside it, or the file ends first
+ ("lists.md", "        && item.bought_at < now - days(7)\n```\n", "        && item.bought_at < now - days(7)\n", "E0009"),
  # an instant has at most three digits of milliseconds
  ("lists.md", "And it is 2026-12-09T03:00:00Z", "And it is 2026-12-09T03:00:00.0001Z", "E0004"),
  # a map written in an expression takes the type its context expects (D48)
