@@ -606,7 +606,9 @@ an `all` read. The index is an `Integer`.
 Dates (`Date`) and instants (`Timestamp`) are different types: comparing them is E0210, like
 comparing a number with a text. In a comparison, a text written as a date
 (`"2026-12-05"`) counts as a `Date` and one written as an instant
-(`"2026-12-05T09:00:00Z"`) as a `Timestamp`. `date(t)` gives the day of the instant `t` in the
+(`"2026-12-05T09:00:00Z"`) as a `Timestamp`. An instant is written in UTC, to the minute,
+the second or the millisecond (`2026-12-05T09:00:00.001Z`, at most three digits), like the
+runtime's precision. `date(t)` gives the day of the instant `t` in the
 manifest's time zone (`timezone`, UTC without it): `require: input.day >= date(now)` forbids
 past days, and an example with `now: 2026-12-04T23:30:00Z` in Rome is already December 5.
 `date("2026-12-05")` writes a date (D38). In test data a date can be written with

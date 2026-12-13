@@ -157,8 +157,9 @@ def plain(node):
         return str(node)
     if isinstance(node, datetime):
         # An instant written without quotes: the text the spec means, in UTC.
-        return node.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if node.tzinfo \
-            else node.strftime("%Y-%m-%dT%H:%M:%SZ")
+        ms = node.microsecond // 1000
+        text = (node.astimezone(timezone.utc) if node.tzinfo else node).strftime("%Y-%m-%dT%H:%M:%S")
+        return text + (f".{ms:03d}" if ms else "") + "Z"
     if isinstance(node, date):
         return node.isoformat()  # a Date written without quotes: 2026-12-05
     return node

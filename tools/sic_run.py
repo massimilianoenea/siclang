@@ -128,6 +128,14 @@ def decimal(n: dict) -> bool:
     return t.get("kind") == "scalar" and t.get("name") == "Decimal"
 
 
+def instant_text(v: datetime) -> str:
+    """An instant as the spec writes it: UTC, to the second, with milliseconds when it has
+    any (2026-03-10T09:00:00Z, 2026-03-10T09:00:00.001Z)."""
+    v = v.astimezone(timezone.utc) if v.tzinfo else v
+    ms = v.microsecond // 1000
+    return v.strftime("%Y-%m-%dT%H:%M:%S") + (f".{ms:03d}" if ms else "") + "Z"
+
+
 def parse_time(text) -> datetime:
     if isinstance(text, datetime):
         return text
@@ -152,7 +160,7 @@ def show(v, store=None, fields=()) -> str:
     if isinstance(v, dict):  # a page
         return "{" + ", ".join(f"{k}: {show(x, store, fields)}" for k, x in v.items()) + "}"
     if isinstance(v, datetime):
-        return v.strftime("%Y-%m-%dT%H:%M:%SZ")
+        return instant_text(v)
     if isinstance(v, str):
         return repr(str(v))
     return repr(v)
@@ -453,6 +461,10 @@ class Interpreter:
         if op == "||":
             return bool(self.ev(n["left"], env)) or bool(self.ev(n["right"], env))
         a, b = self.ev(n["left"], env), self.ev(n["right"], env)
+        if isinstance(a, datetime) and isinstance(b, str):  # an instant written as text is that instant
+            b = parse_time(b)
+        elif isinstance(b, datetime) and isinstance(a, str):
+            a = parse_time(a)
         if op == "==":
             return equal(a, b)
         if op == "!=":

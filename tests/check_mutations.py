@@ -28,6 +28,8 @@ M = [
  ("ordering.md", "same_elements(output", "same_elementz(output", "E0105"),
  ("ordering.md", "location: ProductLocator.locate(event.item.name)", "quantity: 2", "W0108"),
  ("ordering.md", "uses: [Lists, Households]", "uses: [Lists]", "E0102"),
+ # an instant has at most three digits of milliseconds
+ ("lists.md", "And it is 2026-12-09T03:00:00Z", "And it is 2026-12-09T03:00:00.0001Z", "E0004"),
  # a map written in an expression takes the type its context expects (D48)
  ("ordering.md", "location: ProductLocator.locate(event.item.name)", 'location: { aisle: 1, shelf: event.item.name }', "E0210"),
  ("ordering.md", "location: ProductLocator.locate(event.item.name)", 'location: { aisle: 1, shelf: 2, row: 3 }', "E0103"),
@@ -73,6 +75,10 @@ B = [
  ("lists.md", "if: existing != null", "if: existing != null && false", "failed with conflict"),
  ("lists.md", "now - days(7)", "now - days(9)", "none Item is false"),
  ("lists.md", "  - apply: buy\n", "  - apply: unbuy\n", "expected error invalid_transition, but it succeeded"),
+ # milliseconds count: bought a millisecond after the week's edge, the bread stays
+ ("lists.md", "2026-12-01T10:00:00Z |\n      | eggs ", "2026-12-02T03:00:00.001Z |\n      | eggs ", "none Item is false"),
+ # an instant written as text is that instant
+ ("lists.md", "    Then no Item exists where item.name == \"bread\"\n", "    Then no Item exists where item.bought_at == \"2026-12-08T10:00:00Z\"\n", "none Item is false"),
  ("households.md", "members: [me]", "members: []", "expect same_elements(output.members, [anna]) is false"),
  ("households.md", "require: \"!(user in input.household.members)\"", "require: \"!(user in input.household.members) || true\"", "expected error already_member, but it succeeded"),
  ("ordering.md", "|| p.a.location.aisle <= p.b.location.aisle)", "|| p.a.location.aisle >= p.b.location.aisle)", "expect output == [pasta, bread, salt, milk, candles] is false"),

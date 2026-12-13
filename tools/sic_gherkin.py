@@ -202,7 +202,8 @@ def _flow(v) -> str:
     if v is None:
         return "null"
     if isinstance(v, datetime):
-        return v.strftime("%Y-%m-%dT%H:%M:%SZ")
+        ms = v.microsecond // 1000
+        return v.strftime("%Y-%m-%dT%H:%M:%S") + (f".{ms:03d}" if ms else "") + "Z"
     if isinstance(v, date):
         return v.isoformat()
     s = str(v)

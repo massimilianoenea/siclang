@@ -605,7 +605,9 @@ una lettura `all`. L'indice è un `Integer`.
 Le date (`Date`) e gli istanti (`Timestamp`) sono tipi diversi: confrontarli è E0210, come
 confrontare un numero con un testo. In un confronto, un testo scritto come una data
 (`"2026-12-05"`) vale per una `Date` e uno scritto come un istante
-(`"2026-12-05T09:00:00Z"`) per un `Timestamp`. `date(t)` dà il giorno dell'istante `t` nel
+(`"2026-12-05T09:00:00Z"`) per un `Timestamp`. Un istante si scrive in UTC, al minuto, al
+secondo o al millisecondo (`2026-12-05T09:00:00.001Z`, al massimo tre cifre), come la
+precisione del runtime. `date(t)` dà il giorno dell'istante `t` nel
 fuso orario del manifest (`timezone`, UTC senza): `require: input.day >= date(now)` vieta i
 giorni passati, e un esempio con `now: 2026-12-04T23:30:00Z` a Roma è già il 5 dicembre.
 `date("2026-12-05")` scrive una data (D38). Nei dati di prova una data si può scrivere con
