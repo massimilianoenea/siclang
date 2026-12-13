@@ -180,14 +180,15 @@ the input checked like inputs (records arrive whole, not looked up), `requires`
 
 ## The verify loop
 
-Run the checks in one command, and read only what fails:
+`sic verify` runs the whole gate in one command; read only what fails:
 
 ```bash
-sic check <project> && sic test <project> && sic verify <project>
+sic verify <project>
 sic verify <project> --driver memory --sessions 1 --steps 100   # faster, while iterating
 ```
 
-1. Fix the **examples** first: each failure names the example and its line.
+1. Fix the **specification** first (`sic check`, the examples on the interpreter), then
+   the backend's **examples**: each failure names the example and its line.
 2. Then the **semantics** cases: they target the runtime; the message shows the request,
    the interpreter's answer and yours.
 3. Then the **random sessions**: read the shrunk sequence, find which rule's edge it hits

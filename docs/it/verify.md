@@ -1,7 +1,9 @@
 # Il gate di verifica — `sic verify` (bozza)
 
 `sic verify` è il gate che controlla che il backend di un progetto faccia quello che dice la
-specifica. Questa pagina elenca cosa esegue, cosa controlla su ogni risposta, come segnala
+specifica. Esegue tutto il gate in un solo comando: prima quello che non ha bisogno del
+backend (`sic check`, gli esempi sull'interprete di riferimento, i mutanti che nessuna fase
+coglie), poi il backend; si ferma alla prima fase che fallisce. Questa pagina elenca cosa esegue, cosa controlla su ogni risposta, come segnala
 un fallimento e cosa non sa fare. La leggono quelli che scrivono un backend e quelli che
 vogliono sapere cosa vuol dire «verificato».
 
@@ -15,6 +17,13 @@ uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --wit
 ```
 
 ```text
+OK   sic check: 41 declarations, 0 warnings
+OK   the spec's examples on the interpreter (15 examples)
+WARN mutants: 4 of 86 survive, each a rule the gate cannot tell apart from this change: give it an example on its edge, or leave it if no request can see it
+     spec/households.md:59  InviteMember: unknown_user checked after already_member
+     spec/lists.md:130  AddItem: the step emit dropped
+     spec/ordering.md:79  ShoppingRoute: order by `item.name` descending
+     spec/ordering.md:30  LocateNewItem: the step update dropped
 OK   build: npm ci --prefix native/typescript --no-audit --no-fund
 OK   memory: the spec's examples (15 examples)
 OK   memory: logic OrderForShopping: 40 cases meet its guarantees
@@ -38,8 +47,8 @@ OK   sqlite: random sessions
 | `--mutants` | misura invece il gate sulla specifica ([Quanto vale il gate](#quanto-vale-il-gate)) | |
 | `--jobs` | con `--mutants`, processi insieme | uno per CPU |
 
-Un progetto senza `backend:` nel manifest non ha niente da verificare: `sic test` esegue i
-suoi esempi sull'interprete. Il codice d'uscita è 1 se qualcosa è fallito.
+Un progetto senza `backend:` nel manifest si ferma dopo le fasi che non hanno bisogno del
+backend, con codice d'uscita 2. Il codice d'uscita è 1 se qualcosa è fallito.
 
 ## Cosa prova
 

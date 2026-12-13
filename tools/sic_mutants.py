@@ -320,6 +320,26 @@ def _work(args):
     return m.n, run(ir, m, sessions, steps, seed)
 
 
+def survivors(ir: dict, sessions: int = 3, steps: int = 300, seed: int = 0) -> tuple[list[Mutant], int]:
+    """The mutants no phase of the gate catches, and how many there are: what sic verify
+    reports before it runs the backend."""
+    ms = mutants(ir)
+    if not ms:
+        return [], 0
+    work = [(ir, m, sessions, steps, seed) for m in ms]
+    by_n = {m.n: m for m in ms}
+    jobs = min(len(ms), os.cpu_count() or 1)
+    if jobs > 1:
+        with ProcessPoolExecutor(jobs) as pool:
+            for n, caught in pool.map(_work, work, chunksize=1):
+                by_n[n].caught = caught
+    else:
+        for w in work:
+            n, caught = _work(w)
+            by_n[n].caught = caught
+    return [m for m in ms if not any(m.caught.get(p) for p in PHASES)], len(ms)
+
+
 def measure(ir: dict, sessions: int = 3, steps: int = 300, seed: int = 0, jobs: int | None = None,
             out=print) -> int:
     ms = mutants(ir)

@@ -27,7 +27,10 @@
                                      the UI back. See tools/sic_design.py
   sic.py verify <project> [--driver NAME]... [--cases N] [--sessions N] [--steps N]
                        [--seed S] [--shrink-seconds N]
-                                     the verification gate, on the project's backend
+                                     the whole gate in one run, one line per phase: sic
+                                     check, the examples on the reference interpreter,
+                                     the mutants no phase catches (a warning), then
+                                     the verification gate on the project's backend
                                      (its own code, under backend: in project.yaml; see
                                      tools/sic_backend.py) through sic-driver@0.1: its
                                      build, then for each of its drivers (--driver: only
@@ -102,7 +105,9 @@ def load(project: Path):
     return a, ir
 
 
-def cmd_check(project: Path) -> int:
+def checked(project: Path):
+    """sic check's analysis: the language checks, the logic's ambiguity and the UI's map
+    against the spec, with their problems added to the report; and the lines it adds."""
     a, ir = load(project)
     extra = []
     if ir is not None:
@@ -122,8 +127,47 @@ def cmd_check(project: Path) -> int:
             a.report.errors.append(f"{at}: error: {code} {msg}")
         if ui is not None:
             extra.append(f"screens of the UI checked against the spec: {len(ui.screens)}")
+    return a, ir, extra
+
+
+def cmd_check(project: Path) -> int:
+    a, ir, extra = checked(project)
     validate_spec.print_report(a, extra)
     return 1 if a.report.errors else 0
+
+
+def spec_gate(project: Path) -> dict | None:
+    """The part of sic verify that needs no backend, in one run: sic check, the examples on
+    the reference interpreter and the mutants no phase catches. One line per phase when it
+    passes; the IR, or None after printing what failed."""
+    a, ir, _ = checked(project)
+    strip = lambda line: line.replace(f"{a.project.resolve()}/", "").replace(f"{a.project}/", "")  # noqa: E731
+    for line in a.report.errors + a.report.warnings:
+        print(strip(line))
+    if a.report.errors or ir is None:
+        print(f"FAIL sic check: {len(a.report.errors)} errors, {len(a.report.warnings)} warnings")
+        return None
+    print(f"OK   sic check: {len(a.decls)} declarations, {len(a.report.warnings)} warnings")
+    import sic_run
+
+    failed = [o for o in sic_run.run_examples(ir) if not o.ok]
+    for o in failed:
+        print(f"FAIL {o.example['at']}  {o.example['name']}\n     {o.message}")
+    if failed:
+        print(f"FAIL the spec's examples on the interpreter: {len(failed)} of {len(ir['examples'])} fail")
+        return None
+    print(f"OK   the spec's examples on the interpreter ({len(ir['examples'])} examples)")
+    import sic_mutants
+
+    alive, total = sic_mutants.survivors(ir)
+    if alive:
+        print(f"WARN mutants: {len(alive)} of {total} survive, each a rule the gate cannot tell apart from this change: "
+              "give it an example on its edge, or leave it if no request can see it")
+        for m in alive:
+            print(f"     {m.at or '?'}  {m.what}")
+    elif total:
+        print(f"OK   mutants: the gate catches all {total}")
+    return ir
 
 
 def cmd_ir(project: Path, out: Path | None) -> int:
@@ -272,10 +316,15 @@ def cmd_verify(project: Path, args: list[str]) -> int:
                    help="measure the gate on this spec: mutants of it behind the interpreter, no backend")
     p.add_argument("--jobs", type=int, help="with --mutants: processes at once (default: one per CPU)")
     o = p.parse_args(args)
-    a, ir = load(project)
-    if ir is None:
-        validate_spec.print_report(a)
-        return 1
+    if not o.mutants:
+        ir = spec_gate(project)
+        if ir is None:
+            return 1
+    else:
+        a, ir = load(project)
+        if ir is None:
+            validate_spec.print_report(a)
+            return 1
     if o.mutants:
         import sic_mutants
 
