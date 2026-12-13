@@ -52,7 +52,7 @@ def real_date(text: str) -> bool:
 
 
 TEXT_METHODS = ("startsWith", "endsWith", "contains")  # CEL's, without matches (D37)
-TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$")
+TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$")
 FAMILY = {
     "type": "type", "entity": "type", "event": "type",
     "rule": "rule", "logic": "logic", "integration": "integration",

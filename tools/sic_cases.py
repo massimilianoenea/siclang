@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import sic_run as run
 
@@ -36,7 +36,7 @@ def value_data(ir: dict, t: dict, v, names: dict):
         items = dict(v.items) if isinstance(v, run.Struct) else v
         return {f: value_data(ir, s["type"], items.get(f), names) for f, s in fields.items()}
     if isinstance(v, datetime):
-        return v.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return run.instant_text(v)
     if isinstance(v, timedelta):
         return round(v.total_seconds() * 1000)
     if isinstance(v, str):

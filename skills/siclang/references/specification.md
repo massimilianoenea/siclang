@@ -256,7 +256,8 @@ Feature: Lending
 - Given: `the fixture <name>`; `these <Type> exist:` (or `this <Type> exists:`) with a table
   whose `as` column names each record, one row per record, an empty cell for a field left
   unset; `I am <name>` (the actor, `me`); `it is <instant>` (the time, `2026-01-01T00:00:00Z`
-  if unset: set it whenever a rule reads time). There is no update or delete: create the
+  if unset: set it whenever a rule reads time; to the millisecond when an edge needs it,
+  `2026-01-01T00:00:00.001Z`). There is no update or delete: create the
   record already as it must be (a field's value, `state`).
 - When: `I call <Operation> with { inputs }`, or `the schedule <Name> runs`.
 - Then: `it fails with <error>`; `there are <n> <Type> [where <expr>]` (`there is 1`);

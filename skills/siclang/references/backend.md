@@ -53,6 +53,7 @@ you need from it (`jq`, or a few lines of code), never the whole file: it is lar
 - An expression is `{src, type, ast}`; `ast` nodes have `k`: `lit`, `var`, `field`,
   `binary`, `not`, `neg`, `cond`, `list`, `index`, `struct`, `call`, `rule`, `logic`,
   `integration`, `macro`, `method`, `me` (the caller's record read; carries `at`).
+  A text `lit` compared with a `Timestamp` is that instant (`"2026-03-02T09:00:00.001Z"`).
 
 You may implement operations by hand on top of the runtime, or evaluate the IR's steps and
 expressions generically: your choice. Either way, **never write a spec line by hand**:

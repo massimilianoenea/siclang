@@ -606,7 +606,9 @@ an `all` read. The index is an `Integer`.
 Dates (`Date`) and instants (`Timestamp`) are different types: comparing them is E0210, like
 comparing a number with a text. In a comparison, a text written as a date
 (`"2026-12-05"`) counts as a `Date` and one written as an instant
-(`"2026-12-05T09:00:00Z"`) as a `Timestamp`. `date(t)` gives the day of the instant `t` in the
+(`"2026-12-05T09:00:00Z"`) as a `Timestamp`. An instant is written in UTC, to the minute,
+the second or the millisecond (`2026-12-05T09:00:00.001Z`, at most three digits), like the
+runtime's precision. `date(t)` gives the day of the instant `t` in the
 manifest's time zone (`timezone`, UTC without it): `require: input.day >= date(now)` forbids
 past days, and an example with `now: 2026-12-04T23:30:00Z` in Rome is already December 5.
 `date("2026-12-05")` writes a date (D38). In test data a date can be written with
@@ -717,6 +719,7 @@ verifies that each one is reported with its code.
 | E0006 | A file that does not start with its single `module` |
 | E0007 | An example or a fixture in a `yaml sic` block: they are written in a `gherkin sic` block |
 | E0008 | A `gherkin sic` block that does not parse, or a step that is none of the steps (the error lists them) |
+| E0009 | A `sic` block never closed, or a block that opens inside another: close it with a line ```` ``` ```` |
 | E0101 | Unknown name: type, entity, rule, logic, event, fixture, action, module in `uses` |
 | E0102 | Name declared in a module that does not appear in `uses` (imports are not transitive) |
 | E0103 | Unknown field; `me.<field>` without an entity that declares `me` |
