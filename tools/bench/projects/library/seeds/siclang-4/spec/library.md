@@ -358,3 +358,4 @@ Feature: librarians
       | bl | drill | bob_u | 2026-03-01T09:00:00Z | 2026-03-15T09:00:00Z |
     When I call Return with { loan: bl }
     Then output.returned_at == now
+```
