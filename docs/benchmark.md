@@ -63,6 +63,9 @@ library, and a shared workshop with many rules that touch each other.
   every step on everything asked so far.
 - **Measures** come from the harness's own report (cost, tokens, turns) and wall time;
   three runs per arm, the median.
+- **A quick measure** tries a change in minutes, before a full round confirms it: it starts
+  from a seed (the project as an agent left it after step 4) and runs only step 5, three
+  times.
 
 ```bash
 python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
@@ -70,6 +73,7 @@ python3 tools/bench/run.py --arm plain --run 1 --out ../siclang-bench
 python3 tools/bench/report.py ../siclang-bench
 python3 tools/bench/run.py --project workshop --arm plain --run 1 --model haiku --out ../siclang-bench
 python3 tools/bench/report.py ../siclang-bench --project workshop
+python3 tools/bench/run.py --arm siclang --run q1 --seed siclang-4 --out ../siclang-quick
 ```
 
 Each project is a folder of `tools/bench/projects/`: its brief, its steps, its hidden tests
@@ -92,7 +96,9 @@ times), the cost of SicLang fell by about 15%:
 What did not lower it, and was dropped: reading little at a time (more turns, each paying
 the whole conversation again), a subagent for the backend (its own start cancelled the
 saving), asking for the project's own tests (about 15% dearer), and a backend that
-evaluates the IR (larger, and dearer to write than the changes it saves).
+evaluates the IR (larger, and dearer to write than the changes it saves). Telling the
+agent to test by hand only what the driver does not reach, or to start a change with a
+single read, changed nothing measurable either: the agent kept its habits.
 
 ## Limits
 

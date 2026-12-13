@@ -268,9 +268,9 @@ Feature: Lending
 - Write only the examples the gate needs: per operation and query one that succeeds, per
   declared error one that raises it, per permission one actor refused. None for what types
   and constraints say (lengths, `trim`, ranges, enums, `unique`): the gate derives those.
-- An example that fails on `sic test` is the specification disagreeing with itself or
-  with you: understand which before changing anything.
-- `sic verify <project> --mutants` lists rules the gate cannot tell from a slightly
+- An example that fails on the interpreter (`sic verify`) is the specification disagreeing
+  with itself or with you: understand which before changing anything.
+- `sic verify`'s `WARN mutants` lines are rules the gate cannot tell from a slightly
   different one: give each an example on its edge, unless no request can see it.
 
 ## Warnings are missing examples

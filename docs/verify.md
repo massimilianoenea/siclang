@@ -1,7 +1,9 @@
 # The verification gate — `sic verify` (draft)
 
 `sic verify` is the gate that checks that a project's backend does what the specification
-says. This page lists what it runs, what it checks on every answer, how a failure is
+says. It runs the whole gate in one command: first what needs no backend (`sic check`, the
+examples on the reference interpreter, the mutants no phase catches), then the backend; it
+stops at the first phase that fails. This page lists what it runs, what it checks on every answer, how a failure is
 reported and what it cannot do. It is for whoever writes a backend and whoever wants to know
 what "verified" means.
 
@@ -15,6 +17,13 @@ uv run --no-project --with ruamel.yaml --with jsonschema --with cel-python --wit
 ```
 
 ```text
+OK   sic check: 41 declarations, 0 warnings
+OK   the spec's examples on the interpreter (15 examples)
+WARN mutants: 4 of 86 survive, each a rule the gate cannot tell apart from this change: give it an example on its edge, or leave it if no request can see it
+     spec/households.md:59  InviteMember: unknown_user checked after already_member
+     spec/lists.md:130  AddItem: the step emit dropped
+     spec/ordering.md:79  ShoppingRoute: order by `item.name` descending
+     spec/ordering.md:30  LocateNewItem: the step update dropped
 OK   build: npm ci --prefix native/typescript --no-audit --no-fund
 OK   memory: the spec's examples (15 examples)
 OK   memory: logic OrderForShopping: 40 cases meet its guarantees
@@ -38,8 +47,8 @@ OK   sqlite: random sessions
 | `--mutants` | measure the gate on the specification instead ([How good the gate is](#how-good-the-gate-is)) | |
 | `--jobs` | with `--mutants`, processes at once | one per CPU |
 
-A project without `backend:` in its manifest has nothing to verify: `sic test` runs its
-examples on the interpreter. The exit code is 1 if anything failed.
+A project without `backend:` in its manifest stops after the phases that need no backend,
+with exit code 2. The exit code is 1 if anything failed.
 
 ## What it tests
 

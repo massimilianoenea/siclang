@@ -1,0 +1,7 @@
+name: library
+language: 0.1
+docs_language: en
+toolchain: sic@0.1.0
+backend:
+  drivers:
+    memory: python3 native/python/driver.py

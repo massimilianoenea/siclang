@@ -1,0 +1,13 @@
+- Registration creates the `User` in the transport, then calls the `Register` operation for the profile (name, role); both or neither.
+- Emails are matched ignoring case (X-User and registration); the email is stored and answered as given.
+- The `id` answered by `POST /users` is the user's id.
+- A registration with a bad shape is 400 `invalid_input` before `email_taken` is looked at.
+- Order of checks on borrowing: item exists (404), item on loan (409), then the 3-loan limit (409).
+- `POST /loans` with an `item_id` that is not an integer is 400; a `{id}` in `/loans/{id}/return` that is not an integer is 404.
+- An unknown route is 404 `not_found`, a known path with the wrong method 405.
+- Data are kept in `DATA_FILE` as JSON, rewritten atomically after each write; the server handles one request at a time.
+- The returned loan of `POST /loans/{id}/return` is `{id, item_id, borrowed_at, returned_at}`.
+- Loans have `due_at` = borrowed_at + 14 days (ms exact), shown by POST /loans and GET /loans/mine (not by return); overdue means due_at < now; old stored loans get due_at backfilled on load.
+- Order of checks on borrowing is now: item exists (404), item on loan (409), has_overdue (409), then too_many_loans (409).
+- GET /loans (librarians only, 403 forbidden for members): open loans oldest first, shaped like /loans/mine plus `user` (borrower email as stored). A librarian may return any loan; the answer is the same shape as for the borrower.
+- Borrowing limit: members 3 open loans, librarians 10 (the librarian's existing open loan counts).

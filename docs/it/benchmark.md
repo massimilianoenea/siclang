@@ -66,6 +66,9 @@ si toccano.
   girano dopo ogni passo su tutto quello chiesto fin lì.
 - **Le misure** vengono dal resoconto dell'harness (costo, token, turni) e dal tempo reale;
   tre esecuzioni per modo, la mediana.
+- **Una misura rapida** prova un cambio in pochi minuti, prima che un giro completo lo
+  confermi: parte da un seme (il progetto come l'ha lasciato un agente dopo il passo 4) ed
+  esegue solo il passo 5, tre volte.
 
 ```bash
 python3 tools/bench/run.py --arm siclang --run 1 --out ../siclang-bench
@@ -73,6 +76,7 @@ python3 tools/bench/run.py --arm plain --run 1 --out ../siclang-bench
 python3 tools/bench/report.py ../siclang-bench
 python3 tools/bench/run.py --project workshop --arm plain --run 1 --model haiku --out ../siclang-bench
 python3 tools/bench/report.py ../siclang-bench --project workshop
+python3 tools/bench/run.py --arm siclang --run q1 --seed siclang-4 --out ../siclang-quick
 ```
 
 Ogni progetto è una cartella di `tools/bench/projects/`: il suo brief, i suoi passi, i suoi
@@ -96,7 +100,10 @@ volte), il costo di SicLang è sceso di circa il 15%:
 Cosa non l'ha abbassato, ed è stato tolto: leggere poco alla volta (più turni, ognuno dei
 quali paga di nuovo tutta la conversazione), un sottoagente per il backend (il suo avvio
 annullava il risparmio), chiedere i test del progetto (circa il 15% più caro) e un backend
-che valuta l'IR (più grande, e più caro da scrivere delle modifiche che risparmia).
+che valuta l'IR (più grande, e più caro da scrivere delle modifiche che risparmia). Non ha
+cambiato niente di misurabile nemmeno dire all'agente di provare a mano solo quello che il
+driver non raggiunge, o di cominciare una modifica con una sola lettura: l'agente ha tenuto
+le sue abitudini.
 
 ## Limiti
 

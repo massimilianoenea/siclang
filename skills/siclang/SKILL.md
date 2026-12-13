@@ -34,21 +34,22 @@ The manifest's `toolchain: sic@X.Y.Z` must match `sic`'s minor version.
    succeeds, for each declared error one that raises it, for each permission one actor
    refused. No examples for what types and constraints already say (lengths, `trim`, ranges,
    enums, `unique` keys): the gate derives those edges itself.
-4. `sic check <project> && sic test <project>`: fix every error. A warning W0110/W0111 is a
-   missing example of step 3. A failing example means the specification does not say what
-   you meant: fix the specification, unless the example is wrong.
-5. `sic verify <project> --mutants`: each mutant no phase catches is a rule the gate cannot
-   tell from a slightly different one. Add one example on its edge, or leave it if no request
-   can see the difference.
-6. **Change the backend** in `native/`, then `sic verify <project>` until it passes. Read
+4. **Change the backend** in `native/` for the request. Read
    [references/backend.md](references/backend.md) when you write a backend for the first
    time or `sic verify` fails on something you do not understand; to change an existing
    backend, the code shows how it is built. Whatever carries requests (HTTP, gRPC, a
    command line...) must answer every declared error: take them from the IR (`errors` of
    each operation), never from a list kept by hand, which a new error silently misses.
-7. **Screens**, only if the request is about them: `sic design`, and show the person the
+5. `sic verify <project>`, until it passes: one command runs the whole gate, one line per
+   phase, and stops at the first that fails. In order: `sic check` (a warning W0110/W0111
+   is a missing example of step 3); the examples on the reference interpreter (a failure
+   means the specification does not say what you meant: fix it, unless the example is
+   wrong); the mutants no phase catches (`WARN`: add one example on its edge, or leave it
+   if no request can see the difference); then the backend. Do not run `sic check` or
+   `sic test` on their own.
+6. **Screens**, only if the request is about them: `sic design`, and show the person the
    canvas. See [references/screens.md](references/screens.md).
-8. **Tell the person** what changed, in their words: the rule, what the gates said, the
+7. **Tell the person** what changed, in their words: the rule, what the gates said, the
    choices you made where they had not said. Not the YAML. Commit only if the person or the
    project's rules say so.
 
@@ -73,7 +74,7 @@ nothing else (no example projects, no other docs): `sic`'s error messages say th
 
 - Every error names a file, a line and, for the compiler, a code (`E0215`): read the message
   whole; it usually says what to write instead.
-- `sic verify` prints one line per driver and phase. A failure shows the fields that differ
+- `sic verify` prints one line per phase, and per driver for the backend. A failure shows the fields that differ
   and the smallest sequence of requests that reproduces it.
 - **semantics** failures are the runtime (text, numbers, times, order of the checks);
   **random sessions**, an edge of a rule or two checks in another order; **examples**, a
